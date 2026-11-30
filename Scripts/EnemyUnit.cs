@@ -1,0 +1,241 @@
+using System;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+public partial class EnemyUnit : CharacterBody2D
+{
+    [Export] private Node2D VisualRootNode = null!;
+    [Export] private Polygon2D BodyFillNode = null!;
+    [Export] private Line2D BodyOutlineNode = null!;
+    [Export] private Line2D WingsNode = null!;
+    [Export] private Line2D DirectionNode = null!;
+    [Export] private CollisionShape2D CollisionShapeNode = null!;
+    [Export] private NavigationAgent2D NavigationAgentNode = null!;
+
+    private EnemyArchetypeDefinition? _archetype;
+    private bool _initialized;
+    private bool _arrivalEmitted;
+    private float _arrivalThreshold;
+
+    public string ArchetypeId => _archetype?.Id ?? string.Empty;
+    public string SourceId { get; private set; } = string.Empty;
+    public string RouteId { get; private set; } = string.Empty;
+    public string ArrivalQueueId { get; private set; } = string.Empty;
+    public int ArrivalSlotIndex { get; private set; } = -1;
+    public Vector2 Destination { get; private set; }
+    public EnemyMovementState MovementState { get; private set; } = EnemyMovementState.Traversing;
+    public EnemyArchetypeDefinition? Archetype => _archetype;
+
+    public event Action<EnemyUnit>? ReachedWallQueue;
+
+    public void Initialize(
+        EnemyArchetypeDefinition archetype,
+        string sourceId,
+        string routeId,
+        string arrivalQueueId,
+        int arrivalSlotIndex,
+        Vector2 origin,
+        Vector2 destination)
+    {
+        ArgumentNullException.ThrowIfNull(archetype);
+        if (_initialized)
+        {
+            throw new InvalidOperationException("EnemyUnit cannot be initialized more than once.");
+        }
+
+        _archetype = archetype;
+        SourceId = sourceId;
+        RouteId = routeId;
+        ArrivalQueueId = arrivalQueueId;
+        ArrivalSlotIndex = arrivalSlotIndex;
+        Position = origin;
+        Destination = destination;
+        MovementState = EnemyMovementState.Traversing;
+        CollisionLayer = archetype.CollisionLayer;
+        CollisionMask = archetype.CollisionMask;
+        ConfigureCollision(archetype.BodyRadius);
+        ConfigureNavigation(archetype);
+        ConfigurePresentation(archetype);
+        _arrivalThreshold = Math.Max(archetype.ArrivalTolerance, archetype.Navigation.TargetDesiredDistance);
+        FaceDestination();
+        _initialized = true;
+    }
+
+    public override void _Ready()
+    {
+        if (!_initialized)
+        {
+            GD.PushError($"{GetPath()}: EnemyUnit entered the scene tree before initialization.");
+            SetPhysicsProcess(false);
+            return;
+        }
+
+        NavigationAgentNode.VelocityComputed += OnVelocityComputed;
+        NavigationAgentNode.TargetPosition = Destination;
+    }
+
+    public override void _ExitTree()
+    {
+        if (GodotObject.IsInstanceValid(NavigationAgentNode))
+        {
+            NavigationAgentNode.VelocityComputed -= OnVelocityComputed;
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!_initialized || _archetype is null || MovementState != EnemyMovementState.Traversing)
+        {
+            Velocity = Vector2.Zero;
+            return;
+        }
+
+        Vector2 offset = Destination - Position;
+        float distance = offset.Length();
+        if (distance <= _arrivalThreshold)
+        {
+            SettleAtDestination();
+            return;
+        }
+
+        Vector2 nextPathPosition = NavigationAgentNode.GetNextPathPosition();
+        Vector2 direction = GlobalPosition.DirectionTo(nextPathPosition);
+        if (direction.IsZeroApprox())
+        {
+            direction = offset / distance;
+        }
+
+        NavigationAgentNode.Velocity = direction * _archetype.MovementSpeed;
+        VisualRootNode.Rotation = direction.Angle();
+    }
+
+    private void OnVelocityComputed(Vector2 safeVelocity)
+    {
+        if (!_initialized || MovementState != EnemyMovementState.Traversing)
+        {
+            return;
+        }
+
+        Vector2 remaining = Destination - Position;
+        float distance = remaining.Length();
+        if (distance <= _arrivalThreshold)
+        {
+            SettleAtDestination();
+            return;
+        }
+
+        float physicsDelta = (float)GetPhysicsProcessDeltaTime();
+        if (physicsDelta > 0f && distance <= (safeVelocity.Length() * physicsDelta) + _arrivalThreshold)
+        {
+            safeVelocity = remaining / physicsDelta;
+        }
+
+        Velocity = safeVelocity;
+        MoveAndSlide();
+
+        if (Position.DistanceTo(Destination) <= _arrivalThreshold)
+        {
+            SettleAtDestination();
+        }
+    }
+
+    private void SettleAtDestination()
+    {
+        Position = Destination;
+        EnterWaitingState();
+    }
+
+    private void EnterWaitingState()
+    {
+        MovementState = EnemyMovementState.WaitingAtWall;
+        Velocity = Vector2.Zero;
+        NavigationAgentNode.Velocity = Vector2.Zero;
+        if (_arrivalEmitted)
+        {
+            return;
+        }
+
+        _arrivalEmitted = true;
+        ReachedWallQueue?.Invoke(this);
+    }
+
+    private void ConfigureCollision(float radius)
+    {
+        if (CollisionShapeNode.Shape is not CircleShape2D circle)
+        {
+            throw new InvalidOperationException("EnemyUnit CollisionShape must contain a CircleShape2D.");
+        }
+
+        circle.Radius = radius;
+    }
+
+    private void ConfigureNavigation(EnemyArchetypeDefinition archetype)
+    {
+        EnemyNavigationDefinition navigation = archetype.Navigation;
+        NavigationAgentNode.PathDesiredDistance = navigation.PathDesiredDistance;
+        NavigationAgentNode.TargetDesiredDistance = navigation.TargetDesiredDistance;
+        NavigationAgentNode.NeighborDistance = navigation.NeighborDistance;
+        NavigationAgentNode.MaxNeighbors = navigation.MaxNeighbors;
+        NavigationAgentNode.TimeHorizonAgents = navigation.TimeHorizonAgents;
+        NavigationAgentNode.AvoidancePriority = navigation.AvoidancePriority;
+        NavigationAgentNode.Radius = archetype.BodyRadius;
+        NavigationAgentNode.MaxSpeed = archetype.MovementSpeed;
+        NavigationAgentNode.AvoidanceEnabled = true;
+    }
+
+    private void ConfigurePresentation(EnemyArchetypeDefinition archetype)
+    {
+        EnemyPresentationDefinition presentation = archetype.Presentation;
+        Vector2[] body = CirclePoints(archetype.BodyRadius, presentation.BodySegments, close: false);
+        BodyFillNode.Polygon = body;
+        BodyFillNode.Color = ParseColor(presentation.BodyFill);
+        BodyOutlineNode.Points = CirclePoints(archetype.BodyRadius, presentation.BodySegments, close: true);
+        BodyOutlineNode.Width = presentation.OutlineWidth;
+        BodyOutlineNode.DefaultColor = ParseColor(presentation.BodyOutline);
+
+        WingsNode.Points =
+        [
+            new Vector2(-archetype.BodyRadius * 0.5f, -archetype.BodyRadius * 0.3f),
+            new Vector2(-presentation.WingDepth, -presentation.WingSpan),
+            new Vector2(0f, -archetype.BodyRadius * 0.6f),
+            new Vector2(0f, archetype.BodyRadius * 0.6f),
+            new Vector2(-presentation.WingDepth, presentation.WingSpan),
+            new Vector2(-archetype.BodyRadius * 0.5f, archetype.BodyRadius * 0.3f)
+        ];
+        WingsNode.Width = presentation.OutlineWidth;
+        WingsNode.DefaultColor = ParseColor(presentation.WingColor);
+
+        DirectionNode.Points = [Vector2.Zero, new Vector2(presentation.DirectionLength, 0f)];
+        DirectionNode.Width = presentation.DirectionWidth;
+        DirectionNode.DefaultColor = ParseColor(presentation.DirectionColor);
+    }
+
+    private void FaceDestination()
+    {
+        Vector2 direction = Destination - Position;
+        if (!direction.IsZeroApprox())
+        {
+            VisualRootNode.Rotation = direction.Angle();
+        }
+    }
+
+    private static Vector2[] CirclePoints(float radius, int segments, bool close)
+    {
+        int pointCount = close ? segments + 1 : segments;
+        Vector2[] points = new Vector2[pointCount];
+        for (int index = 0; index < pointCount; index++)
+        {
+            float angle = Mathf.Tau * index / segments;
+            points[index] = Vector2.FromAngle(angle) * radius;
+        }
+
+        return points;
+    }
+
+    private static Color ParseColor(string value)
+    {
+        return Color.FromHtml(value);
+    }
+}

@@ -1,0 +1,128 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Battlefield.cs" id="1_battlefield"]
+
+[sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_combat"]
+
+[sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_angel"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_skeleton"]
+
+[sub_resource type="NavigationPolygon" id="NavigationPolygon_field"]
+
+[node name="Battlefield" type="Node2D" node_paths=PackedStringArray("FieldBaseNode", "NavigationRegionNode", "CombatAreaNode", "CombatFillNode", "CombatShapeNode", "CombatLabelNode", "AngelSpawnAreaNode", "AngelSpawnFillNode", "AngelSpawnShapeNode", "AngelSpawnLabelNode", "PortalAnchorsNode", "SkeletonSpawnAreaNode", "SkeletonSpawnFillNode", "SkeletonSpawnShapeNode", "SkeletonSpawnPointNode", "SkeletonSpawnGlyphNode", "SkeletonSpawnLabelNode", "LairAnchorNode", "LairCoreVisualNode", "LairLabelNode", "WallAnchorNode", "WallUpperVisualNode", "WallLowerVisualNode", "WallLabelNode", "AngelDirectionLabelNode", "SkeletonDirectionLabelNode", "AngelEntranceBoundaryNode", "FieldBorderNode", "BattlefieldCameraNode")]
+script = ExtResource("1_battlefield")
+DefinitionPath = "res://Data/Battlefields/default_battlefield.json"
+FieldBaseNode = NodePath("FieldBase")
+NavigationRegionNode = NodePath("NavigationRegion2D")
+CombatAreaNode = NodePath("CombatArea")
+CombatFillNode = NodePath("CombatArea/Fill")
+CombatShapeNode = NodePath("CombatArea/Shape")
+CombatLabelNode = NodePath("CombatArea/Label")
+AngelSpawnAreaNode = NodePath("AngelSpawnArea")
+AngelSpawnFillNode = NodePath("AngelSpawnArea/Fill")
+AngelSpawnShapeNode = NodePath("AngelSpawnArea/Shape")
+AngelSpawnLabelNode = NodePath("AngelSpawnArea/Label")
+PortalAnchorsNode = NodePath("AngelSpawnArea/PortalAnchors")
+SkeletonSpawnAreaNode = NodePath("SkeletonSpawnArea")
+SkeletonSpawnFillNode = NodePath("SkeletonSpawnArea/Fill")
+SkeletonSpawnShapeNode = NodePath("SkeletonSpawnArea/Shape")
+SkeletonSpawnPointNode = NodePath("SkeletonSpawnArea/SkeletonSpawnPoint")
+SkeletonSpawnGlyphNode = NodePath("SkeletonSpawnArea/SkeletonSpawnPoint/Glyph")
+SkeletonSpawnLabelNode = NodePath("SkeletonSpawnArea/Label")
+LairAnchorNode = NodePath("LairAnchor")
+LairCoreVisualNode = NodePath("LairAnchor/LairCoreVisual")
+LairLabelNode = NodePath("LairAnchor/Label")
+WallAnchorNode = NodePath("WallAnchor")
+WallUpperVisualNode = NodePath("WallAnchor/WallUpperVisual")
+WallLowerVisualNode = NodePath("WallAnchor/WallLowerVisual")
+WallLabelNode = NodePath("WallAnchor/Label")
+AngelDirectionLabelNode = NodePath("DirectionLabels/AngelDirection")
+SkeletonDirectionLabelNode = NodePath("DirectionLabels/SkeletonDirection")
+AngelEntranceBoundaryNode = NodePath("AngelEntranceBoundary")
+FieldBorderNode = NodePath("FieldBorder")
+BattlefieldCameraNode = NodePath("Camera2D")
+
+[node name="FieldBase" type="Polygon2D" parent="."]
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="."]
+navigation_polygon = SubResource("NavigationPolygon_field")
+
+[node name="CombatArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="Fill" type="Polygon2D" parent="CombatArea"]
+
+[node name="Shape" type="CollisionShape2D" parent="CombatArea"]
+shape = SubResource("ConvexPolygonShape2D_combat")
+
+[node name="Label" type="Label" parent="CombatArea"]
+mouse_filter = 2
+
+[node name="AngelSpawnArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="Fill" type="Polygon2D" parent="AngelSpawnArea"]
+
+[node name="Shape" type="CollisionShape2D" parent="AngelSpawnArea"]
+shape = SubResource("ConvexPolygonShape2D_angel")
+
+[node name="Label" type="Label" parent="AngelSpawnArea"]
+mouse_filter = 2
+
+[node name="PortalAnchors" type="Node2D" parent="AngelSpawnArea"]
+
+[node name="SkeletonSpawnArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="Fill" type="Polygon2D" parent="SkeletonSpawnArea"]
+
+[node name="Shape" type="CollisionShape2D" parent="SkeletonSpawnArea"]
+shape = SubResource("RectangleShape2D_skeleton")
+
+[node name="SkeletonSpawnPoint" type="Marker2D" parent="SkeletonSpawnArea"]
+
+[node name="Glyph" type="Line2D" parent="SkeletonSpawnArea/SkeletonSpawnPoint"]
+
+[node name="Label" type="Label" parent="SkeletonSpawnArea"]
+mouse_filter = 2
+
+[node name="LairAnchor" type="Node2D" parent="."]
+
+[node name="LairCoreVisual" type="Polygon2D" parent="LairAnchor"]
+
+[node name="Label" type="Label" parent="LairAnchor"]
+mouse_filter = 2
+
+[node name="WallAnchor" type="Node2D" parent="."]
+
+[node name="WallUpperVisual" type="Polygon2D" parent="WallAnchor"]
+
+[node name="WallLowerVisual" type="Polygon2D" parent="WallAnchor"]
+
+[node name="Label" type="Label" parent="WallAnchor"]
+mouse_filter = 2
+
+[node name="DirectionLabels" type="Node2D" parent="."]
+
+[node name="AngelDirection" type="Label" parent="DirectionLabels"]
+mouse_filter = 2
+
+[node name="SkeletonDirection" type="Label" parent="DirectionLabels"]
+mouse_filter = 2
+
+[node name="AngelEntranceBoundary" type="Line2D" parent="."]
+
+[node name="FieldBorder" type="Line2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+enabled = true

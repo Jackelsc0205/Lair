@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "layout": {
+    "panelOffset": { "x": 16, "y": 16 },
+    "panelMinimumSize": { "width": 620, "height": 88 },
+    "panelMargins": { "left": 12, "top": 12, "right": 12, "bottom": 12 },
+    "rowSeparation": 8,
+    "controlSeparation": 8,
+    "buttonMinimumSize": { "width": 112, "height": 32 },
+    "bannerAnchor": { "x": 0.5, "y": 0.5 },
+    "bannerMinimumSize": { "width": 300, "height": 72 }
+  },
+  "text": {
+    "stateTemplate": "STATE: {state}",
+    "timerTemplate": "RUN TIME: {time}",
+    "wallTemplate": "WALL: {current}/{maximum}",
+    "wallUnavailable": "WALL: UNAVAILABLE",
+    "pauseButton": "Pause",
+    "resumeButton": "Resume",
+    "unavailableState": "UNAVAILABLE",
+    "runningState": "RUNNING",
+    "pausedState": "PAUSED",
+    "gameOverState": "GAME OVER",
+    "pausedBanner": "PAUSED",
+    "gameOverBanner": "GAME OVER"
+  },
+  "fonts": {
+    "statusSize": 18,
+    "controlSize": 14,
+    "bannerSize": 32
+  },
+  "presentation": {
+    "panelFill": "#18151ED9",
+    "panelBorder": "#5D536CFF",
+    "text": "#ECE8F7FF",
+    "mutedText": "#AAA2B8FF",
+    "buttonFill": "#292431FF",
+    "buttonHover": "#393244FF",
+    "buttonPressed": "#4A4058FF",
+    "selectedButtonFill": "#35523FFF",
+    "selectedButtonBorder": "#82C97DFF",
+    "disabledButtonFill": "#211E26FF",
+    "disabledText": "#716B79FF",
+    "pausedAccent": "#D8B764FF",
+    "gameOverAccent": "#C56565FF",
+    "panelBorderWidth": 2,
+    "buttonBorderWidth": 2,
+    "panelCornerRadius": 8,
+    "buttonCornerRadius": 5,
+    "bannerCornerRadius": 8
+  }
+}

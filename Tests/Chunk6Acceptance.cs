@@ -1,0 +1,417 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Lair.Data;
+
+namespace Lair.Tests;
+
+public partial class Chunk6Acceptance : Node
+{
+    private const int FrameLimit = 1800;
+    private const float Tolerance = 0.01f;
+    private const string GameScenePath = "res://Scenes/Game.tscn";
+    private const string UnitScenePath = "res://Scenes/EnemyUnit.tscn";
+    private const string CatalogPath = "res://Data/Enemies/default_enemy_catalog.json";
+    private const string SpawnPlanPath = "res://Data/Spawning/default_enemy_spawn_plan.json";
+    private const string BattlefieldPath = "res://Data/Battlefields/default_battlefield.json";
+    private const string PassMarker = "CHUNK_6_ACCEPTANCE_PASS";
+
+    private static int _reloadPhase;
+    private int _frames;
+    private bool _finished;
+
+    public override async void _Ready()
+    {
+        try
+        {
+            if (_reloadPhase == 0)
+            {
+                await RunPrimaryPhase();
+            }
+            else if (_reloadPhase == 1)
+            {
+                await RunRestartPhase();
+            }
+            else
+            {
+                throw new InvalidOperationException($"Unexpected reload phase {_reloadPhase}.");
+            }
+        }
+        catch (Exception exception)
+        {
+            FailAndQuit(exception);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_finished)
+        {
+            return;
+        }
+
+        _frames++;
+        if (_frames > FrameLimit)
+        {
+            FailAndQuit(new TimeoutException($"Chunk 6 acceptance exceeded {FrameLimit} frames."));
+        }
+    }
+
+    private async Task RunPrimaryPhase()
+    {
+        ValidateDefinitionsAndFailures();
+        GameRunController game = InstantiateGame();
+        await WaitFrames(3);
+
+        EnemyDirector director = game.GetNode<EnemyDirector>("World/EnemyDirector");
+        Battlefield battlefield = game.GetNode<Battlefield>("World/Battlefield");
+        Require(director.IsInitialized, "EnemyDirector did not initialize.");
+        Require(director.ProcessMode == ProcessModeEnum.Inherit, "EnemyDirector must inherit the pausable World boundary.");
+        Require(director.Catalog is not null && director.SpawnPlan is not null, "Enemy definitions are unavailable at runtime.");
+        Require(director.ActiveEnemies.Count == 0, "Enemies spawned before the one-second initial delay.");
+
+        ValidateEntrySources(director, battlefield);
+        await ValidateScheduleQueuesAndArrival(game, director);
+        await ValidatePhysicalCollision(director.Catalog!.Archetypes.Single());
+
+        game.EnterGameOver();
+        EnemyUnit gameOverProbe = director.ActiveEnemies.First(unit => unit.MovementState == EnemyMovementState.Traversing);
+        gameOverProbe.SetPhysicsProcess(true);
+        director.SetProcess(true);
+        int frozenCount = director.ActiveEnemies.Count;
+        Vector2 frozenPosition = gameOverProbe.Position;
+        await WaitPhysicsFrames(4);
+        Require(director.ActiveEnemies.Count == frozenCount, "Game Over did not freeze spawning.");
+        RequireClose(gameOverProbe.Position, frozenPosition, "Game Over did not freeze enemy movement.");
+
+        _reloadPhase = 1;
+        game.RestartRun();
+    }
+
+    private async Task RunRestartPhase()
+    {
+        GameRunController game = InstantiateGame();
+        await WaitFrames(3);
+        EnemyDirector director = game.GetNode<EnemyDirector>("World/EnemyDirector");
+        Require(game.CurrentState == RunState.Running, "Restarted run did not return to Running.");
+        RequireClose((float)Engine.TimeScale, 1f, "Restarted run did not restore normal speed.");
+        Require(director.IsInitialized, "Restarted EnemyDirector did not initialize.");
+        Require(director.ActiveEnemies.Count == 0, "Restart retained enemies or skipped the initial delay.");
+
+        _finished = true;
+        _reloadPhase = 0;
+        GetTree().Paused = false;
+        Engine.TimeScale = 1d;
+        GD.Print(PassMarker);
+        GetTree().Quit(0);
+    }
+
+    private void ValidateDefinitionsAndFailures()
+    {
+        string catalogJson = ReadText(CatalogPath);
+        string planJson = ReadText(SpawnPlanPath);
+        EnemyCatalogLoadResult catalogResult = EnemyCatalogDefinitionLoader.Load(CatalogPath);
+        EnemySpawnPlanLoadResult planResult = EnemySpawnPlanDefinitionLoader.Load(SpawnPlanPath);
+        BattlefieldDefinitionLoadResult battlefieldResult = BattlefieldDefinitionLoader.Load(BattlefieldPath);
+        Require(catalogResult.IsValid && catalogResult.Catalog is not null, "Committed enemy catalog is invalid.");
+        Require(planResult.IsValid && planResult.Plan is not null, "Committed enemy spawn plan is invalid.");
+        Require(battlefieldResult.IsValid && battlefieldResult.Definition is not null && battlefieldResult.Geometry is not null,
+            "Committed battlefield is invalid for enemy validation.");
+
+        EnemyCatalogDefinition catalog = catalogResult.Catalog!;
+        EnemySpawnPlanDefinition plan = planResult.Plan!;
+        BattlefieldDefinition battlefieldDefinition = battlefieldResult.Definition!;
+        DerivedBattlefieldGeometry battlefieldGeometry = battlefieldResult.Geometry!;
+        Require(catalog.Archetypes.Length == 1 && catalog.Archetypes[0].Id == "basicAngel",
+            "Committed catalog must contain only Basic Angel in Chunk 6.");
+        RequireClose(catalog.Archetypes[0].MovementSpeed, 90f, "Basic Angel movement speed changed.");
+        RequireClose(catalog.Archetypes[0].BodyRadius, 3f, "Basic Angel body radius changed.");
+        RequireClose(plan.Schedule.InitialDelaySeconds, 1f, "Initial spawn delay changed.");
+        RequireClose(plan.Schedule.IntervalSeconds, 2f, "Spawn interval changed.");
+        Require(plan.Schedule.MaxActive == 12, "Active enemy cap changed.");
+
+        RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
+        RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 2,", "\"schemaVersion\": 2, \"unknown\": true,", StringComparison.Ordinal), "unknown");
+        RequireInvalidCatalog(catalogJson.Replace("\"basicAngel\"", "\"bad id\"", StringComparison.Ordinal), "archetypes[0].id");
+        RequireInvalidCatalog(catalogJson.Replace("\"#E5CE8A\"", "\"gold\"", StringComparison.Ordinal), "bodyFill");
+        RequireInvalidCatalog(catalogJson.Replace("\"collisionLayer\": 1", "\"collisionLayer\": 0", StringComparison.Ordinal), "collisionLayer");
+        RequireInvalidCatalog(catalogJson.Replace("\"neighborDistance\": 36", "\"neighborDistance\": 0", StringComparison.Ordinal), "neighborDistance");
+        RequireInvalidCatalog("{\"schemaVersion\":2}", "archetypes");
+
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1, \"unknown\": true,", StringComparison.Ordinal), "unknown");
+        RequireInvalidPlan(planJson.Replace("\"slotSpacing\": 8", "\"slotSpacing\": 0", StringComparison.Ordinal), "slotSpacing");
+        RequireInvalidPlan(planJson.Replace("\"portalId\": \"north\"", "\"portalId\": \"bad id\"", StringComparison.Ordinal), "portalId");
+        RequireInvalidPlan("{\"schemaVersion\":1}", "schedule");
+        RequireInvalidPlan(
+            "{\"schemaVersion\":1,\"schedule\":null,\"queueLayout\":null,\"arrivalQueues\":[],\"entrySources\":[]}",
+            "schedule");
+
+        EnemySpawnPlanLoadResult tightSpacing = EnemySpawnPlanDefinitionLoader.LoadJson(
+            planJson.Replace("\"slotSpacing\": 8", "\"slotSpacing\": 4", StringComparison.Ordinal),
+            "tight-spacing.json");
+        Require(tightSpacing.IsValid && tightSpacing.Plan is not null, "Tight-spacing structural fixture did not load.");
+        EnemyConfigurationValidationResult tightValidation = EnemyConfigurationValidator.Validate(
+            catalog,
+            tightSpacing.Plan!,
+            battlefieldDefinition,
+            battlefieldGeometry,
+            "tight-spacing.json");
+        Require(!tightValidation.IsValid && tightValidation.Errors.Any(error => error.Contains("queueLayout.slotSpacing", StringComparison.Ordinal)),
+            "Cross-validation accepted queue spacing smaller than the enemy diameter.");
+
+        EnemySpawnPlanLoadResult missingReference = EnemySpawnPlanDefinitionLoader.LoadJson(
+            planJson.Replace("\"sourceId\": \"heavenPortals\"", "\"sourceId\": \"missingSource\"", StringComparison.Ordinal),
+            "missing-source.json");
+        Require(missingReference.IsValid && missingReference.Plan is not null, "Missing-source structural fixture did not load.");
+        EnemyConfigurationValidationResult referenceValidation = EnemyConfigurationValidator.Validate(
+            catalog,
+            missingReference.Plan!,
+            battlefieldDefinition,
+            battlefieldGeometry,
+            "missing-source.json");
+        Require(!referenceValidation.IsValid && referenceValidation.Errors.Any(error => error.Contains("sourceId", StringComparison.Ordinal)),
+            "Cross-validation accepted a missing source reference.");
+    }
+
+    private static void ValidateEntrySources(EnemyDirector director, Battlefield battlefield)
+    {
+        Require(director.TryResolveEntryOrigin("heavenPortals", "north1", out Vector2 portalOrigin),
+            "Portal entry source did not resolve.");
+        RequireClose(portalOrigin, battlefield.AngelPortalAnchors["north"].GlobalPosition,
+            "Portal entry source did not use the live portal marker.");
+
+        string[] routeIds = ["north", "center", "south"];
+        float[] expectedY = [208f, 376f, 544f];
+        for (int index = 0; index < routeIds.Length; index++)
+        {
+            Require(director.TryResolveEntryOrigin("easternApproach", routeIds[index], out Vector2 origin),
+                $"Eastern entry route '{routeIds[index]}' did not resolve.");
+            RequireClose(origin.X, 1312f, $"Eastern entry route '{routeIds[index]}' is not off-screen to the right.");
+            RequireClose(origin.Y, expectedY[index], $"Eastern entry route '{routeIds[index]}' has the wrong vertical fraction.");
+        }
+    }
+
+    private async Task ValidateScheduleQueuesAndArrival(GameRunController game, EnemyDirector director)
+    {
+        director.SetProcess(false);
+        List<EnemyUnit> spawned = [];
+        int spawnedEvents = 0;
+        int arrivalEvents = 0;
+        director.EnemySpawned += unit =>
+        {
+            spawnedEvents++;
+            spawned.Add(unit);
+            unit.SetPhysicsProcess(false);
+        };
+        director.EnemyReachedWall += _ => arrivalEvents++;
+
+        director._Process(0.5d);
+        Require(director.ActiveEnemies.Count == 0, "Enemy spawned before the initial delay elapsed.");
+        director._Process(0.6d);
+        Require(director.ActiveEnemies.Count == 1, "First enemy did not spawn at one simulation second.");
+
+        EnemyUnit pauseProbe = director.ActiveEnemies[0];
+        pauseProbe.SetPhysicsProcess(true);
+        director.SetProcess(true);
+        int pausedCount = director.ActiveEnemies.Count;
+        Vector2 pausedPosition = pauseProbe.Position;
+        game.TogglePause();
+        await WaitFrames(4);
+        Require(director.ActiveEnemies.Count == pausedCount, "Pause did not freeze enemy spawning.");
+        RequireClose(pauseProbe.Position, pausedPosition, "Pause did not freeze enemy movement.");
+        game.TogglePause();
+        director.SetProcess(false);
+        pauseProbe.SetPhysicsProcess(false);
+
+        director._Process(1.5d);
+        Require(director.ActiveEnemies.Count == 1, "Second enemy spawned before the two-second interval.");
+        director._Process(0.6d);
+        Require(director.ActiveEnemies.Count == 2, "Second enemy did not spawn after the two-second interval.");
+
+        while (director.TrySpawnScheduledEnemy())
+        {
+        }
+
+        Require(director.ActiveEnemies.Count == 12, "EnemyDirector did not stabilize at the configured cap of 12.");
+        Require(spawnedEvents == 12, "EnemySpawned did not fire exactly once per enemy.");
+        Require(spawned.All(unit => unit.ArchetypeId == "basicAngel" && unit.SourceId == "heavenPortals"),
+            "Production schedule spawned a non-Basic-Angel or non-portal enemy.");
+
+        string[] expectedRoutes =
+        [
+            "north1", "center1", "south1",
+            "north2", "center2", "south2",
+            "north3", "center3", "south3",
+            "north4", "center4", "south4"
+        ];
+        Require(spawned.Select(unit => unit.RouteId).SequenceEqual(expectedRoutes),
+            "Portal route order was not north, center, south.");
+        Require(spawned.Select(unit => $"{unit.ArrivalQueueId}:{unit.ArrivalSlotIndex}").Distinct().Count() == 12,
+            "Enemies did not receive unique reserved queue slots.");
+
+        for (int first = 0; first < spawned.Count; first++)
+        {
+            for (int second = first + 1; second < spawned.Count; second++)
+            {
+                Require(spawned[first].Destination.DistanceTo(spawned[second].Destination) + Tolerance >=
+                        spawned[first].Archetype!.BodyRadius + spawned[second].Archetype!.BodyRadius,
+                    "Reserved destinations allow enemy bodies to overlap.");
+            }
+        }
+
+        EnemyUnit arrivalProbe = spawned[0];
+        arrivalProbe.Position = arrivalProbe.Destination;
+        arrivalProbe._PhysicsProcess(0.016d);
+        arrivalProbe._PhysicsProcess(0.016d);
+        Require(arrivalProbe.MovementState == EnemyMovementState.WaitingAtWall,
+            "Enemy did not enter WaitingAtWall at its destination.");
+        Require(arrivalEvents == 1, "Wall arrival event did not fire exactly once.");
+
+        director._Process(100d);
+        Require(director.ActiveEnemies.Count == 12, "EnemyDirector exceeded maxActive after a large scaled delta.");
+        await WaitFrames(1);
+    }
+
+    private async Task ValidatePhysicalCollision(EnemyArchetypeDefinition archetype)
+    {
+        PackedScene unitScene = GD.Load<PackedScene>(UnitScenePath)
+            ?? throw new InvalidOperationException($"Could not load {UnitScenePath}.");
+        EnemyUnit blocker = unitScene.Instantiate<EnemyUnit>();
+        EnemyUnit mover = unitScene.Instantiate<EnemyUnit>();
+        blocker.Initialize(archetype, "test", "blocker", "test", 0, new Vector2(400f, 376f), new Vector2(400f, 376f));
+        mover.Initialize(archetype, "test", "mover", "test", 1, new Vector2(500f, 376f), new Vector2(300f, 376f));
+        AddChild(blocker);
+        AddChild(mover);
+        await WaitPhysicsFrames(2);
+
+        Require(blocker.CollisionLayer == archetype.CollisionLayer && blocker.CollisionMask == archetype.CollisionMask,
+            "Enemy collision layer or mask did not come from data.");
+        CircleShape2D shape = (CircleShape2D)blocker.GetNode<CollisionShape2D>("CollisionShape2D").Shape;
+        RequireClose(shape.Radius, archetype.BodyRadius, "Enemy collision radius did not come from data.");
+        NavigationAgent2D agent = mover.GetNode<NavigationAgent2D>("NavigationAgent2D");
+        Require(agent.AvoidanceEnabled, "Enemy navigation avoidance is not enabled.");
+        RequireClose(agent.MaxSpeed, archetype.MovementSpeed, "Navigation speed did not come from enemy data.");
+
+        Vector2 movementStart = mover.Position;
+        await WaitPhysicsFrames(120);
+        Require(mover.Position.DistanceTo(movementStart) > 30f, "Navigation agent made no meaningful progress.");
+        Require(mover.Position.DistanceTo(blocker.Position) + Tolerance >= archetype.BodyRadius * 2f,
+            "Physical enemy bodies interpenetrated.");
+
+        EnemyUnit arrival = unitScene.Instantiate<EnemyUnit>();
+        Vector2 arrivalDestination = new(700f, 376f);
+        arrival.Initialize(
+            archetype,
+            "test",
+            "arrival",
+            "test",
+            2,
+            arrivalDestination + new Vector2(archetype.MovementSpeed / 30f, 0f),
+            arrivalDestination);
+        int arrivalEvents = 0;
+        arrival.ReachedWallQueue += _ => arrivalEvents++;
+        AddChild(arrival);
+        Engine.TimeScale = 4d;
+        await WaitPhysicsFrames(8);
+        Require(arrival.MovementState == EnemyMovementState.WaitingAtWall,
+            "Final movement step did not settle the enemy at the Wall.");
+        RequireClose(arrival.Position, arrivalDestination, "Settled enemy did not preserve its exact destination.");
+        Vector2 stablePosition = arrival.Position;
+        await WaitPhysicsFrames(120);
+        RequireClose(arrival.Position, stablePosition, "Settled enemy jittered after reaching the Wall.");
+        Require(arrivalEvents == 1, "Settled enemy emitted its arrival event more than once.");
+        Engine.TimeScale = 1d;
+
+        blocker.QueueFree();
+        mover.QueueFree();
+        arrival.QueueFree();
+        await WaitFrames(1);
+    }
+
+    private GameRunController InstantiateGame()
+    {
+        PackedScene scene = GD.Load<PackedScene>(GameScenePath)
+            ?? throw new InvalidOperationException($"Could not load {GameScenePath}.");
+        GameRunController game = scene.Instantiate<GameRunController>();
+        AddChild(game);
+        return game;
+    }
+
+    private async Task WaitFrames(int count)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+    }
+
+    private async Task WaitPhysicsFrames(int count)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+    }
+
+    private static string ReadText(string path)
+    {
+        using Godot.FileAccess? file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
+        return file?.GetAsText() ?? throw new InvalidOperationException($"Could not read {path}.");
+    }
+
+    private static void RequireInvalidCatalog(string json, string expectedField)
+    {
+        EnemyCatalogLoadResult result = EnemyCatalogDefinitionLoader.LoadJson(json, "invalid-catalog.json");
+        Require(!result.IsValid && result.Errors.Any(error => error.Contains(expectedField, StringComparison.Ordinal)),
+            $"Invalid enemy catalog case '{expectedField}' was accepted or poorly reported.");
+    }
+
+    private static void RequireInvalidPlan(string json, string expectedField)
+    {
+        EnemySpawnPlanLoadResult result = EnemySpawnPlanDefinitionLoader.LoadJson(json, "invalid-plan.json");
+        Require(!result.IsValid && result.Errors.Any(error => error.Contains(expectedField, StringComparison.Ordinal)),
+            $"Invalid spawn-plan case '{expectedField}' was accepted or poorly reported.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private static void RequireClose(float actual, float expected, string message)
+    {
+        if (Math.Abs(actual - expected) > Tolerance)
+        {
+            throw new InvalidOperationException($"{message} Expected {expected}, got {actual}.");
+        }
+    }
+
+    private static void RequireClose(Vector2 actual, Vector2 expected, string message)
+    {
+        if (actual.DistanceTo(expected) > Tolerance)
+        {
+            throw new InvalidOperationException($"{message} Expected {expected}, got {actual}.");
+        }
+    }
+
+    private void FailAndQuit(Exception exception)
+    {
+        if (_finished)
+        {
+            return;
+        }
+
+        _finished = true;
+        _reloadPhase = 0;
+        GetTree().Paused = false;
+        Engine.TimeScale = 1d;
+        GD.PushError($"CHUNK_6_ACCEPTANCE_FAIL: {exception.Message}\n{exception.StackTrace}");
+        GetTree().Quit(1);
+    }
+}

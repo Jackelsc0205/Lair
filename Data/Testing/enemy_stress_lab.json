@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    { "id": "units100", "displayName": "100", "count": 100 },
+    { "id": "units250", "displayName": "250", "count": 250 },
+    { "id": "units500", "displayName": "500", "count": 500 }
+  ],
+  "spawn": {
+    "intervalSeconds": 0.05,
+    "portalOrder": ["north", "center", "south"]
+  },
+  "destinationPacking": {
+    "wallOffset": 4,
+    "bodyGap": 2,
+    "rankGap": 2
+  },
+  "metrics": {
+    "refreshIntervalSeconds": 0.5,
+    "maximumPenetrationRatio": 0.5
+  },
+  "layout": {
+    "panelOffset": { "x": 842, "y": 16 },
+    "panelMinimumSize": { "width": 422, "height": 174 },
+    "panelMargins": { "left": 12, "top": 12, "right": 12, "bottom": 12 },
+    "separation": 8,
+    "buttonMinimumSize": { "width": 86, "height": 30 }
+  },
+  "text": {
+    "title": "ENEMY STRESS LAB",
+    "startTemplate": "Start {profile}",
+    "clearButton": "Clear",
+    "populationTemplate": "TARGET {target}  SPAWNED {spawned}  MOVING {traversing}  WAITING {waiting}",
+    "stateTemplate": "STATUS: {state}",
+    "performanceTemplate": "FPS {fps}  FRAME {frameMs} ms  MAX OVERLAP {penetration} px",
+    "idleState": "IDLE",
+    "streamingState": "STREAMING",
+    "completeState": "POPULATION COMPLETE",
+    "unavailableState": "UNAVAILABLE — RESTART REQUIRED"
+  },
+  "fonts": { "titleSize": 18, "bodySize": 13, "buttonSize": 13 },
+  "presentation": {
+    "panelFill": "#18151EE6",
+    "panelBorder": "#756987",
+    "text": "#EEE8F7",
+    "mutedText": "#BBB2C7",
+    "buttonFill": "#332D3D",
+    "buttonHover": "#443B51",
+    "buttonPressed": "#5A4E69",
+    "disabledFill": "#24212A",
+    "disabledText": "#746D7D",
+    "borderWidth": 2,
+    "cornerRadius": 5
+  }
+}

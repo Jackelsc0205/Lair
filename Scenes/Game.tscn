@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://Scripts/GameRunController.cs" id="1_controller"]
+[ext_resource type="PackedScene" path="res://Scenes/Battlefield.tscn" id="2_battlefield"]
+[ext_resource type="PackedScene" path="res://Scenes/RunHud.tscn" id="3_run_hud"]
+[ext_resource type="PackedScene" path="res://Scenes/EnemyDirector.tscn" id="4_enemy_director"]
+[ext_resource type="Script" path="res://Scripts/WallIntegrityController.cs" id="5_wall"]
+[ext_resource type="Script" path="res://Scripts/EnemyWallAttackDirector.cs" id="6_attack"]
+
+[node name="Game" type="Node"]
+process_mode = 3
+script = ExtResource("1_controller")
+SettingsPath = "res://Data/Run/default_run_settings.json"
+
+[node name="BootstrapBackground" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+color = Color(0.082353, 0.07451, 0.109804, 1)
+
+[node name="World" type="Node2D" parent="."]
+process_mode = 1
+
+[node name="Battlefield" parent="World" instance=ExtResource("2_battlefield")]
+
+[node name="EnemyDirector" parent="World" node_paths=PackedStringArray("BattlefieldNode") instance=ExtResource("4_enemy_director")]
+BattlefieldNode = NodePath("../Battlefield")
+
+[node name="WallIntegrityController" type="Node" parent="World" node_paths=PackedStringArray("BattlefieldNode", "RunControllerNode")]
+script = ExtResource("5_wall")
+DefinitionPath = "res://Data/Defenses/default_wall.json"
+BattlefieldNode = NodePath("../Battlefield")
+RunControllerNode = NodePath("../..")
+
+[node name="EnemyWallAttackDirector" type="Node" parent="World" node_paths=PackedStringArray("EnemyDirectorNode", "WallControllerNode", "RunControllerNode")]
+script = ExtResource("6_attack")
+EnemyDirectorNode = NodePath("../EnemyDirector")
+WallControllerNode = NodePath("../WallIntegrityController")
+RunControllerNode = NodePath("../..")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 100
+
+[node name="RunHud" parent="HUD" instance=ExtResource("3_run_hud")]

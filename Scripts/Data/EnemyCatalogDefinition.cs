@@ -1,0 +1,51 @@
+namespace Lair.Data;
+
+public sealed class EnemyCatalogDefinition
+{
+    public int SchemaVersion { get; set; }
+    public EnemyArchetypeDefinition[] Archetypes { get; set; } = [];
+}
+
+public sealed class EnemyArchetypeDefinition
+{
+    public string Id { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public float MovementSpeed { get; set; }
+    public float BodyRadius { get; set; }
+    public uint CollisionLayer { get; set; }
+    public uint CollisionMask { get; set; }
+    public float ArrivalTolerance { get; set; }
+    public EnemyNavigationDefinition Navigation { get; set; } = new();
+    public EnemyWallAttackDefinition WallAttack { get; set; } = new();
+    public EnemyPresentationDefinition Presentation { get; set; } = new();
+}
+
+public sealed class EnemyWallAttackDefinition
+{
+    public int Damage { get; set; }
+    public float IntervalSeconds { get; set; }
+}
+
+public sealed class EnemyNavigationDefinition
+{
+    public float PathDesiredDistance { get; set; }
+    public float TargetDesiredDistance { get; set; }
+    public float NeighborDistance { get; set; }
+    public int MaxNeighbors { get; set; }
+    public float TimeHorizonAgents { get; set; }
+    public float AvoidancePriority { get; set; }
+}
+
+public sealed class EnemyPresentationDefinition
+{
+    public string BodyFill { get; set; } = string.Empty;
+    public string BodyOutline { get; set; } = string.Empty;
+    public string WingColor { get; set; } = string.Empty;
+    public string DirectionColor { get; set; } = string.Empty;
+    public int BodySegments { get; set; }
+    public float OutlineWidth { get; set; }
+    public float WingSpan { get; set; }
+    public float WingDepth { get; set; }
+    public float DirectionLength { get; set; }
+    public float DirectionWidth { get; set; }
+}

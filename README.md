@@ -1,0 +1,82 @@
+# LAIR
+
+LAIR is a Godot 4.7 .NET project. The current build provides the launchable game scene, data-driven battlefield, run lifecycle, simulation speeds, timer, diagnostic HUD, moving Basic Angel placeholders, and the first Wall-pressure combat loop.
+
+## Run the project
+
+1. Open this directory with the Godot 4.7 .NET editor.
+2. Build the C# project if the editor requests it.
+3. Press **F5** to run the configured main scene, `res://Scenes/Game.tscn`. Use **F6** only when `Game.tscn` is the current editor scene.
+
+The battlefield faces east: the Lair, Wall, and future Skeleton origin are in the west. Basic Angels cycle through the three Heaven portals in the east, navigate around one another, spread across reserved Wall-front positions, and attack the Wall after arriving. Destroying the Wall triggers Game Over. Future Cultists, Inquisitors, and Crusaders use a separate off-screen eastern approach rather than the portals.
+
+## Controls
+
+| Control | Keyboard | HUD |
+|---|---|---|
+| Pause or resume | `Esc` or `P` | **Pause/Resume** |
+| Slower simulation speed | `-` | **Slow**, **Normal**, **Fast Forward**, or **Double Fast Forward** |
+| Faster simulation speed | `=` | **Slow**, **Normal**, **Fast Forward**, or **Double Fast Forward** |
+| Restart run | `R` | — |
+| Enter debug Game Over | `G` | — |
+| Exit | `F10` | — |
+
+Selecting a speed while paused resumes the run at that speed. The run timer measures simulation time, so it follows the selected multiplier and stops while Paused or in Game Over.
+
+## Authoritative data
+
+- `Data/Battlefields/default_battlefield.json` — field geometry, Wall/Lair placement, portals, labels, and battlefield presentation.
+- `Data/Run/default_run_settings.json` — speed profiles and lifecycle input-action names.
+- `Data/Hud/default_run_hud.json` — HUD layout, text, dimensions, and colors.
+- `Data/Enemies/default_enemy_catalog.json` — enemy archetypes, movement/body configuration, collision, and placeholder presentation.
+- `Data/Spawning/default_enemy_spawn_plan.json` — spawn cadence, entry sources, routes, capacity, and Wall queues.
+- `Data/Defenses/default_wall.json` — Wall identity, integrity, and hit-feedback presentation.
+- `Data/Testing/enemy_stress_lab.json` — development-only Stress Lab populations, stream behavior, metrics, and UI presentation.
+
+Scene files define composition, JSON defines content and presentation, and C# loads, validates, and applies the data.
+
+## Stage 1.1 acceptance
+
+Run the permanent headless acceptance suite from PowerShell and provide the Godot 4.7 .NET console executable:
+
+```powershell
+.\Tests\Run-Stage11Acceptance.ps1 -GodotExecutable 'C:\Path\To\Godot_v4.7-stable_mono_console.exe'
+```
+
+The runner builds the project, launches `res://Tests/Scenes/Stage11Acceptance.tscn`, and requires the `STAGE_1_1_ACCEPTANCE_PASS` marker. The acceptance scene is development-only and is not referenced by the production game scene.
+
+Run the Chunk 6 enemy-entry and movement acceptance suite with:
+
+```powershell
+.\Tests\Run-Chunk6Acceptance.ps1 -GodotExecutable 'C:\Path\To\Godot_v4.7-stable_mono_console.exe'
+```
+
+This suite requires the `CHUNK_6_ACCEPTANCE_PASS` marker and verifies both production entry-source implementations, spawning, collision, movement, Wall queues, lifecycle freezing, and restart cleanup.
+
+Run the permanent high-population navigation benchmark with:
+
+```powershell
+.\Tests\Run-EnemyStressAcceptance.ps1 -GodotExecutable 'C:\Path\To\Godot_v4.7-stable_mono_console.exe'
+```
+
+It executes uncapped fixed-step scenarios with 100, 250, and 500 real enemy bodies, reports average frame cost and maximum collision recovery overlap, and fails if movement stalls, crowd penetration becomes excessive, or average simulation cost exceeds the configured 30 FPS safety threshold.
+
+## Visual enemy Stress Lab
+
+Open `res://Tests/Scenes/EnemyStressLab.tscn` and press **F6**, or launch it from PowerShell:
+
+```powershell
+.\Tests\Run-EnemyStressLab.ps1 -GodotExecutable 'C:\Path\To\Godot_v4.7-stable_mono_console.exe' -Count 500
+```
+
+The development-only panel can clear and stream 100, 250, or 500 Basic Angels rapidly through the real Heaven portals. It displays spawned, moving, and waiting populations together with approximate FPS, frame time, and maximum observed overlap. The normal HUD controls pause and simulation speed. This scene disables production spawning and Wall attacks and is never part of `Game.tscn`.
+
+Run the Chunk 7 Wall-combat acceptance suite with:
+
+```powershell
+.\Tests\Run-Chunk7Acceptance.ps1 -GodotExecutable 'C:\Path\To\Godot_v4.7-stable_mono_console.exe'
+```
+
+## Current boundaries
+
+The Basic Angel currently uses a compact radius of 3; the intended smallest future unit size is radius 2 for Cultists. Angels currently attack only the Wall through a centralized placeholder cadence. The build intentionally does not include active Skeletons or human enemies, enemy health or deaths, unit targeting, projectiles, attack animation, Wall upgrades, resources, pits, towers, spells, escalation, skill trees, achievements, persistence, or final visual art.

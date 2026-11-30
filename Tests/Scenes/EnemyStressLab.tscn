@@ -1,0 +1,53 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Tests/EnemyStressLab.cs" id="1_lab"]
+[ext_resource type="PackedScene" path="res://Scenes/Game.tscn" id="2_game"]
+[ext_resource type="PackedScene" path="res://Scenes/EnemyUnit.tscn" id="3_enemy"]
+
+[node name="EnemyStressLab" type="Node" node_paths=PackedStringArray("GameNode", "PanelNode", "MarginNode", "RowsNode", "TitleNode", "ProfileButtonsNode", "ClearButtonNode", "PopulationNode", "StateNode", "PerformanceNode")]
+process_mode = 3
+script = ExtResource("1_lab")
+DefinitionPath = "res://Data/Testing/enemy_stress_lab.json"
+GameNode = NodePath("Game")
+EnemyUnitScene = ExtResource("3_enemy")
+PanelNode = NodePath("StressHud/Panel")
+MarginNode = NodePath("StressHud/Panel/Margin")
+RowsNode = NodePath("StressHud/Panel/Margin/Rows")
+TitleNode = NodePath("StressHud/Panel/Margin/Rows/Title")
+ProfileButtonsNode = NodePath("StressHud/Panel/Margin/Rows/ProfileButtons")
+ClearButtonNode = NodePath("StressHud/Panel/Margin/Rows/ProfileButtons/Clear")
+PopulationNode = NodePath("StressHud/Panel/Margin/Rows/Population")
+StateNode = NodePath("StressHud/Panel/Margin/Rows/State")
+PerformanceNode = NodePath("StressHud/Panel/Margin/Rows/Performance")
+
+[node name="Game" parent="." instance=ExtResource("2_game")]
+
+[node name="StressHud" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 200
+
+[node name="Panel" type="PanelContainer" parent="StressHud"]
+
+[node name="Margin" type="MarginContainer" parent="StressHud/Panel"]
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="StressHud/Panel/Margin"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="StressHud/Panel/Margin/Rows"]
+layout_mode = 2
+
+[node name="ProfileButtons" type="HBoxContainer" parent="StressHud/Panel/Margin/Rows"]
+layout_mode = 2
+
+[node name="Clear" type="Button" parent="StressHud/Panel/Margin/Rows/ProfileButtons"]
+layout_mode = 2
+
+[node name="Population" type="Label" parent="StressHud/Panel/Margin/Rows"]
+layout_mode = 2
+
+[node name="State" type="Label" parent="StressHud/Panel/Margin/Rows"]
+layout_mode = 2
+
+[node name="Performance" type="Label" parent="StressHud/Panel/Margin/Rows"]
+layout_mode = 2

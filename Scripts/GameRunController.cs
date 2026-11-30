@@ -1,0 +1,308 @@
+using System;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+public partial class GameRunController : Node
+{
+    private const double NeutralTimeScale = 1d;
+
+    [Export(PropertyHint.File, "*.json")]
+    private string SettingsPath = string.Empty;
+
+    private int _selectedSpeedIndex = -1;
+    private bool _inputEnabled;
+
+    public RunState CurrentState { get; private set; } = RunState.Running;
+    public RunSettingsDefinition? Settings { get; private set; }
+    public RunSpeedDefinition? SelectedSpeed =>
+        Settings is not null && _selectedSpeedIndex >= 0 && _selectedSpeedIndex < Settings.Speeds.Length
+            ? Settings.Speeds[_selectedSpeedIndex]
+            : null;
+    public double EffectiveSimulationRate =>
+        CurrentState == RunState.Running && SelectedSpeed is not null
+            ? SelectedSpeed.Multiplier
+            : 0d;
+    public double ElapsedRunTimeSeconds { get; private set; }
+
+    public event Action<RunState, RunState>? StateChanged;
+    public event Action<RunSpeedDefinition, RunSpeedDefinition>? SpeedChanged;
+
+    public override void _Ready()
+    {
+        NormalizeGlobalState();
+        CurrentState = RunState.Running;
+        ElapsedRunTimeSeconds = 0d;
+        _inputEnabled = false;
+        SetProcessUnhandledInput(false);
+
+        RunSettingsLoadResult result = RunSettingsDefinitionLoader.Load(SettingsPath);
+        if (!result.IsValid)
+        {
+            ReportErrors(result.Errors);
+            GD.Print("LAIR game scene initialized.");
+            return;
+        }
+
+        RunSettingsDefinition settings = result.Settings!;
+        if (!ValidateInputActions(settings.InputActions))
+        {
+            GD.Print("LAIR game scene initialized.");
+            return;
+        }
+
+        int defaultSpeedIndex = FindSpeedIndex(settings, settings.DefaultSpeedId);
+        if (defaultSpeedIndex < 0)
+        {
+            GD.PushError($"{SettingsPath}:defaultSpeedId could not be resolved after validation.");
+            GD.Print("LAIR game scene initialized.");
+            return;
+        }
+
+        Settings = settings;
+        _selectedSpeedIndex = defaultSpeedIndex;
+        ApplyCurrentStateToEngine();
+        _inputEnabled = true;
+        SetProcessUnhandledInput(true);
+        GD.Print("LAIR game scene initialized.");
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Settings is not null && CurrentState == RunState.Running && double.IsFinite(delta) && delta > 0d)
+        {
+            ElapsedRunTimeSeconds += delta;
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!_inputEnabled || @event is InputEventKey { Echo: true } || Settings is null)
+        {
+            return;
+        }
+
+        RunInputActionsDefinition actions = Settings.InputActions;
+        bool handled = true;
+
+        if (@event.IsActionPressed(actions.Exit, false))
+        {
+            ExitRun();
+        }
+        else if (@event.IsActionPressed(actions.Restart, false))
+        {
+            RestartRun();
+        }
+        else if (@event.IsActionPressed(actions.EnterGameOver, false))
+        {
+            EnterGameOver();
+        }
+        else if (@event.IsActionPressed(actions.TogglePause, false))
+        {
+            TogglePause();
+        }
+        else if (@event.IsActionPressed(actions.DecreaseSpeed, false))
+        {
+            SelectSlowerSpeed();
+        }
+        else if (@event.IsActionPressed(actions.IncreaseSpeed, false))
+        {
+            SelectFasterSpeed();
+        }
+        else
+        {
+            handled = false;
+        }
+
+        if (handled)
+        {
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        NormalizeGlobalState();
+    }
+
+    public void TogglePause()
+    {
+        if (CurrentState == RunState.GameOver)
+        {
+            return;
+        }
+
+        TransitionTo(CurrentState == RunState.Running ? RunState.Paused : RunState.Running);
+    }
+
+    public bool TrySetRunSpeed(string speedId)
+    {
+        if (Settings is null || CurrentState == RunState.GameOver || string.IsNullOrWhiteSpace(speedId))
+        {
+            return false;
+        }
+
+        int speedIndex = FindSpeedIndex(Settings, speedId);
+        if (speedIndex < 0)
+        {
+            return false;
+        }
+
+        RunSpeedDefinition previousSpeed = SelectedSpeed!;
+        bool speedChanged = speedIndex != _selectedSpeedIndex;
+        _selectedSpeedIndex = speedIndex;
+
+        if (CurrentState == RunState.Paused)
+        {
+            TransitionTo(RunState.Running);
+        }
+        else if (speedChanged)
+        {
+            ApplyCurrentStateToEngine();
+        }
+
+        if (speedChanged)
+        {
+            SpeedChanged?.Invoke(previousSpeed, SelectedSpeed!);
+        }
+
+        return true;
+    }
+
+    public void SelectSlowerSpeed()
+    {
+        if (Settings is null || CurrentState == RunState.GameOver || _selectedSpeedIndex < 0)
+        {
+            return;
+        }
+
+        TrySetRunSpeed(Settings.Speeds[Math.Max(0, _selectedSpeedIndex - 1)].Id);
+    }
+
+    public void SelectFasterSpeed()
+    {
+        if (Settings is null || CurrentState == RunState.GameOver || _selectedSpeedIndex < 0)
+        {
+            return;
+        }
+
+        TrySetRunSpeed(Settings.Speeds[Math.Min(Settings.Speeds.Length - 1, _selectedSpeedIndex + 1)].Id);
+    }
+
+    public void EnterGameOver()
+    {
+        if (CurrentState != RunState.GameOver)
+        {
+            TransitionTo(RunState.GameOver);
+        }
+    }
+
+    public void RestartRun()
+    {
+        NormalizeGlobalState();
+        Error error = GetTree().ReloadCurrentScene();
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Could not restart the current run ({error}).");
+            ApplyCurrentStateToEngine();
+        }
+    }
+
+    public void ExitRun()
+    {
+        NormalizeGlobalState();
+        GetTree().Quit();
+    }
+
+    private void TransitionTo(RunState nextState)
+    {
+        if (nextState == CurrentState || !IsValidTransition(CurrentState, nextState))
+        {
+            return;
+        }
+
+        RunState previousState = CurrentState;
+        CurrentState = nextState;
+        ApplyCurrentStateToEngine();
+        StateChanged?.Invoke(previousState, nextState);
+    }
+
+    private void ApplyCurrentStateToEngine()
+    {
+        if (CurrentState == RunState.Running)
+        {
+            GetTree().Paused = false;
+            Engine.TimeScale = SelectedSpeed?.Multiplier ?? NeutralTimeScale;
+            return;
+        }
+
+        Engine.TimeScale = NeutralTimeScale;
+        GetTree().Paused = true;
+    }
+
+    private void NormalizeGlobalState()
+    {
+        Engine.TimeScale = NeutralTimeScale;
+        GetTree().Paused = false;
+    }
+
+    private bool ValidateInputActions(RunInputActionsDefinition actions)
+    {
+        (string Path, string Action)[] configuredActions =
+        [
+            ("inputActions.togglePause", actions.TogglePause),
+            ("inputActions.decreaseSpeed", actions.DecreaseSpeed),
+            ("inputActions.increaseSpeed", actions.IncreaseSpeed),
+            ("inputActions.restart", actions.Restart),
+            ("inputActions.enterGameOver", actions.EnterGameOver),
+            ("inputActions.exit", actions.Exit)
+        ];
+
+        bool valid = true;
+        foreach ((string path, string action) in configuredActions)
+        {
+            if (InputMap.HasAction(action))
+            {
+                continue;
+            }
+
+            GD.PushError($"{SettingsPath}:{path} references missing InputMap action '{action}'.");
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    private static int FindSpeedIndex(RunSettingsDefinition settings, string speedId)
+    {
+        for (int index = 0; index < settings.Speeds.Length; index++)
+        {
+            if (string.Equals(settings.Speeds[index].Id, speedId, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsValidTransition(RunState currentState, RunState nextState)
+    {
+        return currentState switch
+        {
+            RunState.Running => nextState is RunState.Paused or RunState.GameOver,
+            RunState.Paused => nextState is RunState.Running or RunState.GameOver,
+            RunState.GameOver => false,
+            _ => false
+        };
+    }
+
+    private static void ReportErrors(System.Collections.Generic.IReadOnlyList<string> errors)
+    {
+        foreach (string error in errors)
+        {
+            GD.PushError(error);
+        }
+    }
+}

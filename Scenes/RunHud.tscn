@@ -1,0 +1,80 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/RunHud.cs" id="1_hud"]
+
+[node name="RunHud" type="Control" node_paths=PackedStringArray("RunPanelNode", "MarginNode", "RowsNode", "StatusRowNode", "StateLabelNode", "TimerLabelNode", "WallLabelNode", "ControlsRowNode", "PauseButtonNode", "SpeedButtonsNode", "StateBannerNode", "BannerLabelNode")]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_hud")
+DefinitionPath = "res://Data/Hud/default_run_hud.json"
+RunControllerPath = NodePath("../..")
+WallControllerPath = NodePath("../../World/WallIntegrityController")
+RunPanelNode = NodePath("RunPanel")
+MarginNode = NodePath("RunPanel/Margin")
+RowsNode = NodePath("RunPanel/Margin/Rows")
+StatusRowNode = NodePath("RunPanel/Margin/Rows/StatusRow")
+StateLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/StateLabel")
+TimerLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/TimerLabel")
+WallLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/WallLabel")
+ControlsRowNode = NodePath("RunPanel/Margin/Rows/ControlsRow")
+PauseButtonNode = NodePath("RunPanel/Margin/Rows/ControlsRow/PauseButton")
+SpeedButtonsNode = NodePath("RunPanel/Margin/Rows/ControlsRow/SpeedButtons")
+StateBannerNode = NodePath("StateBanner")
+BannerLabelNode = NodePath("StateBanner/BannerLabel")
+
+[node name="RunPanel" type="PanelContainer" parent="."]
+mouse_filter = 1
+
+[node name="Margin" type="MarginContainer" parent="RunPanel"]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="Rows" type="VBoxContainer" parent="RunPanel/Margin"]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="StatusRow" type="HBoxContainer" parent="RunPanel/Margin/Rows"]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="StateLabel" type="Label" parent="RunPanel/Margin/Rows/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="TimerLabel" type="Label" parent="RunPanel/Margin/Rows/StatusRow"]
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 2
+
+[node name="WallLabel" type="Label" parent="RunPanel/Margin/Rows/StatusRow"]
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 2
+
+[node name="ControlsRow" type="HBoxContainer" parent="RunPanel/Margin/Rows"]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="PauseButton" type="Button" parent="RunPanel/Margin/Rows/ControlsRow"]
+layout_mode = 2
+
+[node name="SpeedButtons" type="HBoxContainer" parent="RunPanel/Margin/Rows/ControlsRow"]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="StateBanner" type="PanelContainer" parent="."]
+visible = false
+mouse_filter = 2
+
+[node name="BannerLabel" type="Label" parent="StateBanner"]
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1

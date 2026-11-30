@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/EnemyDirector.cs" id="1_director"]
+[ext_resource type="PackedScene" path="res://Scenes/EnemyUnit.tscn" id="2_enemy"]
+
+[node name="EnemyDirector" type="Node" node_paths=PackedStringArray("EnemyContainerNode")]
+script = ExtResource("1_director")
+CatalogPath = "res://Data/Enemies/default_enemy_catalog.json"
+SpawnPlanPath = "res://Data/Spawning/default_enemy_spawn_plan.json"
+EnemyContainerNode = NodePath("Enemies")
+EnemyUnitScene = ExtResource("2_enemy")
+
+[node name="Enemies" type="Node2D" parent="."]

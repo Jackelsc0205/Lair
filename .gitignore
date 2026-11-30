@@ -1,0 +1,18 @@
+# Godot 4+ generated project data
+.godot/
+.import/
+
+# .NET/C# build outputs
+.mono/
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.csproj.user
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini

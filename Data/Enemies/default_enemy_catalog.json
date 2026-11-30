@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "archetypes": [
+    {
+      "id": "basicAngel",
+      "displayName": "Basic Angel",
+      "movementSpeed": 90,
+      "bodyRadius": 3,
+      "collisionLayer": 1,
+      "collisionMask": 1,
+      "arrivalTolerance": 1,
+      "navigation": {
+        "pathDesiredDistance": 2,
+        "targetDesiredDistance": 1,
+        "neighborDistance": 36,
+        "maxNeighbors": 32,
+        "timeHorizonAgents": 1.0,
+        "avoidancePriority": 0.5
+      },
+      "wallAttack": {
+        "damage": 5,
+        "intervalSeconds": 1.0
+      },
+      "presentation": {
+        "bodyFill": "#E5CE8A",
+        "bodyOutline": "#FFF4C2",
+        "wingColor": "#F4E9C2",
+        "directionColor": "#FFF4C2",
+        "bodySegments": 12,
+        "outlineWidth": 1,
+        "wingSpan": 5,
+        "wingDepth": 3,
+        "directionLength": 5,
+        "directionWidth": 1
+      }
+    }
+  ]
+}

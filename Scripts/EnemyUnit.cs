@@ -15,6 +15,7 @@ public partial class EnemyUnit : CharacterBody2D
     [Export] private NavigationAgent2D NavigationAgentNode = null!;
 
     private EnemyArchetypeDefinition? _archetype;
+    private int _currentHealth;
     private bool _initialized;
     private bool _arrivalEmitted;
     private float _arrivalThreshold;
@@ -27,8 +28,14 @@ public partial class EnemyUnit : CharacterBody2D
     public Vector2 Destination { get; private set; }
     public EnemyMovementState MovementState { get; private set; } = EnemyMovementState.Traversing;
     public EnemyArchetypeDefinition? Archetype => _archetype;
+    public int CurrentHealth => _currentHealth;
+    public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
+    public int Armor => _archetype?.Armor ?? 0;
+    public int SoulDrop => _archetype?.SoulDrop ?? 0;
+    public bool IsDead => MovementState == EnemyMovementState.Dead;
 
     public event Action<EnemyUnit>? ReachedWallQueue;
+    public event Action<EnemyUnit>? Died;
 
     public void Initialize(
         EnemyArchetypeDefinition archetype,
@@ -46,6 +53,7 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         _archetype = archetype;
+        _currentHealth = archetype.MaximumHealth;
         SourceId = sourceId;
         RouteId = routeId;
         ArrivalQueueId = arrivalQueueId;
@@ -139,6 +147,32 @@ public partial class EnemyUnit : CharacterBody2D
         {
             SettleAtDestination();
         }
+    }
+
+    public int TakeDamage(int amount)
+    {
+        if (!_initialized || IsDead || amount <= 0)
+        {
+            return 0;
+        }
+
+        int applied = Math.Min(amount, _currentHealth);
+        _currentHealth -= applied;
+        if (_currentHealth <= 0)
+        {
+            Die();
+        }
+
+        return applied;
+    }
+
+    private void Die()
+    {
+        MovementState = EnemyMovementState.Dead;
+        Velocity = Vector2.Zero;
+        NavigationAgentNode.Velocity = Vector2.Zero;
+        Died?.Invoke(this);
+        QueueFree();
     }
 
     private void SettleAtDestination()

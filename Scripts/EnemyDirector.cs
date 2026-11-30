@@ -41,6 +41,7 @@ public partial class EnemyDirector : Node
 
     public event Action<EnemyUnit>? EnemySpawned;
     public event Action<EnemyUnit>? EnemyReachedWall;
+    public event Action<EnemyUnit>? EnemyDied;
 
     public EnemyDirector()
     {
@@ -249,6 +250,7 @@ public partial class EnemyDirector : Node
             _routeCursors[source.Id] = (routeIndex + 1) % source.Routes.Length;
             _activeEnemies.Add(unit);
             unit.ReachedWallQueue += OnEnemyReachedWallQueue;
+            unit.Died += OnEnemyDied;
             unit.TreeExiting += () => OnEnemyTreeExiting(unit, queue.Id, slotIndex);
             EnemyContainerNode.AddChild(unit);
             EnemySpawned?.Invoke(unit);
@@ -291,9 +293,15 @@ public partial class EnemyDirector : Node
         EnemyReachedWall?.Invoke(unit);
     }
 
+    private void OnEnemyDied(EnemyUnit unit)
+    {
+        EnemyDied?.Invoke(unit);
+    }
+
     private void OnEnemyTreeExiting(EnemyUnit unit, string queueId, int slotIndex)
     {
         unit.ReachedWallQueue -= OnEnemyReachedWallQueue;
+        unit.Died -= OnEnemyDied;
         _activeEnemies.Remove(unit);
         ReleaseSlot(queueId, slotIndex);
     }

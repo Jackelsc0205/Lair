@@ -128,17 +128,20 @@ public partial class Chunk6Acceptance : Node
             "Committed catalog must contain only Basic Angel in Chunk 6.");
         RequireClose(catalog.Archetypes[0].MovementSpeed, 90f, "Basic Angel movement speed changed.");
         RequireClose(catalog.Archetypes[0].BodyRadius, 3f, "Basic Angel body radius changed.");
+        Require(catalog.Archetypes[0].MaximumHealth == 60, "Basic Angel maximum health changed.");
+        Require(catalog.Archetypes[0].SoulDrop == 15, "Basic Angel soul drop changed.");
         RequireClose(plan.Schedule.InitialDelaySeconds, 1f, "Initial spawn delay changed.");
         RequireClose(plan.Schedule.IntervalSeconds, 2f, "Spawn interval changed.");
         Require(plan.Schedule.MaxActive == 12, "Active enemy cap changed.");
 
-        RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
-        RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 2,", "\"schemaVersion\": 2, \"unknown\": true,", StringComparison.Ordinal), "unknown");
+        RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 3", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
+        RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 3,", "\"schemaVersion\": 3, \"unknown\": true,", StringComparison.Ordinal), "unknown");
         RequireInvalidCatalog(catalogJson.Replace("\"basicAngel\"", "\"bad id\"", StringComparison.Ordinal), "archetypes[0].id");
         RequireInvalidCatalog(catalogJson.Replace("\"#E5CE8A\"", "\"gold\"", StringComparison.Ordinal), "bodyFill");
         RequireInvalidCatalog(catalogJson.Replace("\"collisionLayer\": 1", "\"collisionLayer\": 0", StringComparison.Ordinal), "collisionLayer");
         RequireInvalidCatalog(catalogJson.Replace("\"neighborDistance\": 36", "\"neighborDistance\": 0", StringComparison.Ordinal), "neighborDistance");
-        RequireInvalidCatalog("{\"schemaVersion\":2}", "archetypes");
+        RequireInvalidCatalog(catalogJson.Replace("\"maximumHealth\": 60", "\"maximumHealth\": 0", StringComparison.Ordinal), "maximumHealth");
+        RequireInvalidCatalog("{\"schemaVersion\":3}", "archetypes");
 
         RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
         RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1, \"unknown\": true,", StringComparison.Ordinal), "unknown");

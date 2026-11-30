@@ -3,5 +3,6 @@ namespace Lair;
 public enum EnemyMovementState
 {
     Traversing,
-    WaitingAtWall
+    WaitingAtWall,
+    Dead
 }

@@ -22,7 +22,7 @@ public sealed class EnemyCatalogLoadResult
 
 public static class EnemyCatalogDefinitionLoader
 {
-    private const int SupportedSchemaVersion = 2;
+    private const int SupportedSchemaVersion = 3;
 
     private static readonly Regex IdPattern = new(
         "^[A-Za-z][A-Za-z0-9_-]*$",
@@ -115,6 +115,21 @@ public static class EnemyCatalogDefinitionLoader
                 archetype.ArrivalTolerance > archetype.BodyRadius)
             {
                 AddError(errors, sourcePath, $"{path}.arrivalTolerance", "must not exceed bodyRadius.");
+            }
+
+            if (archetype.MaximumHealth <= 0)
+            {
+                AddError(errors, sourcePath, $"{path}.maximumHealth", "must be positive.");
+            }
+
+            if (archetype.Armor < 0)
+            {
+                AddError(errors, sourcePath, $"{path}.armor", "must not be negative.");
+            }
+
+            if (archetype.SoulDrop < 0)
+            {
+                AddError(errors, sourcePath, $"{path}.soulDrop", "must not be negative.");
             }
 
             if (archetype.CollisionLayer == 0)

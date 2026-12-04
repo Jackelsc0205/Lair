@@ -45,7 +45,10 @@
     "gameOverBanner": "GAME OVER",
     "victoryState": "VICTORY",
     "victoryBanner": "THE LAIR STANDS",
-    "scourgeTemplate": "SCOURGE: {percent}%"
+    "scourgeTemplate": "SCOURGE: {percent}%",
+    "bonesTemplate": "BONES: {amount}",
+    "soulsTemplate": "SOULS: {amount}",
+    "experienceTemplate": "NECROMANCER LV {level} — XP {current}/{next}"
   },
   "fonts": {
     "statusSize": 18,

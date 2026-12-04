@@ -11,7 +11,7 @@
       "arrivalTolerance": 1,
       "maximumHealth": 60,
       "armor": 0,
-      "soulDrop": 15,
+      "soulDrop": 5,
       "navigation": {
         "pathDesiredDistance": 2,
         "targetDesiredDistance": 1,
@@ -48,7 +48,9 @@
         "critDice": 1,
         "reachFeet": 5,
         "actionPointCost": 5
-      }
+      },
+      "boneDrop": 5,
+      "xpDrop": 10
     },
     {
       "id": "god",
@@ -97,7 +99,9 @@
         "critDice": 1,
         "reachFeet": 5,
         "actionPointCost": 8
-      }
+      },
+      "boneDrop": 0,
+      "xpDrop": 0
     }
   ]
 }

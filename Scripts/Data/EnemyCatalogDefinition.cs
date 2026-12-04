@@ -23,6 +23,8 @@ public sealed class EnemyArchetypeDefinition
     public EnemyAttackDefinition Attack { get; set; } = new();
     public int Armor { get; set; }
     public int SoulDrop { get; set; }
+    public int BoneDrop { get; set; }
+    public int XpDrop { get; set; }
     public EnemyNavigationDefinition Navigation { get; set; } = new();
     public EnemyWallAttackDefinition WallAttack { get; set; } = new();
     public EnemyPresentationDefinition Presentation { get; set; } = new();

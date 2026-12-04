@@ -13,6 +13,10 @@ public partial class RunHud : Control
     private const string CurrentIntegrityToken = "{current}";
     private const string MaximumIntegrityToken = "{maximum}";
     private const string PercentToken = "{percent}";
+    private const string AmountToken = "{amount}";
+    private const string LevelToken = "{level}";
+    private const string CurrentExperienceToken = "{current}";
+    private const string NextExperienceToken = "{next}";
 
     [Export(PropertyHint.File, "*.json")]
     private string DefinitionPath = string.Empty;
@@ -28,6 +32,10 @@ public partial class RunHud : Control
     [Export] private Label WallLabelNode = null!;
     [Export] private Label ScourgeLabelNode = null!;
     [Export] private ProgressBar ScourgeBarNode = null!;
+    [Export] private HBoxContainer ResourcesRowNode = null!;
+    [Export] private Label BonesLabelNode = null!;
+    [Export] private Label SoulsLabelNode = null!;
+    [Export] private Label ExperienceLabelNode = null!;
     [Export] private HBoxContainer ControlsRowNode = null!;
     [Export] private Button PauseButtonNode = null!;
     [Export] private HBoxContainer SpeedButtonsNode = null!;
@@ -84,6 +92,11 @@ public partial class RunHud : Control
         if (GodotObject.IsInstanceValid(_wallController))
         {
             _wallController!.Damaged -= OnWallDamaged;
+        }
+
+        if (_runController?.Economy is not null)
+        {
+            _runController.Economy.Changed -= OnEconomyChanged;
         }
 
         _boundToController = false;
@@ -143,6 +156,12 @@ public partial class RunHud : Control
         {
             WallLabelNode.Text = Definition.Text.WallUnavailable;
         }
+        if (_runController.Economy is not null)
+        {
+            _runController.Economy.Changed += OnEconomyChanged;
+        }
+
+        RefreshEconomy();
         _boundToController = true;
         RefreshState();
         RefreshSpeedButtons();
@@ -163,6 +182,7 @@ public partial class RunHud : Control
         MarginNode.AddThemeConstantOverride("margin_bottom", layout.PanelMargins.Bottom);
         RowsNode.AddThemeConstantOverride("separation", layout.RowSeparation);
         StatusRowNode.AddThemeConstantOverride("separation", layout.ControlSeparation);
+        ResourcesRowNode.AddThemeConstantOverride("separation", layout.ControlSeparation);
         ControlsRowNode.AddThemeConstantOverride("separation", layout.ControlSeparation);
         SpeedButtonsNode.AddThemeConstantOverride("separation", layout.ControlSeparation);
 
@@ -189,6 +209,9 @@ public partial class RunHud : Control
         ApplyLabelStyle(TimerLabelNode, definition.Fonts.StatusSize, presentation.MutedText);
         ApplyLabelStyle(WallLabelNode, definition.Fonts.StatusSize, presentation.Text);
         ApplyLabelStyle(ScourgeLabelNode, definition.Fonts.StatusSize, presentation.ScourgeAccent);
+        ApplyLabelStyle(BonesLabelNode, definition.Fonts.StatusSize, presentation.Text);
+        ApplyLabelStyle(SoulsLabelNode, definition.Fonts.StatusSize, presentation.Text);
+        ApplyLabelStyle(ExperienceLabelNode, definition.Fonts.StatusSize, presentation.MutedText);
         ApplyLabelStyle(BannerLabelNode, definition.Fonts.BannerSize, presentation.Text);
 
         ScourgeBarNode.MinValue = 0d;
@@ -323,6 +346,30 @@ public partial class RunHud : Control
         ScourgeBarNode.Value = progress * 100d;
     }
 
+    private void RefreshEconomy()
+    {
+        if (Definition is null)
+        {
+            return;
+        }
+
+        EconomyTracker? economy = _runController?.Economy;
+        RunHudTextDefinition text = Definition.Text;
+        BonesLabelNode.Text = text.BonesTemplate.Replace(
+            AmountToken, (economy?.Bones ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        SoulsLabelNode.Text = text.SoulsTemplate.Replace(
+            AmountToken, (economy?.Souls ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        ExperienceLabelNode.Text = text.ExperienceTemplate
+            .Replace(LevelToken, (economy?.Level ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace(CurrentExperienceToken, (economy?.Experience ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace(NextExperienceToken, (economy?.ExperienceCostForNextLevel() ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    private void OnEconomyChanged()
+    {
+        RefreshEconomy();
+    }
+
     private void RefreshWall()
     {
         if (Definition is null || !GodotObject.IsInstanceValid(_wallController) || !_wallController!.IsInitialized)
@@ -355,6 +402,12 @@ public partial class RunHud : Control
         ScourgeLabelNode.Text = Definition.Text.ScourgeTemplate.Replace(
             PercentToken, "0", StringComparison.Ordinal);
         ScourgeBarNode.Value = 0d;
+        BonesLabelNode.Text = Definition.Text.BonesTemplate.Replace(AmountToken, "0", StringComparison.Ordinal);
+        SoulsLabelNode.Text = Definition.Text.SoulsTemplate.Replace(AmountToken, "0", StringComparison.Ordinal);
+        ExperienceLabelNode.Text = Definition.Text.ExperienceTemplate
+            .Replace(LevelToken, "0", StringComparison.Ordinal)
+            .Replace(CurrentExperienceToken, "0", StringComparison.Ordinal)
+            .Replace(NextExperienceToken, "0", StringComparison.Ordinal);
         PauseButtonNode.Text = Definition.Text.PauseButton;
         PauseButtonNode.Disabled = true;
         StateBannerNode.Visible = false;
@@ -482,6 +535,10 @@ public partial class RunHud : Control
         ValidateReference(WallLabelNode, nameof(WallLabelNode), ref valid);
         ValidateReference(ScourgeLabelNode, nameof(ScourgeLabelNode), ref valid);
         ValidateReference(ScourgeBarNode, nameof(ScourgeBarNode), ref valid);
+        ValidateReference(ResourcesRowNode, nameof(ResourcesRowNode), ref valid);
+        ValidateReference(BonesLabelNode, nameof(BonesLabelNode), ref valid);
+        ValidateReference(SoulsLabelNode, nameof(SoulsLabelNode), ref valid);
+        ValidateReference(ExperienceLabelNode, nameof(ExperienceLabelNode), ref valid);
         ValidateReference(ControlsRowNode, nameof(ControlsRowNode), ref valid);
         ValidateReference(PauseButtonNode, nameof(PauseButtonNode), ref valid);
         ValidateReference(SpeedButtonsNode, nameof(SpeedButtonsNode), ref valid);

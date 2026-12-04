@@ -93,6 +93,9 @@ public sealed class FriendlyArchetypeDefinition
     public int ArmorClass { get; set; }
 
     [JsonRequired]
+    public int BoneCost { get; set; }
+
+    [JsonRequired]
     public int MaximumActionPoints { get; set; }
 
     [JsonRequired]

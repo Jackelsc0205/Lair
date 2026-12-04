@@ -130,7 +130,7 @@ public partial class Chunk6Acceptance : Node
         RequireClose(catalog.Archetypes[0].MovementSpeed, 90f, "Basic Angel movement speed changed.");
         RequireClose(catalog.Archetypes[0].BodyRadius, 3f, "Basic Angel body radius changed.");
         Require(catalog.Archetypes[0].MaximumHealth == 60, "Basic Angel maximum health changed.");
-        Require(catalog.Archetypes[0].SoulDrop == 15, "Basic Angel soul drop changed.");
+        Require(catalog.Archetypes[0].SoulDrop == 5, "Basic Angel soul drop changed.");
         RequireClose(plan.Schedule.InitialDelaySeconds, 1f, "Initial spawn delay changed.");
         RequireClose(plan.Schedule.IntervalSeconds, 2f, "Spawn interval changed.");
         Require(plan.Schedule.MaxActive == 12, "Active enemy cap changed.");

@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Scripts/GameRunController.cs" id="1_controller"]
 [ext_resource type="PackedScene" path="res://Scenes/Battlefield.tscn" id="2_battlefield"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/EnemyDirector.tscn" id="4_enemy_director"]
 [ext_resource type="Script" path="res://Scripts/WallIntegrityController.cs" id="5_wall"]
 [ext_resource type="Script" path="res://Scripts/EnemyWallAttackDirector.cs" id="6_attack"]
+[ext_resource type="PackedScene" path="res://Scenes/FriendlyDirector.tscn" id="7_friendly"]
 
 [node name="Game" type="Node"]
 process_mode = 3
@@ -30,6 +31,11 @@ BattlefieldNode = NodePath("../Battlefield")
 script = ExtResource("5_wall")
 DefinitionPath = "res://Data/Defenses/default_wall.json"
 BattlefieldNode = NodePath("../Battlefield")
+RunControllerNode = NodePath("../..")
+
+[node name="FriendlyDirector" parent="World" node_paths=PackedStringArray("BattlefieldNode", "EnemyDirectorNode", "RunControllerNode") instance=ExtResource("7_friendly")]
+BattlefieldNode = NodePath("../Battlefield")
+EnemyDirectorNode = NodePath("../EnemyDirector")
 RunControllerNode = NodePath("../..")
 
 [node name="EnemyWallAttackDirector" type="Node" parent="World" node_paths=PackedStringArray("EnemyDirectorNode", "WallControllerNode", "RunControllerNode")]

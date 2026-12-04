@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/FriendlyDirector.cs" id="1_director"]
+[ext_resource type="PackedScene" path="res://Scenes/FriendlyUnit.tscn" id="2_friendly"]
+
+[node name="FriendlyDirector" type="Node" node_paths=PackedStringArray("FriendlyContainerNode")]
+script = ExtResource("1_director")
+DefinitionPath = "res://Data/Friendlies/default_friendlies.json"
+FriendlyContainerNode = NodePath("Friendlies")
+FriendlyUnitScene = ExtResource("2_friendly")
+
+[node name="Friendlies" type="Node2D" parent="."]

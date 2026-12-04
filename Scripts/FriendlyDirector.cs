@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+public partial class FriendlyDirector : Node
+{
+    private const double RetargetIntervalSeconds = 0.25d;
+    private const float RallyAdvancePixels = 140f;
+
+    [Export(PropertyHint.File, "*.json")]
+    private string DefinitionPath = string.Empty;
+
+    [Export] private PackedScene FriendlyUnitScene = null!;
+    [Export] private Node2D FriendlyContainerNode = null!;
+    [Export] private Battlefield BattlefieldNode = null!;
+    [Export] private EnemyDirector EnemyDirectorNode = null!;
+    [Export] private GameRunController RunControllerNode = null!;
+
+    private readonly List<FriendlyUnit> _activeUnits = [];
+    private readonly List<EnemyUnit> _livingEnemies = [];
+    private readonly RandomNumberGenerator _random = new();
+
+    private FriendlyConfigurationDefinition? _configuration;
+    private FriendlyArchetypeDefinition? _spawnArchetype;
+    private double _spawnTimer;
+    private double _retargetTimer;
+    private bool _initialized;
+
+    public bool AutoSpawn { get; set; } = true;
+    public FriendlyConfigurationDefinition? Configuration => _configuration;
+    public IReadOnlyList<FriendlyUnit> ActiveUnits => _activeUnits;
+    public int ActiveCount => _activeUnits.Count;
+
+    public event Action<FriendlyUnit>? FriendlySpawned;
+    public event Action<FriendlyUnit>? FriendlyDied;
+
+    public override void _Ready()
+    {
+        _random.Randomize();
+        FriendlyConfigurationLoadResult result = FriendlyConfigurationLoader.Load(DefinitionPath);
+        if (!result.IsValid)
+        {
+            foreach (string error in result.Errors)
+            {
+                GD.PushError(error);
+            }
+
+            return;
+        }
+
+        if (BattlefieldNode?.Definition is null || EnemyDirectorNode is null || RunControllerNode is null ||
+            FriendlyUnitScene is null || FriendlyContainerNode is null)
+        {
+            GD.PushError("FriendlyDirector is missing a required node reference.");
+            return;
+        }
+
+        _configuration = result.Configuration!;
+        _spawnArchetype = result.GetRequiredArchetype(_configuration.Spawn.TypeId);
+        EnemyDirectorNode.EnemySpawned += OnEnemySpawned;
+        EnemyDirectorNode.EnemyDied += OnEnemyDied;
+        _initialized = true;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_initialized && EnemyDirectorNode is not null)
+        {
+            EnemyDirectorNode.EnemySpawned -= OnEnemySpawned;
+            EnemyDirectorNode.EnemyDied -= OnEnemyDied;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_initialized || _configuration is null || delta <= 0d)
+        {
+            return;
+        }
+
+        _retargetTimer += delta;
+        if (_retargetTimer >= RetargetIntervalSeconds)
+        {
+            _retargetTimer = 0d;
+            RetargetUnits();
+        }
+
+        if (!AutoSpawn || _activeUnits.Count >= _configuration.Spawn.MaximumActive)
+        {
+            return;
+        }
+
+        _spawnTimer += delta;
+        if (_spawnTimer >= _configuration.Spawn.IntervalSeconds)
+        {
+            _spawnTimer = 0d;
+            SpawnNext();
+        }
+    }
+
+    public FriendlyUnit SpawnNext()
+    {
+        if (!_initialized || _spawnArchetype is null)
+        {
+            throw new InvalidOperationException("FriendlyDirector is not initialized.");
+        }
+
+        Vector2 spawnPoint = BattlefieldNode.SkeletonSpawnPoint.GlobalPosition;
+        Vector2 jitter = new(_random.RandfRange(-16f, 16f), _random.RandfRange(-20f, 20f));
+        FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
+        FriendlyContainerNode.AddChild(unit);
+        unit.Initialize(_spawnArchetype, spawnPoint + jitter, spawnPoint + new Vector2(RallyAdvancePixels, 0f));
+        unit.Died += OnFriendlyDied;
+        _activeUnits.Add(unit);
+        RunControllerNode.SoulDensity.RegisterUndead();
+        FriendlySpawned?.Invoke(unit);
+        return unit;
+    }
+
+    private void RetargetUnits()
+    {
+        _livingEnemies.RemoveAll(enemy => !IsInstanceValid(enemy) || enemy.IsDead);
+        foreach (FriendlyUnit unit in _activeUnits)
+        {
+            EnemyUnit? nearest = null;
+            float nearestDistance = float.MaxValue;
+            foreach (EnemyUnit enemy in _livingEnemies)
+            {
+                float distance = unit.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearest = enemy;
+                }
+            }
+
+            unit.SetTarget(nearest);
+        }
+    }
+
+    private void OnEnemySpawned(EnemyUnit unit)
+    {
+        _livingEnemies.Add(unit);
+    }
+
+    private void OnEnemyDied(EnemyUnit unit)
+    {
+        _livingEnemies.Remove(unit);
+    }
+
+    private void OnFriendlyDied(FriendlyUnit unit)
+    {
+        unit.Died -= OnFriendlyDied;
+        _activeUnits.Remove(unit);
+        RunControllerNode.SoulDensity.UnregisterUndead();
+        FriendlyDied?.Invoke(unit);
+    }
+}

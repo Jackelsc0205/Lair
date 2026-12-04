@@ -64,8 +64,6 @@ public partial class EnemyStressAcceptance : Node
                 archetype,
                 "stress",
                 "stress",
-                "stress",
-                index,
                 origins[index],
                 destinations[index]);
             container.AddChild(unit);

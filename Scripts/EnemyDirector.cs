@@ -24,8 +24,6 @@ public partial class EnemyDirector : Node
     private readonly ReadOnlyCollection<EnemyUnit> _activeEnemiesView;
     private readonly Dictionary<string, EnemyArchetypeDefinition> _archetypes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EnemyEntrySourceDefinition> _entrySources = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, EnemyArrivalQueueDefinition> _arrivalQueues = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, bool[]> _queueOccupancy = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _routeCursors = new(StringComparer.Ordinal);
 
     private int _scheduleCursor;
@@ -111,8 +109,7 @@ public partial class EnemyDirector : Node
     private double EffectiveIntervalSeconds() => ActivePhase()?.IntervalSeconds ?? SpawnPlan.Schedule.IntervalSeconds;
 
     // Spawns one unit of the named archetype through the named entry source,
-    // outside the schedule and its active cap (an arrival-queue slot is still
-    // required). Used for God; later also by debug tooling.
+    // outside the schedule and its active cap. Used for God; later also by debug tooling.
     public EnemyUnit? SpawnArchetype(string archetypeId, string sourceId)
     {
         if (!_initialized || SpawnPlan is null)
@@ -224,12 +221,6 @@ public partial class EnemyDirector : Node
             _archetypes.Add(archetype.Id, archetype);
         }
 
-        foreach (EnemyArrivalQueueDefinition queue in plan.ArrivalQueues)
-        {
-            _arrivalQueues.Add(queue.Id, queue);
-            _queueOccupancy.Add(queue.Id, new bool[queue.Capacity]);
-        }
-
         foreach (EnemyEntrySourceDefinition source in plan.EntrySources)
         {
             _entrySources.Add(source.Id, source);
@@ -256,24 +247,20 @@ public partial class EnemyDirector : Node
         {
             int routeIndex = (startIndex + offset) % source.Routes.Length;
             EnemyEntryRouteDefinition route = source.Routes[routeIndex];
-            if (!_arrivalQueues.TryGetValue(route.ArrivalQueueId, out EnemyArrivalQueueDefinition? queue) ||
-                !TryReserveSlot(queue.Id, out int slotIndex))
-            {
-                continue;
-            }
-
             if (!resolver.TryResolve(BattlefieldNode, source, route, out Vector2 origin, out Vector2? entryWaypoint, out string error))
             {
-                ReleaseSlotAndAdvance(queue.Id, slotIndex);
                 DisableAfterRuntimeError($"{GetPath()}: could not resolve {source.Id}/{route.Id}: {error}");
                 return false;
             }
 
-            PointDefinition targetPoint = EnemySpawnGeometry.QueueTarget(
+            // Freeform, like the horde: the angel walks west and attacks
+            // the Wall at the point nearest where it came down. No lanes,
+            // no assigned spots — crowding at the Wall is real crowding.
+            float landingY = (entryWaypoint ?? origin).Y;
+            PointDefinition targetPoint = EnemySpawnGeometry.WallDestination(
                 BattlefieldNode.Definition,
-                SpawnPlan,
-                queue,
-                slotIndex);
+                archetype.BodyRadius,
+                landingY);
             Vector2 destination = new(targetPoint.X, targetPoint.Y);
             EnemyUnit unit = EnemyUnitScene.Instantiate<EnemyUnit>();
             unit.Name = $"{archetype.Id}_{_nextEnemyNumber:D4}";
@@ -285,8 +272,6 @@ public partial class EnemyDirector : Node
                     archetype,
                     source.Id,
                     route.Id,
-                    queue.Id,
-                    slotIndex,
                     origin,
                     destination,
                     entryWaypoint);
@@ -294,14 +279,13 @@ public partial class EnemyDirector : Node
             catch (Exception exception)
             {
                 unit.Free();
-                ReleaseSlotAndAdvance(queue.Id, slotIndex);
                 DisableAfterRuntimeError($"{GetPath()}: could not initialize enemy: {exception.Message}");
                 return false;
             }
 
             _routeCursors[source.Id] = (routeIndex + 1) % source.Routes.Length;
             _activeEnemies.Add(unit);
-            unit.ReachedWallQueue += OnEnemyReachedWallQueue;
+            unit.ReachedWall += OnEnemyReachedWall;
             unit.Died += OnEnemyDied;
             unit.TreeExiting += () => OnEnemyTreeExiting(unit);
             EnemyContainerNode.AddChild(unit);
@@ -312,49 +296,8 @@ public partial class EnemyDirector : Node
         return false;
     }
 
-    private bool TryReserveSlot(string queueId, out int slotIndex)
+    private void OnEnemyReachedWall(EnemyUnit unit)
     {
-        bool[] occupancy = _queueOccupancy[queueId];
-        for (int index = 0; index < occupancy.Length; index++)
-        {
-            if (occupancy[index])
-            {
-                continue;
-            }
-
-            occupancy[index] = true;
-            slotIndex = index;
-            return true;
-        }
-
-        slotIndex = -1;
-        return false;
-    }
-
-    private void ReleaseSlot(string queueId, int slotIndex)
-    {
-        if (_queueOccupancy.TryGetValue(queueId, out bool[]? occupancy) &&
-            slotIndex >= 0 && slotIndex < occupancy.Length)
-        {
-            occupancy[slotIndex] = false;
-        }
-    }
-
-    private void OnEnemyReachedWallQueue(EnemyUnit unit)
-    {
-        // Only the front of each queue is at the Wall. Angels settled
-        // deeper in the queue are still in line — they register when
-        // compaction brings them to the front and they settle again.
-        foreach (EnemyUnit other in _activeEnemies)
-        {
-            if (other != unit &&
-                other.ArrivalQueueId == unit.ArrivalQueueId &&
-                other.ArrivalSlotIndex < unit.ArrivalSlotIndex)
-            {
-                return;
-            }
-        }
-
         EnemyReachedWall?.Invoke(unit);
     }
 
@@ -365,44 +308,9 @@ public partial class EnemyDirector : Node
 
     private void OnEnemyTreeExiting(EnemyUnit unit)
     {
-        unit.ReachedWallQueue -= OnEnemyReachedWallQueue;
+        unit.ReachedWall -= OnEnemyReachedWall;
         unit.Died -= OnEnemyDied;
         _activeEnemies.Remove(unit);
-        ReleaseSlotAndAdvance(unit.ArrivalQueueId, unit.ArrivalSlotIndex);
-    }
-
-    // A freed slot pulls the whole queue one step toward the Wall:
-    // everyone behind it takes the next slot forward and walks.
-    private void ReleaseSlotAndAdvance(string queueId, int freedIndex)
-    {
-        ReleaseSlot(queueId, freedIndex);
-        if (SpawnPlan is null || BattlefieldNode.Definition is null ||
-            !_arrivalQueues.TryGetValue(queueId, out EnemyArrivalQueueDefinition? queue))
-        {
-            return;
-        }
-
-        List<EnemyUnit> behind = _activeEnemies
-            .Where(unit => unit.ArrivalQueueId == queueId && unit.ArrivalSlotIndex > freedIndex)
-            .OrderBy(unit => unit.ArrivalSlotIndex)
-            .ToList();
-        foreach (EnemyUnit unit in behind)
-        {
-            int oldIndex = unit.ArrivalSlotIndex;
-            int newIndex = oldIndex - 1;
-            if (_queueOccupancy.TryGetValue(queueId, out bool[]? occupancy))
-            {
-                occupancy[oldIndex] = false;
-                occupancy[newIndex] = true;
-            }
-
-            PointDefinition target = EnemySpawnGeometry.QueueTarget(
-                BattlefieldNode.Definition,
-                SpawnPlan,
-                queue,
-                newIndex);
-            unit.ReassignSlot(newIndex, new Vector2(target.X, target.Y));
-        }
     }
 
     private void DisableAfterRuntimeError(string error)

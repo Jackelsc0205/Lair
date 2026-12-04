@@ -4,8 +4,6 @@ public sealed class EnemySpawnPlanDefinition
 {
     public int SchemaVersion { get; set; }
     public EnemySpawnScheduleDefinition Schedule { get; set; } = new();
-    public EnemyQueueLayoutDefinition QueueLayout { get; set; } = new();
-    public EnemyArrivalQueueDefinition[] ArrivalQueues { get; set; } = [];
     public EnemyEntrySourceDefinition[] EntrySources { get; set; } = [];
 }
 
@@ -31,19 +29,6 @@ public sealed class EnemySpawnScheduleEntryDefinition
     public string SourceId { get; set; } = string.Empty;
 }
 
-public sealed class EnemyQueueLayoutDefinition
-{
-    public float WallOffset { get; set; }
-    public float SlotSpacing { get; set; }
-}
-
-public sealed class EnemyArrivalQueueDefinition
-{
-    public string Id { get; set; } = string.Empty;
-    public float WallTargetFraction { get; set; }
-    public int Capacity { get; set; }
-}
-
 public sealed class EnemyEntrySourceDefinition
 {
     public string Id { get; set; } = string.Empty;
@@ -56,5 +41,4 @@ public sealed class EnemyEntryRouteDefinition
 {
     public string Id { get; set; } = string.Empty;
     public float? VerticalFraction { get; set; }
-    public string ArrivalQueueId { get; set; } = string.Empty;
 }

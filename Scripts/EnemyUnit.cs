@@ -366,6 +366,21 @@ public partial class EnemyUnit : CharacterBody2D
         QueueFree();
     }
 
+    // The queue compacted behind a death: this unit steps one slot closer
+    // to the Wall and walks again.
+    public void ReassignSlot(int slotIndex, Vector2 destination)
+    {
+        ArrivalSlotIndex = slotIndex;
+        Destination = destination;
+        _arrivalEmitted = false;
+        if (MovementState == EnemyMovementState.WaitingAtWall)
+        {
+            MovementState = EnemyMovementState.Traversing;
+        }
+
+        NavigationAgentNode.TargetPosition = destination;
+    }
+
     private void SettleAtDestination()
     {
         Position = Destination;

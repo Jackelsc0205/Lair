@@ -123,6 +123,20 @@ public partial class RatDirector : Node
         pickup.QueueFree();
     }
 
+    // A rat takes a load off a pile. What remains stays on the field,
+    // unclaimed, for the next rat.
+    internal void TakeFromPickup(BonePickup pickup, int amount)
+    {
+        pickup.Amount -= amount;
+        if (pickup.Amount <= 0)
+        {
+            ConsumePickup(pickup);
+            return;
+        }
+
+        pickup.ClaimedBy = null;
+    }
+
     internal void DeliverBones(int amount)
     {
         RunControllerNode.Economy?.CreditCollectedBones(amount);

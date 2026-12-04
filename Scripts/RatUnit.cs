@@ -18,6 +18,12 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
     private BonePickup? _target;
 
     public int CarriedAmount { get; private set; }
+
+    // A rat hauls 20 bones per point of Brawn. Bigger piles take more
+    // trips: the rat takes a full load and the rest stays on the field
+    // for the next rat. (His tree's Carry More buys add to this later.)
+    private const int CarryPerBrawn = 20;
+    public int CarryCapacity => CarryPerBrawn * Math.Max(1, _archetype.Blights.GetValue("brawn"));
     public int CurrentHealth { get; private set; }
     public Combatant Combat { get; private set; } = null!;
     public float BodyRadius => _archetype?.BodyRadius ?? 0f;
@@ -107,8 +113,9 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
 
         if (_target is not null && GodotObject.IsInstanceValid(_target))
         {
-            CarriedAmount = _target.Amount;
-            _director.ConsumePickup(_target);
+            int taken = Math.Min(CarryCapacity, _target.Amount);
+            CarriedAmount = taken;
+            _director.TakeFromPickup(_target, taken);
             _target = null;
         }
     }

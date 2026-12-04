@@ -8,7 +8,7 @@ namespace Lair;
 // pickup, loads it, and carries it back to the Pile at the gate. It never
 // fights. If it is killed carrying a load, the load drops where it fell
 // (the director re-drops it).
-public partial class RatUnit : CharacterBody2D
+public partial class RatUnit : CharacterBody2D, ICombatTarget
 {
     private const float ArriveTolerance = 0.05f;
 
@@ -19,6 +19,8 @@ public partial class RatUnit : CharacterBody2D
 
     public int CarriedAmount { get; private set; }
     public int CurrentHealth { get; private set; }
+    public Combatant Combat { get; private set; } = null!;
+    public float BodyRadius => _archetype?.BodyRadius ?? 0f;
     public bool IsDead => CurrentHealth <= 0;
     public FriendlyArchetypeDefinition Archetype => _archetype;
 
@@ -30,6 +32,13 @@ public partial class RatUnit : CharacterBody2D
         _pilePoint = pilePoint;
         _director = director;
         CurrentHealth = archetype.MaximumHealth;
+        Combat = new Combatant(
+            archetype.ArmorClass,
+            archetype.MaximumActionPoints,
+            archetype.Shield,
+            archetype.DamageReduction,
+            archetype.Resistances);
+        AddToGroup("friendly_units");
         CollisionLayer = 0;
         CollisionMask = 0;
         AddChild(new CollisionShape2D
@@ -45,6 +54,8 @@ public partial class RatUnit : CharacterBody2D
         {
             return;
         }
+
+        Combat.Regenerate(delta);
 
         Vector2 goal;
         float arriveDistance;

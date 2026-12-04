@@ -128,7 +128,7 @@ public partial class Chunk6Acceptance : Node
                 catalog.Archetypes[1].Id == "god",
             "Committed catalog must contain the Basic Angel and God in Chunk 6.");
         RequireClose(catalog.Archetypes[0].MovementSpeed, 90f, "Basic Angel movement speed changed.");
-        RequireClose(catalog.Archetypes[0].BodyRadius, 3f, "Basic Angel body radius changed.");
+        RequireClose(catalog.Archetypes[0].BodyRadius, 12f, "Basic Angel body radius changed.");
         Require(catalog.Archetypes[0].MaximumHealth == 60, "Basic Angel maximum health changed.");
         Require(catalog.Archetypes[0].SoulDrop == 5, "Basic Angel soul drop changed.");
         RequireClose(plan.Schedule.InitialDelaySeconds, 1f, "Initial spawn delay changed.");
@@ -146,7 +146,7 @@ public partial class Chunk6Acceptance : Node
 
         RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
         RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 2,", "\"schemaVersion\": 2, \"unknown\": true,", StringComparison.Ordinal), "unknown");
-        RequireInvalidPlan(planJson.Replace("\"slotSpacing\": 8", "\"slotSpacing\": 0", StringComparison.Ordinal), "slotSpacing");
+        RequireInvalidPlan(planJson.Replace("\"slotSpacing\": 28", "\"slotSpacing\": 0", StringComparison.Ordinal), "slotSpacing");
         RequireInvalidPlan(planJson.Replace("\"verticalFraction\": 0.08", "\"verticalFraction\": 1.5", StringComparison.Ordinal), "verticalFraction");
         RequireInvalidPlan("{\"schemaVersion\":2}", "schedule");
         RequireInvalidPlan(
@@ -154,7 +154,7 @@ public partial class Chunk6Acceptance : Node
             "schedule");
 
         EnemySpawnPlanLoadResult tightSpacing = EnemySpawnPlanDefinitionLoader.LoadJson(
-            planJson.Replace("\"slotSpacing\": 8", "\"slotSpacing\": 4", StringComparison.Ordinal),
+            planJson.Replace("\"slotSpacing\": 28", "\"slotSpacing\": 4", StringComparison.Ordinal),
             "tight-spacing.json");
         Require(tightSpacing.IsValid && tightSpacing.Plan is not null, "Tight-spacing structural fixture did not load.");
         EnemyConfigurationValidationResult tightValidation = EnemyConfigurationValidator.Validate(

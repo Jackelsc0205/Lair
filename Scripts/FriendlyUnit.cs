@@ -4,7 +4,7 @@ using Lair.Data;
 
 namespace Lair;
 
-public partial class FriendlyUnit : CharacterBody2D
+public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 {
     [Export] private Node2D VisualRootNode = null!;
     [Export] private Polygon2D BodyFillNode = null!;
@@ -26,6 +26,7 @@ public partial class FriendlyUnit : CharacterBody2D
     public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
     public bool IsDead => MovementState == FriendlyMovementState.Dead;
     public Vector2 RallyPoint { get; private set; }
+    public float BodyRadius => _archetype?.BodyRadius ?? 0f;
     public EnemyUnit? CurrentTarget =>
         _target is not null && IsInstanceValid(_target) && !_target.IsDead ? _target : null;
 
@@ -54,6 +55,11 @@ public partial class FriendlyUnit : CharacterBody2D
         ConfigureNavigation(archetype);
         ConfigurePresentation(archetype);
         NavigationAgentNode.TargetPosition = rallyPoint;
+    }
+
+    public void SetRallyPoint(Vector2 rallyPoint)
+    {
+        RallyPoint = rallyPoint;
     }
 
     public void SetTarget(EnemyUnit? target)

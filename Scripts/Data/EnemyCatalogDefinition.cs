@@ -16,11 +16,27 @@ public sealed class EnemyArchetypeDefinition
     public uint CollisionMask { get; set; }
     public float ArrivalTolerance { get; set; }
     public int MaximumHealth { get; set; }
+    public float MaximumActionPoints { get; set; }
+    public int Shield { get; set; }
+    public int DamageReduction { get; set; }
+    public string[] Resistances { get; set; } = [];
+    public EnemyAttackDefinition Attack { get; set; } = new();
     public int Armor { get; set; }
     public int SoulDrop { get; set; }
     public EnemyNavigationDefinition Navigation { get; set; } = new();
     public EnemyWallAttackDefinition WallAttack { get; set; } = new();
     public EnemyPresentationDefinition Presentation { get; set; } = new();
+}
+
+public sealed class EnemyAttackDefinition
+{
+    public int AttackBonus { get; set; }
+    public int DamageDice { get; set; }
+    public int DamageBonus { get; set; }
+    public string DamageType { get; set; } = string.Empty;
+    public int CritDice { get; set; }
+    public float ReachFeet { get; set; }
+    public int ActionPointCost { get; set; }
 }
 
 public sealed class EnemyWallAttackDefinition

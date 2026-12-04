@@ -193,6 +193,16 @@ public static class FriendlyConfigurationLoader
             AddError(errors, sourcePath, $"{path}.maximumActionPoints", "must be at least 1.");
         }
 
+        if (archetype.Shield < 0)
+        {
+            AddError(errors, sourcePath, $"{path}.shield", "must not be negative.");
+        }
+
+        if (archetype.DamageReduction < 0)
+        {
+            AddError(errors, sourcePath, $"{path}.damageReduction", "must not be negative.");
+        }
+
         ValidatePositive(archetype.MovementSpeed, sourcePath, $"{path}.movementSpeed", errors);
         ValidatePositive(archetype.BodyRadius, sourcePath, $"{path}.bodyRadius", errors);
         ValidatePositive(archetype.ArrivalTolerance, sourcePath, $"{path}.arrivalTolerance", errors);
@@ -204,6 +214,11 @@ public static class FriendlyConfigurationLoader
         }
         else
         {
+            if (!BlightsDefinition.IsKnownBlight(weapon.GoverningBlight ?? string.Empty))
+            {
+                AddError(errors, sourcePath, $"{path}.weapon.governingBlight", "must name one of the seven BLIGHTs.");
+            }
+
             if (weapon.DamageDice < 1)
             {
                 AddError(errors, sourcePath, $"{path}.weapon.damageDice", "must be at least 1.");

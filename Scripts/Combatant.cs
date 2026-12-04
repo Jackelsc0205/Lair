@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+
+namespace Lair;
+
+// The combat state every fighting creature carries: its AP pool (the clock —
+// a pool refills from empty in five seconds, regenerating max/5 per second),
+// its Shield pool (a spent Shield refreshes in full five seconds after it was
+// last spent), and the defense side of the damage pipeline.
+public sealed class Combatant
+{
+    public const double ShieldRefreshSeconds = 5d;
+
+    private readonly IReadOnlyCollection<string> _resistances;
+    private double _shieldRefreshElapsed;
+
+    public Combatant(
+        int armor,
+        float maximumActionPoints,
+        int maximumShield,
+        int damageReduction,
+        IReadOnlyCollection<string> resistances,
+        DiceRoller? dice = null)
+    {
+        Armor = armor;
+        MaximumActionPoints = Math.Max(0f, maximumActionPoints);
+        CurrentActionPoints = MaximumActionPoints;
+        MaximumShield = Math.Max(0, maximumShield);
+        ShieldPoints = MaximumShield;
+        DamageReduction = Math.Max(0, damageReduction);
+        _resistances = resistances;
+        Dice = dice ?? new DiceRoller();
+    }
+
+    public int Armor { get; }
+    public float MaximumActionPoints { get; }
+    public float CurrentActionPoints { get; private set; }
+    public int MaximumShield { get; }
+    public int ShieldPoints { get; private set; }
+    public int DamageReduction { get; }
+    public DiceRoller Dice { get; set; }
+
+    public DefenseProfile Defense => new(Armor, ShieldPoints, DamageReduction, _resistances);
+
+    public void Regenerate(double delta)
+    {
+        if (delta <= 0d)
+        {
+            return;
+        }
+
+        if (MaximumActionPoints > 0f)
+        {
+            float regenerated = (float)(MaximumActionPoints / 5d * delta);
+            CurrentActionPoints = Math.Min(MaximumActionPoints, CurrentActionPoints + regenerated);
+        }
+
+        if (ShieldPoints < MaximumShield)
+        {
+            _shieldRefreshElapsed += delta;
+            if (_shieldRefreshElapsed >= ShieldRefreshSeconds)
+            {
+                ShieldPoints = MaximumShield;
+                _shieldRefreshElapsed = 0d;
+            }
+        }
+    }
+
+    public bool TrySpendActionPoints(float cost)
+    {
+        if (cost <= 0f)
+        {
+            return true;
+        }
+
+        if (CurrentActionPoints < cost)
+        {
+            return false;
+        }
+
+        CurrentActionPoints -= cost;
+        return true;
+    }
+
+    public AttackResult PerformAttack(AttackProfile profile, Combatant defender)
+    {
+        AttackResult result = CombatResolver.ResolveAttack(Dice, profile, defender.Defense);
+        if (result.ShieldBlocked)
+        {
+            defender.SpendShield();
+        }
+
+        return result;
+    }
+
+    public void SpendShield()
+    {
+        if (ShieldPoints <= 0)
+        {
+            return;
+        }
+
+        ShieldPoints--;
+        _shieldRefreshElapsed = 0d;
+    }
+}

@@ -22,6 +22,9 @@
       "healthPerHardiness": 5,
       "armorClass": 8,
       "maximumActionPoints": 12,
+      "shield": 0,
+      "damageReduction": 0,
+      "resistances": [],
       "movementSpeed": 84,
       "bodyRadius": 12,
       "collisionLayer": 1,
@@ -42,7 +45,8 @@
         "damageType": "Sharp",
         "critDice": 1,
         "reachFeet": 5,
-        "actionPointCost": 6
+        "actionPointCost": 6,
+        "governingBlight": "brawn"
       },
       "presentation": {
         "bodyFill": "#D8D2BE",

@@ -77,6 +77,12 @@ public partial class EnemyWallAttackDirector : Node
                 continue;
             }
 
+            if (unit.IsEngaged)
+            {
+                _cooldowns[unit] = attack.IntervalSeconds;
+                continue;
+            }
+
             double remaining = _cooldowns[unit] - delta;
             while (remaining <= 0d && !WallControllerNode.IsDestroyed)
             {

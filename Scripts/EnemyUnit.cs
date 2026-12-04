@@ -35,6 +35,9 @@ public partial class EnemyUnit : CharacterBody2D
     public int Armor => _archetype?.Armor ?? 0;
     public int SoulDrop => _archetype?.SoulDrop ?? 0;
     public bool IsDead => MovementState == EnemyMovementState.Dead;
+    public Combatant Combat { get; private set; } = null!;
+    public FriendlyUnit? EngagedTarget { get; private set; }
+    public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget) && !EngagedTarget.IsDead;
 
     public event Action<EnemyUnit>? ReachedWallQueue;
     public event Action<EnemyUnit>? Died;
@@ -57,6 +60,12 @@ public partial class EnemyUnit : CharacterBody2D
 
         _archetype = archetype;
         _currentHealth = archetype.MaximumHealth;
+        Combat = new Combatant(
+            archetype.Armor,
+            archetype.MaximumActionPoints,
+            archetype.Shield,
+            archetype.DamageReduction,
+            archetype.Resistances);
         SourceId = sourceId;
         RouteId = routeId;
         ArrivalQueueId = arrivalQueueId;
@@ -102,8 +111,32 @@ public partial class EnemyUnit : CharacterBody2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!_initialized || _archetype is null ||
-            MovementState == EnemyMovementState.Dead || MovementState == EnemyMovementState.WaitingAtWall)
+        if (!_initialized || _archetype is null || MovementState == EnemyMovementState.Dead)
+        {
+            Velocity = Vector2.Zero;
+            return;
+        }
+
+        Combat.Regenerate(delta);
+        if (MovementState != EnemyMovementState.Descending)
+        {
+            FriendlyUnit? blocker = FindBlocker();
+            EngagedTarget = blocker;
+            if (blocker is not null)
+            {
+                Velocity = Vector2.Zero;
+                Vector2 toBlocker = blocker.GlobalPosition - GlobalPosition;
+                if (toBlocker.LengthSquared() > 0.01f)
+                {
+                    VisualRootNode.Rotation = toBlocker.Angle();
+                }
+
+                TryAttackBlocker(blocker);
+                return;
+            }
+        }
+
+        if (MovementState == EnemyMovementState.WaitingAtWall)
         {
             Velocity = Vector2.Zero;
             return;
@@ -123,6 +156,18 @@ public partial class EnemyUnit : CharacterBody2D
             return;
         }
 
+        float stepDistance = _archetype.MovementSpeed * (float)delta;
+        if (distance <= _arrivalThreshold + stepDistance)
+        {
+            // Final approach: step straight onto the destination ring rather
+            // than depending on the avoidance callback near the target.
+            Vector2 stepDirection = offset / distance;
+            Velocity = stepDirection * ((distance - _arrivalThreshold) / (float)delta);
+            VisualRootNode.Rotation = stepDirection.Angle();
+            MoveAndSlide();
+            return;
+        }
+
         Vector2 nextPathPosition = NavigationAgentNode.GetNextPathPosition();
         Vector2 direction = GlobalPosition.DirectionTo(nextPathPosition);
         if (direction.IsZeroApprox())
@@ -132,6 +177,58 @@ public partial class EnemyUnit : CharacterBody2D
 
         NavigationAgentNode.Velocity = direction * _archetype.MovementSpeed;
         VisualRootNode.Rotation = direction.Angle();
+    }
+
+    private FriendlyUnit? FindBlocker()
+    {
+        EnemyAttackDefinition attack = _archetype!.Attack;
+        float reach = attack is not null ? WorldScale.FeetToPixels(attack.ReachFeet) : 0f;
+        FriendlyUnit? nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
+        {
+            if (node is not FriendlyUnit friendly || friendly.IsDead || !IsInstanceValid(friendly))
+            {
+                continue;
+            }
+
+            float limit = _archetype.BodyRadius + (friendly.Archetype?.BodyRadius ?? 0f) + reach - 12f;
+            float distance = GlobalPosition.DistanceTo(friendly.GlobalPosition);
+            if (distance <= limit && distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = friendly;
+            }
+        }
+
+        return nearest;
+    }
+
+    private void TryAttackBlocker(FriendlyUnit blocker)
+    {
+        EnemyAttackDefinition attack = _archetype!.Attack;
+        if (attack is null || attack.DamageDice < 1)
+        {
+            return;
+        }
+
+        if (!Combat.TrySpendActionPoints(attack.ActionPointCost))
+        {
+            return;
+        }
+
+        AttackProfile profile = new(
+            attack.AttackBonus,
+            attack.DamageDice,
+            attack.DamageBonus,
+            attack.CritDice,
+            CombatResolver.DefaultCritThreshold,
+            attack.DamageType);
+        AttackResult result = Combat.PerformAttack(profile, blocker.Combat);
+        if (result.DamageDealt > 0)
+        {
+            blocker.ApplyDamage(result.DamageDealt);
+        }
     }
 
     private void UpdateDescent()

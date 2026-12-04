@@ -35,6 +35,19 @@
         "wingDepth": 3,
         "directionLength": 5,
         "directionWidth": 1
+      },
+      "maximumActionPoints": 12,
+      "shield": 0,
+      "damageReduction": 0,
+      "resistances": [],
+      "attack": {
+        "attackBonus": 2,
+        "damageDice": 1,
+        "damageBonus": 2,
+        "damageType": "Radiant",
+        "critDice": 1,
+        "reachFeet": 5,
+        "actionPointCost": 5
       }
     }
   ]

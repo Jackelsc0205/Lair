@@ -16,8 +16,11 @@ public partial class FriendlyUnit : CharacterBody2D
     private FriendlyArchetypeDefinition? _archetype;
     private bool _initialized;
     private EnemyUnit? _target;
+    private Vector2 _currentGoal;
+    private float _currentStoppingDistance;
 
     public FriendlyArchetypeDefinition? Archetype => _archetype;
+    public Combatant Combat { get; private set; } = null!;
     public FriendlyMovementState MovementState { get; private set; } = FriendlyMovementState.Marching;
     public int CurrentHealth { get; private set; }
     public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
@@ -39,6 +42,12 @@ public partial class FriendlyUnit : CharacterBody2D
         _archetype = archetype;
         _initialized = true;
         CurrentHealth = archetype.MaximumHealth;
+        Combat = new Combatant(
+            archetype.ArmorClass,
+            archetype.MaximumActionPoints,
+            archetype.Shield,
+            archetype.DamageReduction,
+            archetype.Resistances);
         RallyPoint = rallyPoint;
         Position = origin;
         ConfigureCollision(archetype.BodyRadius);
@@ -71,6 +80,7 @@ public partial class FriendlyUnit : CharacterBody2D
 
     public override void _Ready()
     {
+        AddToGroup("friendly_units");
         NavigationAgentNode.VelocityComputed += OnVelocityComputed;
     }
 
@@ -87,15 +97,18 @@ public partial class FriendlyUnit : CharacterBody2D
             return;
         }
 
+        Combat.Regenerate(delta);
         EnemyUnit? target = CurrentTarget;
         Vector2 goal = target?.GlobalPosition ?? RallyPoint;
         float stoppingDistance = target is not null
             ? _archetype.BodyRadius + (target.Archetype?.BodyRadius ?? 0f) +
               WorldScale.FeetToPixels(_archetype.Weapon.ReachFeet) - 12f
-            : _archetype.ArrivalTolerance;
+            : Math.Max(_archetype.ArrivalTolerance, _archetype.Navigation.TargetDesiredDistance + 1f);
         Vector2 offset = goal - GlobalPosition;
         float distance = offset.Length();
-        if (distance <= stoppingDistance)
+        // A hair of tolerance: a unit can land a fraction of a pixel outside
+        // the ring, closer than the physics engine can step.
+        if (distance <= stoppingDistance + 0.05f)
         {
             MovementState = FriendlyMovementState.Holding;
             Velocity = Vector2.Zero;
@@ -104,12 +117,34 @@ public partial class FriendlyUnit : CharacterBody2D
                 VisualRootNode.Rotation = offset.Angle();
             }
 
+            if (target is not null)
+            {
+                TryAttack(target);
+            }
+
+            return;
+        }
+
+        float stepDistance = _archetype.MovementSpeed * (float)delta;
+        if (distance <= stoppingDistance + stepDistance)
+        {
+            // Final approach: step straight onto the stopping ring. The
+            // navigation agent's avoidance callback can go quiet near its
+            // target, so the last step must not depend on it.
+            MovementState = FriendlyMovementState.Marching;
+            Velocity = offset / distance * ((distance - stoppingDistance) / (float)delta);
+            MoveAndSlide();
             return;
         }
 
         MovementState = FriendlyMovementState.Marching;
-        if (NavigationAgentNode.TargetPosition.DistanceTo(goal) > 2f)
+        _currentGoal = goal;
+        _currentStoppingDistance = stoppingDistance;
+        if (NavigationAgentNode.TargetPosition.DistanceTo(goal) > 2f ||
+            (NavigationAgentNode.IsNavigationFinished() && distance > stoppingDistance))
         {
+            // Re-asserting the target also covers a unit whose first path was
+            // requested before the navigation map finished syncing.
             NavigationAgentNode.TargetPosition = goal;
         }
 
@@ -124,6 +159,28 @@ public partial class FriendlyUnit : CharacterBody2D
         VisualRootNode.Rotation = direction.Angle();
     }
 
+    private void TryAttack(EnemyUnit target)
+    {
+        FriendlyWeaponDefinition weapon = _archetype!.Weapon;
+        if (!Combat.TrySpendActionPoints(weapon.ActionPointCost))
+        {
+            return;
+        }
+
+        AttackProfile profile = new(
+            _archetype.Blights.GetValue(weapon.GoverningBlight),
+            weapon.DamageDice,
+            weapon.DamageBonus,
+            weapon.CritDice,
+            CombatResolver.DefaultCritThreshold,
+            weapon.DamageType);
+        AttackResult result = Combat.PerformAttack(profile, target.Combat);
+        if (result.DamageDealt > 0)
+        {
+            target.TakeDamage(result.DamageDealt);
+        }
+    }
+
     private void OnVelocityComputed(Vector2 safeVelocity)
     {
         if (!_initialized || MovementState != FriendlyMovementState.Marching)
@@ -131,7 +188,19 @@ public partial class FriendlyUnit : CharacterBody2D
             return;
         }
 
-        Velocity = safeVelocity;
+        Vector2 remaining = _currentGoal - GlobalPosition;
+        float distance = remaining.Length();
+        float physicsDelta = (float)GetPhysicsProcessDeltaTime();
+        if (physicsDelta > 0f && distance <= _currentStoppingDistance + (safeVelocity.Length() * physicsDelta))
+        {
+            float travel = Math.Max(0f, distance - _currentStoppingDistance);
+            Velocity = travel <= 0.01f ? Vector2.Zero : remaining / distance * (travel / physicsDelta);
+        }
+        else
+        {
+            Velocity = safeVelocity;
+        }
+
         MoveAndSlide();
     }
 

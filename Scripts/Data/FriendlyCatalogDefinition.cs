@@ -28,6 +28,26 @@ public sealed class FriendlySpawnPlanDefinition
 
 public sealed class BlightsDefinition
 {
+    public int GetValue(string blightName)
+    {
+        return blightName.ToLowerInvariant() switch
+        {
+            "brawn" => Brawn,
+            "luck" => Luck,
+            "intellect" => Intellect,
+            "guts" => Guts,
+            "hardiness" => Hardiness,
+            "tact" => Tact,
+            "speed" => Speed,
+            _ => 0
+        };
+    }
+
+    public static bool IsKnownBlight(string blightName)
+    {
+        return blightName.ToLowerInvariant() is "brawn" or "luck" or "intellect" or "guts" or "hardiness" or "tact" or "speed";
+    }
+
     [JsonRequired]
     public int Brawn { get; set; }
 
@@ -72,6 +92,15 @@ public sealed class FriendlyArchetypeDefinition
 
     [JsonRequired]
     public int MaximumActionPoints { get; set; }
+
+    [JsonRequired]
+    public int Shield { get; set; }
+
+    [JsonRequired]
+    public int DamageReduction { get; set; }
+
+    [JsonRequired]
+    public string[] Resistances { get; set; } = [];
 
     [JsonRequired]
     public float MovementSpeed { get; set; }
@@ -125,6 +154,9 @@ public sealed class FriendlyWeaponDefinition
 {
     [JsonRequired]
     public string Name { get; set; } = string.Empty;
+
+    [JsonRequired]
+    public string GoverningBlight { get; set; } = string.Empty;
 
     [JsonRequired]
     public int DamageDice { get; set; }

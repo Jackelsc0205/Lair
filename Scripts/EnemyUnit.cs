@@ -36,8 +36,8 @@ public partial class EnemyUnit : CharacterBody2D
     public int SoulDrop => _archetype?.SoulDrop ?? 0;
     public bool IsDead => MovementState == EnemyMovementState.Dead;
     public Combatant Combat { get; private set; } = null!;
-    public FriendlyUnit? EngagedTarget { get; private set; }
-    public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget) && !EngagedTarget.IsDead;
+    public ICombatTarget? EngagedTarget { get; private set; }
+    public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget as GodotObject) && !EngagedTarget.IsDead;
 
     public event Action<EnemyUnit>? ReachedWallQueue;
     public event Action<EnemyUnit>? Died;
@@ -120,7 +120,7 @@ public partial class EnemyUnit : CharacterBody2D
         Combat.Regenerate(delta);
         if (MovementState != EnemyMovementState.Descending)
         {
-            FriendlyUnit? blocker = FindBlocker();
+            ICombatTarget? blocker = FindBlocker();
             EngagedTarget = blocker;
             if (blocker is not null)
             {
@@ -148,11 +148,27 @@ public partial class EnemyUnit : CharacterBody2D
             return;
         }
 
-        Vector2 offset = Destination - Position;
+        // Arriving home beats any detour: an angel standing on its wall
+        // slot settles, whatever it can see.
+        Vector2 destinationOffset = Destination - Position;
+        if (destinationOffset.Length() <= _arrivalThreshold)
+        {
+            SettleAtDestination();
+            return;
+        }
+
+        // Angels hunt: a member of the horde within reach of their road —
+        // a warrior marching to meet them, a rat crossing their path — is
+        // worth leaving the road for. The Wall is the goal, but they fight
+        // what they meet on the way.
+        ICombatTarget? aggroTarget = FindAggroTarget();
+        Vector2 goal = aggroTarget?.GlobalPosition ?? Destination;
+        NavigationAgentNode.TargetPosition = goal;
+        Vector2 offset = goal - Position;
         float distance = offset.Length();
         if (distance <= _arrivalThreshold)
         {
-            SettleAtDestination();
+            Velocity = Vector2.Zero;
             return;
         }
 
@@ -179,32 +195,56 @@ public partial class EnemyUnit : CharacterBody2D
         VisualRootNode.Rotation = direction.Angle();
     }
 
-    private FriendlyUnit? FindBlocker()
+    private ICombatTarget? FindBlocker()
     {
         EnemyAttackDefinition attack = _archetype!.Attack;
         float reach = attack is not null ? WorldScale.FeetToPixels(attack.ReachFeet) : 0f;
-        FriendlyUnit? nearest = null;
+        ICombatTarget? nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
         {
-            if (node is not FriendlyUnit friendly || friendly.IsDead || !IsInstanceValid(friendly))
+            if (node is not ICombatTarget target || target.IsDead || !IsInstanceValid(node))
             {
                 continue;
             }
 
-            float limit = _archetype.BodyRadius + (friendly.Archetype?.BodyRadius ?? 0f) + reach - 12f;
-            float distance = GlobalPosition.DistanceTo(friendly.GlobalPosition);
+            float limit = _archetype.BodyRadius + target.BodyRadius + reach - 12f;
+            float distance = GlobalPosition.DistanceTo(target.GlobalPosition);
             if (distance <= limit && distance < nearestDistance)
             {
                 nearestDistance = distance;
-                nearest = friendly;
+                nearest = target;
             }
         }
 
         return nearest;
     }
 
-    private void TryAttackBlocker(FriendlyUnit blocker)
+    private const float AggroRangePixels = 100f;
+
+    private ICombatTarget? FindAggroTarget()
+    {
+        ICombatTarget? nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
+        {
+            if (node is not ICombatTarget target || target.IsDead || !IsInstanceValid(node))
+            {
+                continue;
+            }
+
+            float distance = GlobalPosition.DistanceTo(target.GlobalPosition);
+            if (distance <= AggroRangePixels && distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = target;
+            }
+        }
+
+        return nearest;
+    }
+
+    private void TryAttackBlocker(ICombatTarget blocker)
     {
         EnemyAttackDefinition attack = _archetype!.Attack;
         if (attack is null || attack.DamageDice < 1)

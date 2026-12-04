@@ -34,68 +34,68 @@
     ]
   },
   "queueLayout": {
-    "wallOffset": 4,
-    "slotSpacing": 8
+    "wallOffset": 16,
+    "slotSpacing": 28
   },
   "arrivalQueues": [
     {
       "id": "wall01",
-      "wallTargetFraction": 0.08,
+      "wallTargetFraction": 0.0417,
       "capacity": 1
     },
     {
       "id": "wall02",
-      "wallTargetFraction": 0.16,
+      "wallTargetFraction": 0.125,
       "capacity": 1
     },
     {
       "id": "wall03",
-      "wallTargetFraction": 0.24,
+      "wallTargetFraction": 0.2083,
       "capacity": 1
     },
     {
       "id": "wall04",
-      "wallTargetFraction": 0.32,
+      "wallTargetFraction": 0.2917,
       "capacity": 1
     },
     {
       "id": "wall05",
-      "wallTargetFraction": 0.4,
+      "wallTargetFraction": 0.375,
       "capacity": 1
     },
     {
       "id": "wall06",
-      "wallTargetFraction": 0.48,
+      "wallTargetFraction": 0.4583,
       "capacity": 1
     },
     {
       "id": "wall07",
-      "wallTargetFraction": 0.56,
+      "wallTargetFraction": 0.5417,
       "capacity": 1
     },
     {
       "id": "wall08",
-      "wallTargetFraction": 0.64,
+      "wallTargetFraction": 0.625,
       "capacity": 1
     },
     {
       "id": "wall09",
-      "wallTargetFraction": 0.72,
+      "wallTargetFraction": 0.7083,
       "capacity": 1
     },
     {
       "id": "wall10",
-      "wallTargetFraction": 0.8,
+      "wallTargetFraction": 0.7917,
       "capacity": 1
     },
     {
       "id": "wall11",
-      "wallTargetFraction": 0.88,
+      "wallTargetFraction": 0.875,
       "capacity": 1
     },
     {
       "id": "wall12",
-      "wallTargetFraction": 0.92,
+      "wallTargetFraction": 0.9583,
       "capacity": 1
     }
   ],

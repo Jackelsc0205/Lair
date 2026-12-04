@@ -80,7 +80,7 @@
       "damageReduction": 0,
       "resistances": [],
       "movementSpeed": 160,
-      "bodyRadius": 8,
+      "bodyRadius": 3,
       "collisionLayer": 1,
       "collisionMask": 1,
       "arrivalTolerance": 2,

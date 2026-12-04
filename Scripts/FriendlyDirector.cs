@@ -8,7 +8,9 @@ namespace Lair;
 public partial class FriendlyDirector : Node
 {
     private const double RetargetIntervalSeconds = 0.25d;
-    private const float RallyAdvancePixels = 140f;
+    // The horde holds at the camera's hold line and steps a short way past
+    // it to meet an enemy that has nearly arrived — the fight stays on screen.
+    private const float EngageMarginPixels = 150f;
 
     [Export(PropertyHint.File, "*.json")]
     private string DefinitionPath = string.Empty;
@@ -121,7 +123,8 @@ public partial class FriendlyDirector : Node
         Vector2 jitter = new(_random.RandfRange(-16f, 16f), _random.RandfRange(-20f, 20f));
         FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
         FriendlyContainerNode.AddChild(unit);
-        unit.Initialize(_spawnArchetype, spawnPoint + jitter, spawnPoint + new Vector2(RallyAdvancePixels, 0f));
+        Vector2 rallyPoint = new(BattlefieldNode.HoldLineX, spawnPoint.Y + jitter.Y);
+        unit.Initialize(_spawnArchetype, spawnPoint + jitter, rallyPoint);
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
         RunControllerNode.SoulDensity.RegisterUndead();
@@ -132,12 +135,19 @@ public partial class FriendlyDirector : Node
     private void RetargetUnits()
     {
         _livingEnemies.RemoveAll(enemy => !IsInstanceValid(enemy) || enemy.IsDead);
+        float holdLineX = BattlefieldNode.HoldLineX;
         foreach (FriendlyUnit unit in _activeUnits)
         {
+            unit.SetRallyPoint(new Vector2(holdLineX, unit.RallyPoint.Y));
             EnemyUnit? nearest = null;
             float nearestDistance = float.MaxValue;
             foreach (EnemyUnit enemy in _livingEnemies)
             {
+                if (enemy.GlobalPosition.X > holdLineX + EngageMarginPixels)
+                {
+                    continue;
+                }
+
                 float distance = unit.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
                 if (distance < nearestDistance)
                 {

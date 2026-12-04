@@ -45,6 +45,7 @@ public partial class Battlefield : Node2D
     private double _editorPollRemaining;
     private string _lastObservedHash = string.Empty;
     private BattlefieldScale _currentScale = BattlefieldScale.Skirmish;
+    private float _holdLineX = 640f;
     private bool _cameraTransitionActive;
     private Vector2 _cameraFromPosition;
     private float _cameraFromZoom = 1f;
@@ -193,9 +194,14 @@ public partial class Battlefield : Node2D
         SetCameraImmediate(definition.Camera, _currentScale);
     }
 
+    // The horde's hold line: the middle of the current camera framing. When
+    // Soul Density pulls the camera back, the line moves east with the view.
+    public float HoldLineX => _holdLineX;
+
     private void SetCameraImmediate(BattlefieldCameraDefinition cameraDefinition, BattlefieldScale scale)
     {
         CameraFramingDefinition framing = FramingFor(cameraDefinition, scale);
+        _holdLineX = framing.Center.X;
         BattlefieldCameraNode.Position = ToVector2(framing.Center);
         BattlefieldCameraNode.Zoom = new Vector2(framing.Zoom, framing.Zoom);
     }
@@ -210,6 +216,7 @@ public partial class Battlefield : Node2D
 
         CameraFramingDefinition framing = FramingFor(Definition.Camera, scale);
         Vector2 targetPosition = ToVector2(framing.Center);
+        _holdLineX = targetPosition.X;
         float targetZoom = framing.Zoom;
         if (immediate || Engine.IsEditorHint())
         {

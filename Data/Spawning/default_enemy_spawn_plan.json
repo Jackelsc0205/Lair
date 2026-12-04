@@ -18,18 +18,18 @@
       },
       {
         "startSeconds": 300,
-        "intervalSeconds": 1.6,
-        "maxActive": 12
+        "intervalSeconds": 1.2,
+        "maxActive": 24
       },
       {
         "startSeconds": 600,
-        "intervalSeconds": 1.25,
-        "maxActive": 12
+        "intervalSeconds": 0.7,
+        "maxActive": 48
       },
       {
         "startSeconds": 900,
-        "intervalSeconds": 1,
-        "maxActive": 12
+        "intervalSeconds": 0.45,
+        "maxActive": 72
       }
     ]
   },
@@ -41,62 +41,62 @@
     {
       "id": "wall01",
       "wallTargetFraction": 0.0417,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall02",
       "wallTargetFraction": 0.125,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall03",
       "wallTargetFraction": 0.2083,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall04",
       "wallTargetFraction": 0.2917,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall05",
       "wallTargetFraction": 0.375,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall06",
       "wallTargetFraction": 0.4583,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall07",
       "wallTargetFraction": 0.5417,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall08",
       "wallTargetFraction": 0.625,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall09",
       "wallTargetFraction": 0.7083,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall10",
       "wallTargetFraction": 0.7917,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall11",
       "wallTargetFraction": 0.875,
-      "capacity": 1
+      "capacity": 6
     },
     {
       "id": "wall12",
       "wallTargetFraction": 0.9583,
-      "capacity": 1
+      "capacity": 6
     }
   ],
   "entrySources": [

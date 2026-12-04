@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "viewBounds": {
     "x": 64,
     "y": 96,
-    "width": 1152,
+    "width": 3072,
     "height": 560
   },
   "field": {
@@ -13,7 +13,7 @@
       "bottomY": 496
     },
     "eastEdge": {
-      "x": 1216,
+      "x": 3088,
       "topY": 96,
       "bottomY": 656
     },
@@ -71,10 +71,6 @@
       }
     ]
   },
-  "cameraPosition": {
-    "x": 640,
-    "y": 360
-  },
   "labels": {
     "lair": {
       "text": "LAIR",
@@ -103,8 +99,8 @@
     "angelEntrance": {
       "text": "ANGELS DESCEND",
       "position": {
-        "x": 1050,
-        "y": 142
+        "x": 2790,
+        "y": 150
       },
       "fontSize": 20
     },
@@ -119,7 +115,7 @@
     "angelDirection": {
       "text": "← ANGELS ADVANCE WEST",
       "position": {
-        "x": 1028,
+        "x": 1700,
         "y": 610
       },
       "fontSize": 16
@@ -151,5 +147,31 @@
     "combatOpacity": 0.9,
     "angelEntranceOpacity": 0.86,
     "skeletonSpawnOpacity": 0.36
+  },
+  "camera": {
+    "transitionSeconds": 1.5,
+    "framings": {
+      "skirmish": {
+        "center": {
+          "x": 640,
+          "y": 360
+        },
+        "zoom": 1
+      },
+      "battle": {
+        "center": {
+          "x": 1408,
+          "y": 360
+        },
+        "zoom": 0.5
+      },
+      "war": {
+        "center": {
+          "x": 1624,
+          "y": 376
+        },
+        "zoom": 0.4
+      }
+    }
   }
 }

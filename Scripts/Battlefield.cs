@@ -44,6 +44,13 @@ public partial class Battlefield : Node2D
 
     private double _editorPollRemaining;
     private string _lastObservedHash = string.Empty;
+    private BattlefieldScale _currentScale = BattlefieldScale.Skirmish;
+    private bool _cameraTransitionActive;
+    private Vector2 _cameraFromPosition;
+    private float _cameraFromZoom = 1f;
+    private Vector2 _cameraTargetPosition;
+    private float _cameraTargetZoom = 1f;
+    private double _cameraTransitionElapsed;
 
     public BattlefieldDefinition? Definition { get; private set; }
     public Area2D CombatArea => CombatAreaNode;
@@ -51,6 +58,8 @@ public partial class Battlefield : Node2D
     public Area2D AngelSpawnArea => AngelSpawnAreaNode;
     public Area2D SkeletonSpawnArea => SkeletonSpawnAreaNode;
     public Marker2D SkeletonSpawnPoint => SkeletonSpawnPointNode;
+    public Camera2D Camera => BattlefieldCameraNode;
+    public BattlefieldScale CurrentScale => _currentScale;
     public Node2D WallAnchor => WallAnchorNode;
     public Node2D LairAnchor => LairAnchorNode;
 
@@ -71,6 +80,7 @@ public partial class Battlefield : Node2D
     {
         if (!Engine.IsEditorHint())
         {
+            UpdateCameraTransition(delta);
             return;
         }
 
@@ -180,7 +190,74 @@ public partial class Battlefield : Node2D
         FieldBorderNode.Width = presentation.BorderWidth;
         FieldBorderNode.DefaultColor = ParseColor(presentation.BorderColor);
 
-        BattlefieldCameraNode.Position = ToVector2(definition.CameraPosition);
+        SetCameraImmediate(definition.Camera, _currentScale);
+    }
+
+    private void SetCameraImmediate(BattlefieldCameraDefinition cameraDefinition, BattlefieldScale scale)
+    {
+        CameraFramingDefinition framing = FramingFor(cameraDefinition, scale);
+        BattlefieldCameraNode.Position = ToVector2(framing.Center);
+        BattlefieldCameraNode.Zoom = new Vector2(framing.Zoom, framing.Zoom);
+    }
+
+    public void ApplyCameraFraming(BattlefieldScale scale, bool immediate = false)
+    {
+        _currentScale = scale;
+        if (Definition is null)
+        {
+            return;
+        }
+
+        CameraFramingDefinition framing = FramingFor(Definition.Camera, scale);
+        Vector2 targetPosition = ToVector2(framing.Center);
+        float targetZoom = framing.Zoom;
+        if (immediate || Engine.IsEditorHint())
+        {
+            _cameraTransitionActive = false;
+            SetCameraImmediate(Definition.Camera, scale);
+            return;
+        }
+
+        _cameraFromPosition = BattlefieldCameraNode.Position;
+        _cameraFromZoom = BattlefieldCameraNode.Zoom.X;
+        _cameraTargetPosition = targetPosition;
+        _cameraTargetZoom = targetZoom;
+        _cameraTransitionElapsed = 0d;
+        _cameraTransitionActive = true;
+        SetProcess(true);
+    }
+
+    private void UpdateCameraTransition(double delta)
+    {
+        if (!_cameraTransitionActive || Definition is null)
+        {
+            return;
+        }
+
+        _cameraTransitionElapsed += delta;
+        double duration = Definition.Camera.TransitionSeconds;
+        float t = duration <= 0d ? 1f : (float)Math.Min(1d, _cameraTransitionElapsed / duration);
+        float eased = t * t * (3f - (2f * t));
+        BattlefieldCameraNode.Position = _cameraFromPosition.Lerp(_cameraTargetPosition, eased);
+        float zoom = Mathf.Lerp(_cameraFromZoom, _cameraTargetZoom, eased);
+        BattlefieldCameraNode.Zoom = new Vector2(zoom, zoom);
+        if (t >= 1f)
+        {
+            BattlefieldCameraNode.Position = _cameraTargetPosition;
+            BattlefieldCameraNode.Zoom = new Vector2(_cameraTargetZoom, _cameraTargetZoom);
+            _cameraTransitionActive = false;
+            SetProcess(false);
+        }
+    }
+
+    private static CameraFramingDefinition FramingFor(BattlefieldCameraDefinition cameraDefinition, BattlefieldScale scale)
+    {
+        return scale switch
+        {
+            BattlefieldScale.Battle => cameraDefinition.Framings.Battle,
+            BattlefieldScale.War => cameraDefinition.Framings.War,
+            _ => cameraDefinition.Framings.Skirmish
+        };
     }
 
     private static void ConfigurePolygonArea(

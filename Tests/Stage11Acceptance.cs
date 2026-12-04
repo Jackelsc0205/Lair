@@ -152,7 +152,7 @@ public partial class Stage11Acceptance : Node
 
         string battlefieldJson = ReadText(BattlefieldDataPath);
         ExpectInvalidBattlefield(
-            battlefieldJson.Replace("\"schemaVersion\": 3", "\"schemaVersion\": 1"),
+            battlefieldJson.Replace("\"schemaVersion\": 4", "\"schemaVersion\": 1"),
             "schemaVersion");
         ExpectInvalidBattlefield(
             battlefieldJson.Replace("{", "{ \"unknownField\": true,", StringComparison.Ordinal),

@@ -23,7 +23,7 @@ public sealed class BattlefieldDefinition
     public BattlefieldLairDefinition Lair { get; set; } = new();
 
     [JsonRequired]
-    public PointDefinition CameraPosition { get; set; } = new();
+    public BattlefieldCameraDefinition Camera { get; set; } = new();
 
     [JsonRequired]
     public BattlefieldLabelsDefinition Labels { get; set; } = new();
@@ -81,6 +81,36 @@ public sealed class BattlefieldLairDefinition
 
     [JsonRequired]
     public PointDefinition[] CorePolygon { get; set; } = [];
+}
+
+public sealed class BattlefieldCameraDefinition
+{
+    [JsonRequired]
+    public float TransitionSeconds { get; set; }
+
+    [JsonRequired]
+    public BattlefieldCameraFramingsDefinition Framings { get; set; } = new();
+}
+
+public sealed class BattlefieldCameraFramingsDefinition
+{
+    [JsonRequired]
+    public CameraFramingDefinition Skirmish { get; set; } = new();
+
+    [JsonRequired]
+    public CameraFramingDefinition Battle { get; set; } = new();
+
+    [JsonRequired]
+    public CameraFramingDefinition War { get; set; } = new();
+}
+
+public sealed class CameraFramingDefinition
+{
+    [JsonRequired]
+    public PointDefinition Center { get; set; } = new();
+
+    [JsonRequired]
+    public float Zoom { get; set; }
 }
 
 public sealed class BattlefieldLabelsDefinition

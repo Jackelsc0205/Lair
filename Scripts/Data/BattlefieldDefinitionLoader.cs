@@ -32,7 +32,7 @@ public sealed class BattlefieldDefinitionLoadResult
 
 public static class BattlefieldDefinitionLoader
 {
-    private const int SupportedSchemaVersion = 3;
+    private const int SupportedSchemaVersion = 4;
     private const float GeometryTolerance = 0.001f;
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
@@ -115,7 +115,7 @@ public static class BattlefieldDefinitionLoader
         ValidateVerticalEdge(definition.Field.WestEdge, sourcePath, "field.westEdge", errors);
         ValidateVerticalEdge(definition.Field.EastEdge, sourcePath, "field.eastEdge", errors);
         ValidatePoint(definition.Lair.Anchor, sourcePath, "lair.anchor", errors);
-        ValidatePoint(definition.CameraPosition, sourcePath, "cameraPosition", errors);
+        ValidateCamera(definition.Camera, sourcePath, errors);
 
         if (!IsFinite(definition.Field.AngelEntranceDepth) || definition.Field.AngelEntranceDepth <= 0f)
         {
@@ -231,6 +231,44 @@ public static class BattlefieldDefinitionLoader
         {
             AddError(errors, sourcePath, path, $"derived {name} polygon must be convex with consistent winding.");
         }
+    }
+
+    private static void ValidateCamera(BattlefieldCameraDefinition camera, string sourcePath, List<string> errors)
+    {
+        if (camera is null)
+        {
+            AddError(errors, sourcePath, "camera", "must not be null.");
+            return;
+        }
+
+        ValidatePositive(camera.TransitionSeconds, sourcePath, "camera.transitionSeconds", errors);
+        BattlefieldCameraFramingsDefinition framings = camera.Framings;
+        if (framings is null)
+        {
+            AddError(errors, sourcePath, "camera.framings", "must not be null.");
+            return;
+        }
+
+        ValidateFraming(framings.Skirmish, sourcePath, "camera.framings.skirmish", errors);
+        ValidateFraming(framings.Battle, sourcePath, "camera.framings.battle", errors);
+        ValidateFraming(framings.War, sourcePath, "camera.framings.war", errors);
+        if (framings.Skirmish is not null && framings.Battle is not null && framings.War is not null &&
+            !(framings.Skirmish.Zoom > framings.Battle.Zoom && framings.Battle.Zoom > framings.War.Zoom))
+        {
+            AddError(errors, sourcePath, "camera.framings", "zoom must strictly decrease from Skirmish to Battle to War; the camera only pulls back.");
+        }
+    }
+
+    private static void ValidateFraming(CameraFramingDefinition framing, string sourcePath, string path, List<string> errors)
+    {
+        if (framing is null)
+        {
+            AddError(errors, sourcePath, path, "must not be null.");
+            return;
+        }
+
+        ValidatePoint(framing.Center, sourcePath, $"{path}.center", errors);
+        ValidatePositive(framing.Zoom, sourcePath, $"{path}.zoom", errors);
     }
 
     private static void ValidateLair(BattlefieldDefinition definition, string sourcePath, List<string> errors)

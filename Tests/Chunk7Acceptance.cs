@@ -68,6 +68,8 @@ public partial class Chunk7Acceptance : Node
         Require(enemies.TrySpawnScheduledEnemy(), "Could not create the first attack probe.");
         EnemyUnit first = enemies.ActiveEnemies.Single();
         first.SetPhysicsProcess(false);
+        first.Position = first.EntryWaypoint!.Value;
+        first._PhysicsProcess(0.016d);
         first.Position = first.Destination;
         first._PhysicsProcess(0.016d);
         Require(attacks.ActiveAttackerCount == 1, "Arrived Angel was not registered as an attacker.");
@@ -90,6 +92,8 @@ public partial class Chunk7Acceptance : Node
         Require(enemies.TrySpawnScheduledEnemy(), "Could not create the second attack probe.");
         EnemyUnit second = enemies.ActiveEnemies.Last();
         second.SetPhysicsProcess(false);
+        second.Position = second.EntryWaypoint!.Value;
+        second._PhysicsProcess(0.016d);
         second.Position = second.Destination;
         second._PhysicsProcess(0.016d);
         attacks._Process(1.01d);
@@ -174,11 +178,11 @@ public partial class Chunk7Acceptance : Node
             "Stress Lab did not create three profile buttons plus Clear.");
         Require(lab.StartProfileByCount(100), "Stress Lab rejected its 100-unit profile.");
         lab._Process(0.05d);
-        Require(lab.SpawnedCount == 1 && lab.Units[0].RouteId == "north", "Stress Lab did not begin at the north portal.");
+        Require(lab.SpawnedCount == 1 && lab.Units[0].RouteId == "entry0", "Stress Lab did not begin at the first descent lane.");
         lab._Process(0.05d);
-        Require(lab.SpawnedCount == 2 && lab.Units[1].RouteId == "center", "Stress Lab did not rotate to the center portal.");
+        Require(lab.SpawnedCount == 2 && lab.Units[1].RouteId == "entry1", "Stress Lab did not rotate to the second descent lane.");
         lab._Process(0.05d);
-        Require(lab.SpawnedCount == 3 && lab.Units[2].RouteId == "south", "Stress Lab did not rotate to the south portal.");
+        Require(lab.SpawnedCount == 3 && lab.Units[2].RouteId == "entry2", "Stress Lab did not rotate to the third descent lane.");
         Require(lab.StartProfileByCount(250) && lab.SpawnedCount == 0, "Selecting a new Stress Lab profile did not clear the old population.");
         GameRunController labGame = lab.GetNode<GameRunController>("Game");
         labGame.TogglePause();

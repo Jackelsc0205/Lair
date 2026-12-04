@@ -152,14 +152,14 @@ public partial class Stage11Acceptance : Node
 
         string battlefieldJson = ReadText(BattlefieldDataPath);
         ExpectInvalidBattlefield(
-            battlefieldJson.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 1"),
+            battlefieldJson.Replace("\"schemaVersion\": 3", "\"schemaVersion\": 1"),
             "schemaVersion");
         ExpectInvalidBattlefield(
             battlefieldJson.Replace("{", "{ \"unknownField\": true,", StringComparison.Ordinal),
             "unknownField");
         ExpectInvalidBattlefield(
-            battlefieldJson.Replace("\"id\": \"south\"", "\"id\": \"center\""),
-            "angelPortals[2].id");
+            battlefieldJson.Replace("\"gateHeight\": 96", "\"gateHeight\": 0"),
+            "wall.gateHeight");
 
         string runJson = ReadText(RunDataPath);
         ExpectInvalidRun(runJson.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"), "schemaVersion");
@@ -239,9 +239,6 @@ public partial class Stage11Acceptance : Node
             && geometry.SkeletonSpawnBounds.X + geometry.SkeletonSpawnBounds.Width > geometry.WallAnchor.X,
             "Skeleton spawn area does not cross the Wall gate.");
 
-        Require(battlefield.AngelPortalAnchors.Count == 3, "Battlefield did not create three Angel portal anchors.");
-        Require(battlefield.AngelPortalAnchors.Keys.SequenceEqual(new[] { "north", "center", "south" }),
-            "Angel portal anchor IDs or order are incorrect.");
         Require(GodotObject.IsInstanceValid(battlefield.CombatArea), "CombatArea public reference is invalid.");
         Require(GodotObject.IsInstanceValid(battlefield.AngelSpawnArea), "AngelSpawnArea public reference is invalid.");
         Require(GodotObject.IsInstanceValid(battlefield.SkeletonSpawnArea), "SkeletonSpawnArea public reference is invalid.");

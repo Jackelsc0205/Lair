@@ -1,13 +1,30 @@
 {
   "schemaVersion": 1,
   "profiles": [
-    { "id": "units100", "displayName": "100", "count": 100 },
-    { "id": "units250", "displayName": "250", "count": 250 },
-    { "id": "units500", "displayName": "500", "count": 500 }
+    {
+      "id": "units100",
+      "displayName": "100",
+      "count": 100
+    },
+    {
+      "id": "units250",
+      "displayName": "250",
+      "count": 250
+    },
+    {
+      "id": "units500",
+      "displayName": "500",
+      "count": 500
+    }
   ],
   "spawn": {
     "intervalSeconds": 0.05,
-    "portalOrder": ["north", "center", "south"]
+    "entryFractions": [
+      0.2,
+      0.5,
+      0.8
+    ],
+    "descentOffset": 96
   },
   "destinationPacking": {
     "wallOffset": 4,
@@ -19,11 +36,25 @@
     "maximumPenetrationRatio": 0.5
   },
   "layout": {
-    "panelOffset": { "x": 842, "y": 16 },
-    "panelMinimumSize": { "width": 422, "height": 174 },
-    "panelMargins": { "left": 12, "top": 12, "right": 12, "bottom": 12 },
+    "panelOffset": {
+      "x": 842,
+      "y": 16
+    },
+    "panelMinimumSize": {
+      "width": 422,
+      "height": 174
+    },
+    "panelMargins": {
+      "left": 12,
+      "top": 12,
+      "right": 12,
+      "bottom": 12
+    },
     "separation": 8,
-    "buttonMinimumSize": { "width": 86, "height": 30 }
+    "buttonMinimumSize": {
+      "width": 86,
+      "height": 30
+    }
   },
   "text": {
     "title": "ENEMY STRESS LAB",
@@ -37,7 +68,11 @@
     "completeState": "POPULATION COMPLETE",
     "unavailableState": "UNAVAILABLE — RESTART REQUIRED"
   },
-  "fonts": { "titleSize": 18, "bodySize": 13, "buttonSize": 13 },
+  "fonts": {
+    "titleSize": 18,
+    "bodySize": 13,
+    "buttonSize": 13
+  },
   "presentation": {
     "panelFill": "#18151EE6",
     "panelBorder": "#756987",

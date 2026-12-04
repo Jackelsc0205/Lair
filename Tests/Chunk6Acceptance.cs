@@ -77,7 +77,7 @@ public partial class Chunk6Acceptance : Node
         await ValidatePhysicalCollision(director.Catalog!.Archetypes.Single());
 
         game.EnterGameOver();
-        EnemyUnit gameOverProbe = director.ActiveEnemies.First(unit => unit.MovementState == EnemyMovementState.Traversing);
+        EnemyUnit gameOverProbe = director.ActiveEnemies.First(unit => unit.MovementState == EnemyMovementState.Descending);
         gameOverProbe.SetPhysicsProcess(true);
         director.SetProcess(true);
         int frozenCount = director.ActiveEnemies.Count;
@@ -143,13 +143,13 @@ public partial class Chunk6Acceptance : Node
         RequireInvalidCatalog(catalogJson.Replace("\"maximumHealth\": 60", "\"maximumHealth\": 0", StringComparison.Ordinal), "maximumHealth");
         RequireInvalidCatalog("{\"schemaVersion\":3}", "archetypes");
 
-        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
-        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1, \"unknown\": true,", StringComparison.Ordinal), "unknown");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 2,", "\"schemaVersion\": 2, \"unknown\": true,", StringComparison.Ordinal), "unknown");
         RequireInvalidPlan(planJson.Replace("\"slotSpacing\": 8", "\"slotSpacing\": 0", StringComparison.Ordinal), "slotSpacing");
-        RequireInvalidPlan(planJson.Replace("\"portalId\": \"north\"", "\"portalId\": \"bad id\"", StringComparison.Ordinal), "portalId");
-        RequireInvalidPlan("{\"schemaVersion\":1}", "schedule");
+        RequireInvalidPlan(planJson.Replace("\"verticalFraction\": 0.08", "\"verticalFraction\": 1.5", StringComparison.Ordinal), "verticalFraction");
+        RequireInvalidPlan("{\"schemaVersion\":2}", "schedule");
         RequireInvalidPlan(
-            "{\"schemaVersion\":1,\"schedule\":null,\"queueLayout\":null,\"arrivalQueues\":[],\"entrySources\":[]}",
+            "{\"schemaVersion\":2,\"schedule\":null,\"queueLayout\":null,\"arrivalQueues\":[],\"entrySources\":[]}",
             "schedule");
 
         EnemySpawnPlanLoadResult tightSpacing = EnemySpawnPlanDefinitionLoader.LoadJson(
@@ -166,7 +166,7 @@ public partial class Chunk6Acceptance : Node
             "Cross-validation accepted queue spacing smaller than the enemy diameter.");
 
         EnemySpawnPlanLoadResult missingReference = EnemySpawnPlanDefinitionLoader.LoadJson(
-            planJson.Replace("\"sourceId\": \"heavenPortals\"", "\"sourceId\": \"missingSource\"", StringComparison.Ordinal),
+            planJson.Replace("\"sourceId\": \"skyDescent\"", "\"sourceId\": \"missingSource\"", StringComparison.Ordinal),
             "missing-source.json");
         Require(missingReference.IsValid && missingReference.Plan is not null, "Missing-source structural fixture did not load.");
         EnemyConfigurationValidationResult referenceValidation = EnemyConfigurationValidator.Validate(
@@ -181,10 +181,14 @@ public partial class Chunk6Acceptance : Node
 
     private static void ValidateEntrySources(EnemyDirector director, Battlefield battlefield)
     {
-        Require(director.TryResolveEntryOrigin("heavenPortals", "north1", out Vector2 portalOrigin),
-            "Portal entry source did not resolve.");
-        RequireClose(portalOrigin, battlefield.AngelPortalAnchors["north"].GlobalPosition,
-            "Portal entry source did not use the live portal marker.");
+        Require(director.TryResolveEntryOrigin("skyDescent", "lane01", out Vector2 descentOrigin),
+            "Descent entry source did not resolve.");
+        RequireClose(descentOrigin.X, 1312f, "Descent origin is not off-screen to the east.");
+        RequireClose(descentOrigin.Y, 44.8f, "Descent origin is not above its landing lane.");
+        Require(director.TryResolveEntryLanding("skyDescent", "lane01", out Vector2 descentLanding),
+            "Descent entry landing did not resolve.");
+        RequireClose(descentLanding, new Vector2(1216f, 140.8f),
+            "Descent landing is not on the eastern edge at the route's lane height.");
 
         string[] routeIds = ["north", "center", "south"];
         float[] expectedY = [208f, 376f, 544f];
@@ -240,18 +244,17 @@ public partial class Chunk6Acceptance : Node
 
         Require(director.ActiveEnemies.Count == 12, "EnemyDirector did not stabilize at the configured cap of 12.");
         Require(spawnedEvents == 12, "EnemySpawned did not fire exactly once per enemy.");
-        Require(spawned.All(unit => unit.ArchetypeId == "basicAngel" && unit.SourceId == "heavenPortals"),
-            "Production schedule spawned a non-Basic-Angel or non-portal enemy.");
+        Require(spawned.All(unit => unit.ArchetypeId == "basicAngel" && unit.SourceId == "skyDescent"),
+            "Production schedule spawned a non-Basic-Angel or non-descent enemy.");
 
         string[] expectedRoutes =
         [
-            "north1", "center1", "south1",
-            "north2", "center2", "south2",
-            "north3", "center3", "south3",
-            "north4", "center4", "south4"
+            "lane01", "lane02", "lane03", "lane04",
+            "lane05", "lane06", "lane07", "lane08",
+            "lane09", "lane10", "lane11", "lane12"
         ];
         Require(spawned.Select(unit => unit.RouteId).SequenceEqual(expectedRoutes),
-            "Portal route order was not north, center, south.");
+            "Descent route order was not lane01 through lane12.");
         Require(spawned.Select(unit => $"{unit.ArrivalQueueId}:{unit.ArrivalSlotIndex}").Distinct().Count() == 12,
             "Enemies did not receive unique reserved queue slots.");
 
@@ -266,6 +269,13 @@ public partial class Chunk6Acceptance : Node
         }
 
         EnemyUnit arrivalProbe = spawned[0];
+        Require(arrivalProbe.MovementState == EnemyMovementState.Descending,
+            "Spawned enemy did not begin in the Descending state.");
+        Require(arrivalProbe.EntryWaypoint is not null, "Spawned enemy has no landing point.");
+        arrivalProbe.Position = arrivalProbe.EntryWaypoint!.Value;
+        arrivalProbe._PhysicsProcess(0.016d);
+        Require(arrivalProbe.MovementState == EnemyMovementState.Traversing,
+            "Enemy did not land at its landing point.");
         arrivalProbe.Position = arrivalProbe.Destination;
         arrivalProbe._PhysicsProcess(0.016d);
         arrivalProbe._PhysicsProcess(0.016d);
@@ -327,6 +337,37 @@ public partial class Chunk6Acceptance : Node
         RequireClose(arrival.Position, stablePosition, "Settled enemy jittered after reaching the Wall.");
         Require(arrivalEvents == 1, "Settled enemy emitted its arrival event more than once.");
         Engine.TimeScale = 1d;
+
+        EnemyUnit descending = unitScene.Instantiate<EnemyUnit>();
+        Vector2 landingPoint = new(900f, 300f);
+        Vector2 descentDestination = new(700f, 300f);
+        Vector2 descentOrigin = landingPoint + new Vector2(96f, -96f);
+        descending.Initialize(archetype, "test", "descent", "test", 3, descentOrigin, descentDestination, landingPoint);
+        AddChild(descending);
+        Require(descending.MovementState == EnemyMovementState.Descending,
+            "Enemy given a landing point did not begin Descending.");
+        Engine.TimeScale = 4d;
+        int descentGuard = 0;
+        while (descending.MovementState == EnemyMovementState.Descending && descentGuard++ < 600)
+        {
+            await WaitPhysicsFrames(1);
+        }
+
+        Require(descending.MovementState == EnemyMovementState.Traversing,
+            "Descending enemy never landed.");
+        RequireClose(descending.Position, landingPoint, "Landed enemy is not at its landing point.");
+        int travelGuard = 0;
+        while (descending.MovementState == EnemyMovementState.Traversing && travelGuard++ < 900)
+        {
+            await WaitPhysicsFrames(1);
+        }
+
+        Require(descending.MovementState == EnemyMovementState.WaitingAtWall,
+            "Landed enemy never reached the Wall queue destination.");
+        RequireClose(descending.Position, descentDestination, "Landed enemy did not settle at its destination.");
+        Engine.TimeScale = 1d;
+        descending.QueueFree();
+        await WaitFrames(1);
 
         blocker.QueueFree();
         mover.QueueFree();

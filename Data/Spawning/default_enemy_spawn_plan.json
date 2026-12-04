@@ -1,11 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "schedule": {
     "initialDelaySeconds": 1,
     "intervalSeconds": 2,
     "maxActive": 12,
     "sequence": [
-      { "archetypeId": "basicAngel", "sourceId": "heavenPortals" }
+      {
+        "archetypeId": "basicAngel",
+        "sourceId": "skyDescent"
+      }
     ]
   },
   "queueLayout": {
@@ -13,36 +16,133 @@
     "slotSpacing": 8
   },
   "arrivalQueues": [
-    { "id": "wall01", "wallTargetFraction": 0.08, "capacity": 1 },
-    { "id": "wall02", "wallTargetFraction": 0.16, "capacity": 1 },
-    { "id": "wall03", "wallTargetFraction": 0.24, "capacity": 1 },
-    { "id": "wall04", "wallTargetFraction": 0.32, "capacity": 1 },
-    { "id": "wall05", "wallTargetFraction": 0.40, "capacity": 1 },
-    { "id": "wall06", "wallTargetFraction": 0.48, "capacity": 1 },
-    { "id": "wall07", "wallTargetFraction": 0.56, "capacity": 1 },
-    { "id": "wall08", "wallTargetFraction": 0.64, "capacity": 1 },
-    { "id": "wall09", "wallTargetFraction": 0.72, "capacity": 1 },
-    { "id": "wall10", "wallTargetFraction": 0.80, "capacity": 1 },
-    { "id": "wall11", "wallTargetFraction": 0.88, "capacity": 1 },
-    { "id": "wall12", "wallTargetFraction": 0.92, "capacity": 1 }
+    {
+      "id": "wall01",
+      "wallTargetFraction": 0.08,
+      "capacity": 1
+    },
+    {
+      "id": "wall02",
+      "wallTargetFraction": 0.16,
+      "capacity": 1
+    },
+    {
+      "id": "wall03",
+      "wallTargetFraction": 0.24,
+      "capacity": 1
+    },
+    {
+      "id": "wall04",
+      "wallTargetFraction": 0.32,
+      "capacity": 1
+    },
+    {
+      "id": "wall05",
+      "wallTargetFraction": 0.4,
+      "capacity": 1
+    },
+    {
+      "id": "wall06",
+      "wallTargetFraction": 0.48,
+      "capacity": 1
+    },
+    {
+      "id": "wall07",
+      "wallTargetFraction": 0.56,
+      "capacity": 1
+    },
+    {
+      "id": "wall08",
+      "wallTargetFraction": 0.64,
+      "capacity": 1
+    },
+    {
+      "id": "wall09",
+      "wallTargetFraction": 0.72,
+      "capacity": 1
+    },
+    {
+      "id": "wall10",
+      "wallTargetFraction": 0.8,
+      "capacity": 1
+    },
+    {
+      "id": "wall11",
+      "wallTargetFraction": 0.88,
+      "capacity": 1
+    },
+    {
+      "id": "wall12",
+      "wallTargetFraction": 0.92,
+      "capacity": 1
+    }
   ],
   "entrySources": [
     {
-      "id": "heavenPortals",
-      "kind": "portal",
+      "id": "skyDescent",
+      "kind": "descent",
+      "offscreenOffset": 96,
       "routes": [
-        { "id": "north1", "portalId": "north", "arrivalQueueId": "wall01" },
-        { "id": "center1", "portalId": "center", "arrivalQueueId": "wall05" },
-        { "id": "south1", "portalId": "south", "arrivalQueueId": "wall09" },
-        { "id": "north2", "portalId": "north", "arrivalQueueId": "wall02" },
-        { "id": "center2", "portalId": "center", "arrivalQueueId": "wall06" },
-        { "id": "south2", "portalId": "south", "arrivalQueueId": "wall10" },
-        { "id": "north3", "portalId": "north", "arrivalQueueId": "wall03" },
-        { "id": "center3", "portalId": "center", "arrivalQueueId": "wall07" },
-        { "id": "south3", "portalId": "south", "arrivalQueueId": "wall11" },
-        { "id": "north4", "portalId": "north", "arrivalQueueId": "wall04" },
-        { "id": "center4", "portalId": "center", "arrivalQueueId": "wall08" },
-        { "id": "south4", "portalId": "south", "arrivalQueueId": "wall12" }
+        {
+          "id": "lane01",
+          "verticalFraction": 0.08,
+          "arrivalQueueId": "wall01"
+        },
+        {
+          "id": "lane02",
+          "verticalFraction": 0.16,
+          "arrivalQueueId": "wall02"
+        },
+        {
+          "id": "lane03",
+          "verticalFraction": 0.24,
+          "arrivalQueueId": "wall03"
+        },
+        {
+          "id": "lane04",
+          "verticalFraction": 0.32,
+          "arrivalQueueId": "wall04"
+        },
+        {
+          "id": "lane05",
+          "verticalFraction": 0.4,
+          "arrivalQueueId": "wall05"
+        },
+        {
+          "id": "lane06",
+          "verticalFraction": 0.48,
+          "arrivalQueueId": "wall06"
+        },
+        {
+          "id": "lane07",
+          "verticalFraction": 0.56,
+          "arrivalQueueId": "wall07"
+        },
+        {
+          "id": "lane08",
+          "verticalFraction": 0.64,
+          "arrivalQueueId": "wall08"
+        },
+        {
+          "id": "lane09",
+          "verticalFraction": 0.72,
+          "arrivalQueueId": "wall09"
+        },
+        {
+          "id": "lane10",
+          "verticalFraction": 0.8,
+          "arrivalQueueId": "wall10"
+        },
+        {
+          "id": "lane11",
+          "verticalFraction": 0.88,
+          "arrivalQueueId": "wall11"
+        },
+        {
+          "id": "lane12",
+          "verticalFraction": 0.92,
+          "arrivalQueueId": "wall12"
+        }
       ]
     },
     {
@@ -50,9 +150,21 @@
       "kind": "eastBoundary",
       "offscreenOffset": 96,
       "routes": [
-        { "id": "north", "verticalFraction": 0.2, "arrivalQueueId": "wall02" },
-        { "id": "center", "verticalFraction": 0.5, "arrivalQueueId": "wall06" },
-        { "id": "south", "verticalFraction": 0.8, "arrivalQueueId": "wall10" }
+        {
+          "id": "north",
+          "verticalFraction": 0.2,
+          "arrivalQueueId": "wall02"
+        },
+        {
+          "id": "center",
+          "verticalFraction": 0.5,
+          "arrivalQueueId": "wall06"
+        },
+        {
+          "id": "south",
+          "verticalFraction": 0.8,
+          "arrivalQueueId": "wall10"
+        }
       ]
     }
   ]

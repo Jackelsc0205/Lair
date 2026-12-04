@@ -47,7 +47,6 @@ public sealed class EnemyEntrySourceDefinition
 public sealed class EnemyEntryRouteDefinition
 {
     public string Id { get; set; } = string.Empty;
-    public string PortalId { get; set; } = string.Empty;
     public float? VerticalFraction { get; set; }
     public string ArrivalQueueId { get; set; } = string.Empty;
 }

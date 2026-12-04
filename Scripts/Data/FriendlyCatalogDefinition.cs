@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json.Serialization;
 
 namespace Lair.Data;
@@ -26,6 +27,10 @@ public sealed class FriendlySpawnPlanDefinition
     public int MaximumActive { get; set; }
 
     public int InitialCount { get; set; }
+
+    // The steady spawn trickle is a stand-in the Raise queue replaces:
+    // production data turns it off, tests can turn it back on.
+    public bool Trickle { get; set; } = true;
 }
 
 public sealed class BlightsDefinition
@@ -177,6 +182,11 @@ public sealed class FriendlyWeaponDefinition
 
     [JsonRequired]
     public float ReachFeet { get; set; }
+
+    public float RangeFeet { get; set; }
+
+    [JsonIgnore]
+    public float EffectiveRangeFeet => Math.Max(ReachFeet, RangeFeet);
 
     [JsonRequired]
     public int ActionPointCost { get; set; }

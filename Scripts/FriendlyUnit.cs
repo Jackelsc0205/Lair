@@ -108,7 +108,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         Vector2 goal = target?.GlobalPosition ?? RallyPoint;
         float stoppingDistance = target is not null
             ? _archetype.BodyRadius + (target.Archetype?.BodyRadius ?? 0f) +
-              WorldScale.FeetToPixels(_archetype.Weapon.ReachFeet) - 12f
+              WorldScale.FeetToPixels(_archetype.Weapon.EffectiveRangeFeet) - 12f
             : Math.Max(_archetype.ArrivalTolerance, _archetype.Navigation.TargetDesiredDistance + 1f);
         Vector2 offset = goal - GlobalPosition;
         float distance = offset.Length();

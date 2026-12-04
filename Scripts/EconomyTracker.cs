@@ -55,6 +55,19 @@ public sealed class EconomyTracker
         Changed?.Invoke();
     }
 
+    public bool TrySpend(int bones, int souls)
+    {
+        if (bones < 0 || souls < 0 || Bones < bones || Souls < souls)
+        {
+            return false;
+        }
+
+        Bones -= bones;
+        Souls -= souls;
+        Changed?.Invoke();
+        return true;
+    }
+
     // Bones reach the Pile only when a rat delivers them; the delivery is
     // the collection, so the Luck roll happens here.
     public void CreditCollectedBones(int baseAmount)

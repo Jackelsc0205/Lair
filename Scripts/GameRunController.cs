@@ -33,6 +33,7 @@ public partial class GameRunController : Node
     public double ElapsedRunTimeSeconds { get; private set; }
     public SoulDensityTracker SoulDensity { get; } = new();
     public EconomyTracker? Economy { get; private set; }
+    public ProductionDirector? Production { get; private set; }
 
     // Lets tests (and later debug tooling) shorten a run without touching the
     // shipped settings; null means the settings file's duration rules.
@@ -92,6 +93,7 @@ public partial class GameRunController : Node
         }
 
         _ratDirector = GetNodeOrNull<RatDirector>("World/RatDirector");
+        Production = GetNodeOrNull<ProductionDirector>("World/ProductionDirector");
 
         EconomyDefinitionLoadResult economyResult = EconomyDefinitionLoader.Load(EconomyPath);
         if (economyResult.IsValid)

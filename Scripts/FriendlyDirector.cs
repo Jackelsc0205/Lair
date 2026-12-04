@@ -99,7 +99,7 @@ public partial class FriendlyDirector : Node
             RetargetUnits();
         }
 
-        if (!AutoSpawn || _activeUnits.Count >= _configuration.Spawn.MaximumActive)
+        if (!AutoSpawn || !_configuration.Spawn.Trickle || _activeUnits.Count >= _configuration.Spawn.MaximumActive)
         {
             return;
         }
@@ -119,12 +119,35 @@ public partial class FriendlyDirector : Node
             throw new InvalidOperationException("FriendlyDirector is not initialized.");
         }
 
+        return SpawnUnit(_spawnArchetype);
+    }
+
+    public FriendlyUnit SpawnArchetype(string archetypeId)
+    {
+        if (!_initialized || _configuration is null)
+        {
+            throw new InvalidOperationException("FriendlyDirector is not initialized.");
+        }
+
+        foreach (FriendlyArchetypeDefinition archetype in _configuration.Friendlies)
+        {
+            if (archetype.Id == archetypeId)
+            {
+                return SpawnUnit(archetype);
+            }
+        }
+
+        throw new InvalidOperationException($"Unknown friendly archetype '{archetypeId}'.");
+    }
+
+    private FriendlyUnit SpawnUnit(FriendlyArchetypeDefinition archetype)
+    {
         Vector2 spawnPoint = BattlefieldNode.SkeletonSpawnPoint.GlobalPosition;
         Vector2 jitter = new(_random.RandfRange(-16f, 16f), _random.RandfRange(-20f, 20f));
         FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
         FriendlyContainerNode.AddChild(unit);
         Vector2 rallyPoint = new(BattlefieldNode.HoldLineX, spawnPoint.Y + jitter.Y);
-        unit.Initialize(_spawnArchetype, spawnPoint + jitter, rallyPoint);
+        unit.Initialize(archetype, spawnPoint + jitter, rallyPoint);
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
         RunControllerNode.SoulDensity.RegisterUndead();

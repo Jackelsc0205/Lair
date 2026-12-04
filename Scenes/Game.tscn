@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://Scripts/GameRunController.cs" id="1_controller"]
 [ext_resource type="PackedScene" path="res://Scenes/Battlefield.tscn" id="2_battlefield"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://Scripts/EnemyWallAttackDirector.cs" id="6_attack"]
 [ext_resource type="PackedScene" path="res://Scenes/FriendlyDirector.tscn" id="7_friendly"]
 [ext_resource type="Script" path="res://Scripts/RatDirector.cs" id="8_rat"]
+[ext_resource type="Script" path="res://Scripts/ProductionDirector.cs" id="9_production"]
 
 [node name="Game" type="Node"]
 process_mode = 3
@@ -50,6 +51,14 @@ DefinitionPath = "res://Data/Friendlies/default_friendlies.json"
 BattlefieldNode = NodePath("../Battlefield")
 RatContainerNode = NodePath("../Rats")
 PickupContainerNode = NodePath("../Pickups")
+RunControllerNode = NodePath("../..")
+
+[node name="ProductionDirector" type="Node" parent="World" node_paths=PackedStringArray("BattlefieldNode", "FriendlyDirectorNode", "RatDirectorNode", "RunControllerNode")]
+script = ExtResource("9_production")
+DefinitionPath = "res://Data/Production/default_production.json"
+BattlefieldNode = NodePath("../Battlefield")
+FriendlyDirectorNode = NodePath("../FriendlyDirector")
+RatDirectorNode = NodePath("../RatDirector")
 RunControllerNode = NodePath("../..")
 
 [node name="EnemyWallAttackDirector" type="Node" parent="World" node_paths=PackedStringArray("EnemyDirectorNode", "WallControllerNode", "RunControllerNode")]

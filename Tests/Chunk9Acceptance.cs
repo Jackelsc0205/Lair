@@ -47,6 +47,9 @@ public partial class Chunk9Acceptance : Node
         await WaitFrames(4);
 
         FriendlyDirector friendlyDirector = game.GetNode<FriendlyDirector>("World/FriendlyDirector");
+        // Production data turns the spawn trickle off (the Raise queue
+        // replaces it); this suite tests the trickle, so it opts back in.
+        friendlyDirector.Configuration!.Spawn.Trickle = true;
         EnemyDirector enemyDirector = game.GetNode<EnemyDirector>("World/EnemyDirector");
         Require(friendlyDirector.Configuration is not null, "FriendlyDirector did not initialize its configuration.");
 

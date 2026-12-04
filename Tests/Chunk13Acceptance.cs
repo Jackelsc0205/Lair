@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -65,6 +66,20 @@ public partial class Chunk13Acceptance : Node
             $"One miner must drop exactly one deposit per cycle; pickups went {pickupsBefore} -> {ratDirector.ActivePickups.Count}.");
         Require(ratDirector.ActivePickups[ratDirector.ActivePickups.Count - 1].Amount == 20,
             "A Skeletal Miner's deposit must be 20 bones.");
+
+        // Carrying capacity: a rat hauls 20 bones per Brawn (the rat has
+        // Brawn 1), so a 50-bone pile takes three trips and shrinks.
+        ratDirector.DropBones(50, new Vector2(400f, 376f));
+        BonePickup bigPile = ratDirector.ActivePickups[ratDirector.ActivePickups.Count - 1];
+        Require(bigPile.Amount == 50, $"The big pile must start at 50 bones; it holds {bigPile.Amount}.");
+        ratDirector.TakeFromPickup(bigPile, 20);
+        Require(bigPile.Amount == 30 && ratDirector.ActivePickups.Contains(bigPile),
+            $"After one load the pile must hold 30; it holds {bigPile.Amount}.");
+        ratDirector.TakeFromPickup(bigPile, 20);
+        Require(bigPile.Amount == 10, $"After two loads the pile must hold 10; it holds {bigPile.Amount}.");
+        ratDirector.TakeFromPickup(bigPile, 20);
+        Require(!ratDirector.ActivePickups.Contains(bigPile),
+            "The pile must be gone once its last load is taken.");
 
         economy.CreditCollectedBones(200);
         int fundedBones = economy.Bones;

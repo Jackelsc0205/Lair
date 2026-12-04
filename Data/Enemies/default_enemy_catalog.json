@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "archetypes": [
     {
       "id": "basicAngel",
@@ -9,6 +9,9 @@
       "collisionLayer": 1,
       "collisionMask": 1,
       "arrivalTolerance": 1,
+      "maximumHealth": 60,
+      "armor": 0,
+      "soulDrop": 15,
       "navigation": {
         "pathDesiredDistance": 2,
         "targetDesiredDistance": 1,

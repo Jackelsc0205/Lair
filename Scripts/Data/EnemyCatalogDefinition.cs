@@ -15,6 +15,9 @@ public sealed class EnemyArchetypeDefinition
     public uint CollisionLayer { get; set; }
     public uint CollisionMask { get; set; }
     public float ArrivalTolerance { get; set; }
+    public int MaximumHealth { get; set; }
+    public int Armor { get; set; }
+    public int SoulDrop { get; set; }
     public EnemyNavigationDefinition Navigation { get; set; } = new();
     public EnemyWallAttackDefinition WallAttack { get; set; } = new();
     public EnemyPresentationDefinition Presentation { get; set; } = new();

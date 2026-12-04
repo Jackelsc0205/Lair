@@ -97,6 +97,36 @@ public static class EnemySpawnPlanDefinitionLoader
                 AddError(errors, sourcePath, "schedule.maxActive", "must be positive.");
             }
 
+            EnemySpawnPhaseDefinition[] phases = schedule.Phases ?? [];
+            float previousPhaseStart = -1f;
+            for (int index = 0; index < phases.Length; index++)
+            {
+                EnemySpawnPhaseDefinition? phase = phases[index];
+                string phasePath = $"schedule.phases[{index}]";
+                if (phase is null)
+                {
+                    AddError(errors, sourcePath, phasePath, "must not be null.");
+                    continue;
+                }
+
+                if (index == 0 && phase.StartSeconds != 0f)
+                {
+                    AddError(errors, sourcePath, $"{phasePath}.startSeconds", "the first phase must start at 0.");
+                }
+
+                if (phase.StartSeconds <= previousPhaseStart)
+                {
+                    AddError(errors, sourcePath, $"{phasePath}.startSeconds", "phases must start in strictly increasing order.");
+                }
+
+                previousPhaseStart = phase.StartSeconds;
+                ValidatePositive(phase.IntervalSeconds, sourcePath, $"{phasePath}.intervalSeconds", errors);
+                if (phase.MaxActive <= 0)
+                {
+                    AddError(errors, sourcePath, $"{phasePath}.maxActive", "must be positive.");
+                }
+            }
+
             EnemySpawnScheduleEntryDefinition[] sequence = schedule.Sequence ?? [];
             if (sequence.Length == 0)
             {

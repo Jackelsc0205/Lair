@@ -15,6 +15,14 @@ public sealed class EnemySpawnScheduleDefinition
     public float IntervalSeconds { get; set; }
     public int MaxActive { get; set; }
     public EnemySpawnScheduleEntryDefinition[] Sequence { get; set; } = [];
+    public EnemySpawnPhaseDefinition[] Phases { get; set; } = [];
+}
+
+public sealed class EnemySpawnPhaseDefinition
+{
+    public float StartSeconds { get; set; }
+    public float IntervalSeconds { get; set; }
+    public int MaxActive { get; set; }
 }
 
 public sealed class EnemySpawnScheduleEntryDefinition

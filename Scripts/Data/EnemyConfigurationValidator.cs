@@ -54,6 +54,14 @@ public static class EnemyConfigurationValidator
         }
 
         int totalCapacity = plan.ArrivalQueues.Sum(item => item.Capacity);
+        foreach (EnemySpawnPhaseDefinition phase in plan.Schedule.Phases ?? [])
+        {
+            if (phase is not null && phase.MaxActive > totalCapacity)
+            {
+                AddError(errors, sourceDescription, "schedule.phases.maxActive", $"must not exceed total queue capacity {totalCapacity}.");
+            }
+        }
+
         if (plan.Schedule.MaxActive > totalCapacity)
         {
             AddError(errors, sourceDescription, "schedule.maxActive", $"must not exceed total queue capacity {totalCapacity}.");

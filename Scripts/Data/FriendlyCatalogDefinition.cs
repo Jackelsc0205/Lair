@@ -24,6 +24,8 @@ public sealed class FriendlySpawnPlanDefinition
 
     [JsonRequired]
     public int MaximumActive { get; set; }
+
+    public int InitialCount { get; set; }
 }
 
 public sealed class BlightsDefinition

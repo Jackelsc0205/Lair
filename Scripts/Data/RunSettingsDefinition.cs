@@ -6,6 +6,8 @@ public sealed class RunSettingsDefinition
     public string DefaultSpeedId { get; set; } = string.Empty;
     public RunSpeedDefinition[] Speeds { get; set; } = [];
     public RunInputActionsDefinition InputActions { get; set; } = new();
+    public double RunDurationSeconds { get; set; }
+    public string GodArchetypeId { get; set; } = string.Empty;
 }
 
 public sealed class RunSpeedDefinition

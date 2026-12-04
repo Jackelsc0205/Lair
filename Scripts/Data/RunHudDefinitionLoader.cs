@@ -154,6 +154,9 @@ public static class RunHudDefinitionLoader
         ValidateTextValue(text.GameOverState, sourcePath, "text.gameOverState", errors);
         ValidateTextValue(text.PausedBanner, sourcePath, "text.pausedBanner", errors);
         ValidateTextValue(text.GameOverBanner, sourcePath, "text.gameOverBanner", errors);
+        ValidateTextValue(text.VictoryState, sourcePath, "text.victoryState", errors);
+        ValidateTextValue(text.VictoryBanner, sourcePath, "text.victoryBanner", errors);
+        ValidateTemplate(text.ScourgeTemplate, "{percent}", sourcePath, "text.scourgeTemplate", errors);
     }
 
     private static void ValidateFonts(RunHudFontsDefinition fonts, string sourcePath, List<string> errors)
@@ -181,6 +184,8 @@ public static class RunHudDefinitionLoader
         ValidateColor(presentation.DisabledText, sourcePath, "presentation.disabledText", errors);
         ValidateColor(presentation.PausedAccent, sourcePath, "presentation.pausedAccent", errors);
         ValidateColor(presentation.GameOverAccent, sourcePath, "presentation.gameOverAccent", errors);
+        ValidateColor(presentation.VictoryAccent, sourcePath, "presentation.victoryAccent", errors);
+        ValidateColor(presentation.ScourgeAccent, sourcePath, "presentation.scourgeAccent", errors);
         ValidatePositive(presentation.PanelBorderWidth, sourcePath, "presentation.panelBorderWidth", errors);
         ValidatePositive(presentation.ButtonBorderWidth, sourcePath, "presentation.buttonBorderWidth", errors);
         ValidatePositive(presentation.PanelCornerRadius, sourcePath, "presentation.panelCornerRadius", errors);

@@ -3,7 +3,8 @@
   "spawn": {
     "typeId": "warriorSkeleton",
     "intervalSeconds": 4,
-    "maximumActive": 6
+    "maximumActive": 6,
+    "initialCount": 3
   },
   "friendlies": [
     {

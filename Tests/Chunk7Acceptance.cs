@@ -146,7 +146,7 @@ public partial class Chunk7Acceptance : Node
         Require(catalog.IsValid && catalog.Catalog is not null, "Committed enemy catalog is invalid for Chunk 7.");
         Require(wall.IsValid && wall.Definition is not null, "Committed Wall definition is invalid.");
         Require(stress.IsValid && stress.Definition is not null, "Committed Stress Lab definition is invalid.");
-        EnemyWallAttackDefinition attack = catalog.Catalog!.Archetypes.Single().WallAttack;
+        EnemyWallAttackDefinition attack = catalog.Catalog!.Archetypes.Single(item => item.Id == "basicAngel").WallAttack;
         Require(attack.Damage == 5 && Math.Abs(attack.IntervalSeconds - 1f) <= Tolerance,
             "Basic Angel Wall attack data changed.");
         Require(stress.Definition!.Profiles.Select(item => item.Count).SequenceEqual(new[] { 100, 250, 500 }),

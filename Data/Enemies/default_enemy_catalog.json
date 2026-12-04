@@ -49,6 +49,55 @@
         "reachFeet": 5,
         "actionPointCost": 5
       }
+    },
+    {
+      "id": "god",
+      "displayName": "God",
+      "movementSpeed": 30,
+      "bodyRadius": 24,
+      "collisionLayer": 1,
+      "collisionMask": 1,
+      "arrivalTolerance": 2,
+      "maximumHealth": 4250,
+      "armor": 47,
+      "soulDrop": 0,
+      "navigation": {
+        "pathDesiredDistance": 2,
+        "targetDesiredDistance": 1,
+        "neighborDistance": 60,
+        "maxNeighbors": 32,
+        "timeHorizonAgents": 1.0,
+        "avoidancePriority": 0.5
+      },
+      "wallAttack": {
+        "damage": 100,
+        "intervalSeconds": 2.5
+      },
+      "presentation": {
+        "bodyFill": "#F7E9B8",
+        "bodyOutline": "#FFFFFF",
+        "wingColor": "#FFFBEF",
+        "directionColor": "#FFFFFF",
+        "bodySegments": 24,
+        "outlineWidth": 2,
+        "wingSpan": 30,
+        "wingDepth": 14,
+        "directionLength": 16,
+        "directionWidth": 3
+      },
+      "maximumActionPoints": 22,
+      "shield": 5,
+      "damageReduction": 10,
+      "resistances": [],
+      "attack": {
+        "attackBonus": 22,
+        "damageDice": 15,
+        "damageBonus": 22,
+        "damageType": "Radiant",
+        "critDice": 1,
+        "reachFeet": 5,
+        "actionPointCost": 8
+      }
     }
   ]
 }

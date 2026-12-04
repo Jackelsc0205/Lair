@@ -50,11 +50,12 @@ public partial class Chunk9Acceptance : Node
         EnemyDirector enemyDirector = game.GetNode<EnemyDirector>("World/EnemyDirector");
         Require(friendlyDirector.Configuration is not null, "FriendlyDirector did not initialize its configuration.");
 
+        int expectedCount = friendlyDirector.Configuration!.Spawn.InitialCount + 2;
         friendlyDirector._Process(4d);
         friendlyDirector._Process(4d);
-        Require(friendlyDirector.ActiveCount == 2,
-            $"FriendlyDirector did not spawn two warriors; it has {friendlyDirector.ActiveCount}.");
-        Require(game.SoulDensity.Count == 2,
+        Require(friendlyDirector.ActiveCount == expectedCount,
+            $"FriendlyDirector should hold the starting warriors plus two trickle spawns ({expectedCount}); it has {friendlyDirector.ActiveCount}.");
+        Require(game.SoulDensity.Count == expectedCount,
             $"Soul Density did not count the spawned warriors; it is {game.SoulDensity.Count}.");
         FriendlyUnit warrior = friendlyDirector.ActiveUnits[0];
         Require(warrior.MaximumHealth == 20 && warrior.CurrentHealth == 20,

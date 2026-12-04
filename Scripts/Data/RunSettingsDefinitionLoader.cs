@@ -87,6 +87,16 @@ public static class RunSettingsDefinitionLoader
             AddError(errors, sourcePath, "schemaVersion", $"must equal {SupportedSchemaVersion}.");
         }
 
+        if (!double.IsFinite(settings.RunDurationSeconds) || settings.RunDurationSeconds <= 0d)
+        {
+            AddError(errors, sourcePath, "runDurationSeconds", "must be a positive finite number of seconds.");
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.GodArchetypeId))
+        {
+            AddError(errors, sourcePath, "godArchetypeId", "must not be empty.");
+        }
+
         if (settings.Speeds is null || settings.Speeds.Length == 0)
         {
             AddError(errors, sourcePath, "speeds", "must contain at least one speed profile.");

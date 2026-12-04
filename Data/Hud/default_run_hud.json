@@ -1,14 +1,34 @@
 {
   "schemaVersion": 2,
   "layout": {
-    "panelOffset": { "x": 16, "y": 16 },
-    "panelMinimumSize": { "width": 620, "height": 88 },
-    "panelMargins": { "left": 12, "top": 12, "right": 12, "bottom": 12 },
+    "panelOffset": {
+      "x": 16,
+      "y": 16
+    },
+    "panelMinimumSize": {
+      "width": 620,
+      "height": 88
+    },
+    "panelMargins": {
+      "left": 12,
+      "top": 12,
+      "right": 12,
+      "bottom": 12
+    },
     "rowSeparation": 8,
     "controlSeparation": 8,
-    "buttonMinimumSize": { "width": 112, "height": 32 },
-    "bannerAnchor": { "x": 0.5, "y": 0.5 },
-    "bannerMinimumSize": { "width": 300, "height": 72 }
+    "buttonMinimumSize": {
+      "width": 112,
+      "height": 32
+    },
+    "bannerAnchor": {
+      "x": 0.5,
+      "y": 0.5
+    },
+    "bannerMinimumSize": {
+      "width": 300,
+      "height": 72
+    }
   },
   "text": {
     "stateTemplate": "STATE: {state}",
@@ -22,7 +42,10 @@
     "pausedState": "PAUSED",
     "gameOverState": "GAME OVER",
     "pausedBanner": "PAUSED",
-    "gameOverBanner": "GAME OVER"
+    "gameOverBanner": "GAME OVER",
+    "victoryState": "VICTORY",
+    "victoryBanner": "THE LAIR STANDS",
+    "scourgeTemplate": "SCOURGE: {percent}%"
   },
   "fonts": {
     "statusSize": 18,
@@ -47,6 +70,8 @@
     "buttonBorderWidth": 2,
     "panelCornerRadius": 8,
     "buttonCornerRadius": 5,
-    "bannerCornerRadius": 8
+    "bannerCornerRadius": 8,
+    "victoryAccent": "#82C97DFF",
+    "scourgeAccent": "#9B7EDEFF"
   }
 }

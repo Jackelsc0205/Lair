@@ -12,6 +12,7 @@ public partial class RunHud : Control
     private const string TimeToken = "{time}";
     private const string CurrentIntegrityToken = "{current}";
     private const string MaximumIntegrityToken = "{maximum}";
+    private const string PercentToken = "{percent}";
 
     [Export(PropertyHint.File, "*.json")]
     private string DefinitionPath = string.Empty;
@@ -25,6 +26,8 @@ public partial class RunHud : Control
     [Export] private Label StateLabelNode = null!;
     [Export] private Label TimerLabelNode = null!;
     [Export] private Label WallLabelNode = null!;
+    [Export] private Label ScourgeLabelNode = null!;
+    [Export] private ProgressBar ScourgeBarNode = null!;
     [Export] private HBoxContainer ControlsRowNode = null!;
     [Export] private Button PauseButtonNode = null!;
     [Export] private HBoxContainer SpeedButtonsNode = null!;
@@ -185,7 +188,19 @@ public partial class RunHud : Control
         ApplyLabelStyle(StateLabelNode, definition.Fonts.StatusSize, presentation.Text);
         ApplyLabelStyle(TimerLabelNode, definition.Fonts.StatusSize, presentation.MutedText);
         ApplyLabelStyle(WallLabelNode, definition.Fonts.StatusSize, presentation.Text);
+        ApplyLabelStyle(ScourgeLabelNode, definition.Fonts.StatusSize, presentation.ScourgeAccent);
         ApplyLabelStyle(BannerLabelNode, definition.Fonts.BannerSize, presentation.Text);
+
+        ScourgeBarNode.MinValue = 0d;
+        ScourgeBarNode.MaxValue = 100d;
+        ScourgeBarNode.ShowPercentage = false;
+        ScourgeBarNode.CustomMinimumSize = new Vector2(0f, 10f);
+        ScourgeBarNode.AddThemeStyleboxOverride(
+            "background",
+            CreateStyleBox(presentation.ButtonFill, presentation.PanelBorder, 1, 4));
+        ScourgeBarNode.AddThemeStyleboxOverride(
+            "fill",
+            CreateStyleBox(presentation.ScourgeAccent, presentation.ScourgeAccent, 0, 4));
 
         PauseButtonNode.CustomMinimumSize = ToVector(layout.ButtonMinimumSize);
         ApplyButtonStyle(PauseButtonNode, false);
@@ -234,6 +249,7 @@ public partial class RunHud : Control
             RunState.Running => text.RunningState,
             RunState.Paused => text.PausedState,
             RunState.GameOver => text.GameOverState,
+            RunState.Victory => text.VictoryState,
             _ => text.UnavailableState
         };
 
@@ -242,11 +258,11 @@ public partial class RunHud : Control
             ? text.ResumeButton
             : text.PauseButton;
 
-        bool gameOver = _runController.CurrentState == RunState.GameOver;
-        PauseButtonNode.Disabled = gameOver;
+        bool terminal = _runController.CurrentState is RunState.GameOver or RunState.Victory;
+        PauseButtonNode.Disabled = terminal;
         foreach (Button button in _speedButtons.Values)
         {
-            button.Disabled = gameOver;
+            button.Disabled = terminal;
         }
 
         switch (_runController.CurrentState)
@@ -262,6 +278,10 @@ public partial class RunHud : Control
             case RunState.GameOver:
                 StateLabelNode.AddThemeColorOverride("font_color", ParseColor(presentation.GameOverAccent));
                 ApplyBanner(text.GameOverBanner, presentation.GameOverAccent);
+                break;
+            case RunState.Victory:
+                StateLabelNode.AddThemeColorOverride("font_color", ParseColor(presentation.VictoryAccent));
+                ApplyBanner(text.VictoryBanner, presentation.VictoryAccent);
                 break;
         }
     }
@@ -296,6 +316,11 @@ public partial class RunHud : Control
         _lastDisplayedTenth = displayedTenth;
         string formattedTime = FormatElapsedTime(elapsed);
         TimerLabelNode.Text = Definition.Text.TimerTemplate.Replace(TimeToken, formattedTime, StringComparison.Ordinal);
+        double progress = _runController.ScourgeProgress;
+        int percent = (int)Math.Floor(progress * 100d);
+        ScourgeLabelNode.Text = Definition.Text.ScourgeTemplate.Replace(
+            PercentToken, percent.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        ScourgeBarNode.Value = progress * 100d;
     }
 
     private void RefreshWall()
@@ -327,6 +352,9 @@ public partial class RunHud : Control
             FormatElapsedTime(0d),
             StringComparison.Ordinal);
         WallLabelNode.Text = Definition.Text.WallUnavailable;
+        ScourgeLabelNode.Text = Definition.Text.ScourgeTemplate.Replace(
+            PercentToken, "0", StringComparison.Ordinal);
+        ScourgeBarNode.Value = 0d;
         PauseButtonNode.Text = Definition.Text.PauseButton;
         PauseButtonNode.Disabled = true;
         StateBannerNode.Visible = false;
@@ -452,6 +480,8 @@ public partial class RunHud : Control
         ValidateReference(StateLabelNode, nameof(StateLabelNode), ref valid);
         ValidateReference(TimerLabelNode, nameof(TimerLabelNode), ref valid);
         ValidateReference(WallLabelNode, nameof(WallLabelNode), ref valid);
+        ValidateReference(ScourgeLabelNode, nameof(ScourgeLabelNode), ref valid);
+        ValidateReference(ScourgeBarNode, nameof(ScourgeBarNode), ref valid);
         ValidateReference(ControlsRowNode, nameof(ControlsRowNode), ref valid);
         ValidateReference(PauseButtonNode, nameof(PauseButtonNode), ref valid);
         ValidateReference(SpeedButtonsNode, nameof(SpeedButtonsNode), ref valid);

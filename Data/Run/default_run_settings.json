@@ -30,5 +30,7 @@
     "restart": "run_restart",
     "enterGameOver": "debug_enter_game_over",
     "exit": "run_exit"
-  }
+  },
+  "runDurationSeconds": 1200,
+  "godArchetypeId": "god"
 }

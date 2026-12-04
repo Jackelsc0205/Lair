@@ -42,6 +42,7 @@ public partial class Chunk8Acceptance : Node
         PackedScene scene = GD.Load<PackedScene>(GameScenePath)
             ?? throw new InvalidOperationException("Game scene is missing.");
         GameRunController game = scene.Instantiate<GameRunController>();
+        game.GetNode<FriendlyDirector>("World/FriendlyDirector").AutoSpawn = false;
         AddChild(game);
         await WaitFrames(4);
 

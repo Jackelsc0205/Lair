@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/FriendlyUnit.cs" id="1_friendly"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+
+[node name="FriendlyUnit" type="CharacterBody2D" node_paths=PackedStringArray("VisualRootNode", "BodyFillNode", "BodyOutlineNode", "DirectionNode", "CollisionShapeNode", "NavigationAgentNode")]
+script = ExtResource("1_friendly")
+VisualRootNode = NodePath("Visuals")
+BodyFillNode = NodePath("Visuals/BodyFill")
+BodyOutlineNode = NodePath("Visuals/BodyOutline")
+DirectionNode = NodePath("Visuals/Direction")
+CollisionShapeNode = NodePath("CollisionShape2D")
+NavigationAgentNode = NodePath("NavigationAgent2D")
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="BodyFill" type="Polygon2D" parent="Visuals"]
+
+[node name="BodyOutline" type="Line2D" parent="Visuals"]
+
+[node name="Direction" type="Line2D" parent="Visuals"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="."]
+avoidance_enabled = true

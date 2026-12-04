@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "spawn": {
+    "typeId": "warriorSkeleton",
+    "intervalSeconds": 4,
+    "maximumActive": 6
+  },
+  "friendlies": [
+    {
+      "id": "warriorSkeleton",
+      "displayName": "Warrior Skeleton",
+      "blights": {
+        "brawn": 3,
+        "luck": 1,
+        "intellect": 1,
+        "guts": 2,
+        "hardiness": 3,
+        "tact": 1,
+        "speed": 2
+      },
+      "healthBase": 5,
+      "healthPerHardiness": 5,
+      "armorClass": 8,
+      "maximumActionPoints": 12,
+      "movementSpeed": 84,
+      "bodyRadius": 12,
+      "collisionLayer": 1,
+      "collisionMask": 1,
+      "arrivalTolerance": 2,
+      "navigation": {
+        "pathDesiredDistance": 2,
+        "targetDesiredDistance": 6,
+        "neighborDistance": 36,
+        "maxNeighbors": 10,
+        "timeHorizonAgents": 0.6,
+        "avoidancePriority": 0.49
+      },
+      "weapon": {
+        "name": "Axe",
+        "damageDice": 2,
+        "damageBonus": 3,
+        "damageType": "Sharp",
+        "critDice": 1,
+        "reachFeet": 5,
+        "actionPointCost": 6
+      },
+      "presentation": {
+        "bodyFill": "#D8D2BE",
+        "bodyOutline": "#6E6852",
+        "outlineWidth": 2,
+        "bodySegments": 10,
+        "directionColor": "#6E6852",
+        "directionLength": 16,
+        "directionWidth": 2
+      }
+    }
+  ]
+}

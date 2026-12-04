@@ -1,0 +1,147 @@
+using System;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+// The Scavenger Rat: a pure hauler. It runs to the nearest unclaimed bone
+// pickup, loads it, and carries it back to the Pile at the gate. It never
+// fights. If it is killed carrying a load, the load drops where it fell
+// (the director re-drops it).
+public partial class RatUnit : CharacterBody2D
+{
+    private const float ArriveTolerance = 0.05f;
+
+    private FriendlyArchetypeDefinition _archetype = null!;
+    private RatDirector _director = null!;
+    private Vector2 _pilePoint;
+    private BonePickup? _target;
+
+    public int CarriedAmount { get; private set; }
+    public int CurrentHealth { get; private set; }
+    public bool IsDead => CurrentHealth <= 0;
+    public FriendlyArchetypeDefinition Archetype => _archetype;
+
+    public event Action<RatUnit>? Died;
+
+    public void Initialize(FriendlyArchetypeDefinition archetype, Vector2 pilePoint, RatDirector director)
+    {
+        _archetype = archetype;
+        _pilePoint = pilePoint;
+        _director = director;
+        CurrentHealth = archetype.MaximumHealth;
+        CollisionLayer = 0;
+        CollisionMask = 0;
+        AddChild(new CollisionShape2D
+        {
+            Shape = new CircleShape2D { Radius = archetype.BodyRadius }
+        });
+        GlobalPosition = pilePoint;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (IsDead || delta <= 0d)
+        {
+            return;
+        }
+
+        Vector2 goal;
+        float arriveDistance;
+        if (CarriedAmount > 0)
+        {
+            goal = _pilePoint;
+            arriveDistance = 10f;
+        }
+        else
+        {
+            if (_target is null || !GodotObject.IsInstanceValid(_target))
+            {
+                _target = _director.ClaimNearestPickup(this, GlobalPosition);
+            }
+
+            if (_target is null)
+            {
+                Velocity = Vector2.Zero;
+                return;
+            }
+
+            goal = _target.GlobalPosition;
+            arriveDistance = _archetype.BodyRadius + 8f;
+        }
+
+        Vector2 offset = goal - GlobalPosition;
+        float distance = offset.Length();
+        float step = _archetype.MovementSpeed * (float)delta;
+        if (distance <= arriveDistance + ArriveTolerance || distance - arriveDistance <= step)
+        {
+            GlobalPosition += offset / Math.Max(distance, 0.001f) * Math.Max(distance - arriveDistance, 0f);
+            Velocity = Vector2.Zero;
+            OnArrive();
+            return;
+        }
+
+        Velocity = offset / distance * _archetype.MovementSpeed;
+        MoveAndSlide();
+    }
+
+    private void OnArrive()
+    {
+        if (CarriedAmount > 0)
+        {
+            _director.DeliverBones(CarriedAmount);
+            CarriedAmount = 0;
+            return;
+        }
+
+        if (_target is not null && GodotObject.IsInstanceValid(_target))
+        {
+            CarriedAmount = _target.Amount;
+            _director.ConsumePickup(_target);
+            _target = null;
+        }
+    }
+
+    public void ApplyDamage(int amount)
+    {
+        if (IsDead || amount <= 0)
+        {
+            return;
+        }
+
+        CurrentHealth -= amount;
+        if (CurrentHealth <= 0)
+        {
+            Died?.Invoke(this);
+            QueueFree();
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        if (_target is not null && GodotObject.IsInstanceValid(_target) && _target.ClaimedBy == this)
+        {
+            _target.ClaimedBy = null;
+        }
+    }
+
+    public override void _Draw()
+    {
+        if (_archetype is null)
+        {
+            return;
+        }
+
+        FriendlyPresentationDefinition presentation = _archetype.Presentation;
+        Color fill = Color.FromHtml(presentation.BodyFill);
+        Color outline = Color.FromHtml(presentation.BodyOutline);
+        float radius = _archetype.BodyRadius;
+        DrawLine(new Vector2(-radius, 0f), new Vector2(-radius * 2.4f, 3f), outline, 2f);
+        DrawCircle(Vector2.Zero, radius, fill);
+        DrawArc(Vector2.Zero, radius, 0f, Mathf.Tau, 16, outline, presentation.OutlineWidth);
+        if (CarriedAmount > 0)
+        {
+            DrawCircle(new Vector2(0f, -radius - 4f), 4f, new Color("#D8D2BE"));
+        }
+    }
+}

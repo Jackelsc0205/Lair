@@ -37,13 +37,14 @@ public sealed class EconomyTracker
         return total >= 36 ? 4 : total >= 24 ? 3 : total >= 12 ? 2 : 1;
     }
 
-    public void CreditEnemyDrops(int boneDrop, int soulDrop, int experienceDrop)
+    // Souls bank the moment an enemy dies — they are a collection, so they
+    // take the Luck roll. Bones do NOT bank: they drop on the field (see
+    // CreditCollectedBones). Experience never rolls.
+    public void CreditSoulsAndExperience(int soulDrop, int experienceDrop)
     {
-        if (boneDrop > 0 || soulDrop > 0)
+        if (soulDrop > 0)
         {
-            int multiplier = RollLuckMultiplier();
-            Bones += boneDrop * multiplier;
-            Souls += soulDrop * multiplier;
+            Souls += soulDrop * RollLuckMultiplier();
         }
 
         if (experienceDrop > 0)
@@ -54,16 +55,16 @@ public sealed class EconomyTracker
         Changed?.Invoke();
     }
 
-    // Bones recovered from a destroyed skeleton of his own: half its raising
-    // cost, flat — salvage is not a collection and takes no Luck roll.
-    public void CreditSalvage(int bones)
+    // Bones reach the Pile only when a rat delivers them; the delivery is
+    // the collection, so the Luck roll happens here.
+    public void CreditCollectedBones(int baseAmount)
     {
-        if (bones <= 0)
+        if (baseAmount <= 0)
         {
             return;
         }
 
-        Bones += bones;
+        Bones += baseAmount * RollLuckMultiplier();
         Changed?.Invoke();
     }
 

@@ -23,7 +23,6 @@ public partial class Battlefield : Node2D
     [Export] private Polygon2D AngelSpawnFillNode = null!;
     [Export] private CollisionShape2D AngelSpawnShapeNode = null!;
     [Export] private Label AngelSpawnLabelNode = null!;
-    [Export] private Node2D PortalAnchorsNode = null!;
     [Export] private Area2D SkeletonSpawnAreaNode = null!;
     [Export] private Polygon2D SkeletonSpawnFillNode = null!;
     [Export] private CollisionShape2D SkeletonSpawnShapeNode = null!;
@@ -43,7 +42,6 @@ public partial class Battlefield : Node2D
     [Export] private Line2D FieldBorderNode = null!;
     [Export] private Camera2D BattlefieldCameraNode = null!;
 
-    private readonly Dictionary<string, Marker2D> _angelPortalAnchors = new(StringComparer.Ordinal);
     private double _editorPollRemaining;
     private string _lastObservedHash = string.Empty;
 
@@ -51,7 +49,6 @@ public partial class Battlefield : Node2D
     public Area2D CombatArea => CombatAreaNode;
     public NavigationRegion2D NavigationRegion => NavigationRegionNode;
     public Area2D AngelSpawnArea => AngelSpawnAreaNode;
-    public IReadOnlyDictionary<string, Marker2D> AngelPortalAnchors => _angelPortalAnchors;
     public Area2D SkeletonSpawnArea => SkeletonSpawnAreaNode;
     public Marker2D SkeletonSpawnPoint => SkeletonSpawnPointNode;
     public Node2D WallAnchor => WallAnchorNode;
@@ -137,7 +134,6 @@ public partial class Battlefield : Node2D
             angelEntrancePolygon,
             ParseColor(presentation.AngelEntranceFill, presentation.AngelEntranceOpacity));
         ApplyLabel(AngelSpawnLabelNode, definition.Labels.AngelEntrance, Vector2.Zero, presentation.TextColor);
-        RebuildPortalAnchors(definition.AngelPortals, presentation);
 
         ConfigureRectangleArea(
             SkeletonSpawnAreaNode,
@@ -185,45 +181,6 @@ public partial class Battlefield : Node2D
         FieldBorderNode.DefaultColor = ParseColor(presentation.BorderColor);
 
         BattlefieldCameraNode.Position = ToVector2(definition.CameraPosition);
-    }
-
-    private void RebuildPortalAnchors(
-        AngelPortalDefinition[] portals,
-        BattlefieldPresentationDefinition presentation)
-    {
-        foreach (Node child in PortalAnchorsNode.GetChildren())
-        {
-            PortalAnchorsNode.RemoveChild(child);
-            child.QueueFree();
-        }
-
-        _angelPortalAnchors.Clear();
-        foreach (AngelPortalDefinition portal in portals)
-        {
-            Marker2D marker = new()
-            {
-                Name = portal.Id,
-                Position = ToVector2(portal.Position)
-            };
-            Polygon2D fill = new()
-            {
-                Name = "Fill",
-                Polygon = CirclePoints(portal.Radius, presentation.PortalSegments, close: false),
-                Color = ParseColor(presentation.PortalFillColor, presentation.PortalFillOpacity)
-            };
-            Line2D ring = new()
-            {
-                Name = "Ring",
-                Points = CirclePoints(portal.Radius, presentation.PortalSegments, close: true),
-                Width = presentation.PortalLineWidth,
-                DefaultColor = ParseColor(presentation.PortalRingColor)
-            };
-
-            PortalAnchorsNode.AddChild(marker);
-            marker.AddChild(fill);
-            marker.AddChild(ring);
-            _angelPortalAnchors.Add(portal.Id, marker);
-        }
     }
 
     private static void ConfigurePolygonArea(
@@ -324,7 +281,6 @@ public partial class Battlefield : Node2D
         ValidateReference(AngelSpawnFillNode, nameof(AngelSpawnFillNode), ref valid);
         ValidateReference(AngelSpawnShapeNode, nameof(AngelSpawnShapeNode), ref valid);
         ValidateReference(AngelSpawnLabelNode, nameof(AngelSpawnLabelNode), ref valid);
-        ValidateReference(PortalAnchorsNode, nameof(PortalAnchorsNode), ref valid);
         ValidateReference(SkeletonSpawnAreaNode, nameof(SkeletonSpawnAreaNode), ref valid);
         ValidateReference(SkeletonSpawnFillNode, nameof(SkeletonSpawnFillNode), ref valid);
         ValidateReference(SkeletonSpawnShapeNode, nameof(SkeletonSpawnShapeNode), ref valid);
@@ -379,19 +335,6 @@ public partial class Battlefield : Node2D
             new Vector2(right, bottom) - origin,
             new Vector2(rectangle.X, bottom) - origin
         ];
-    }
-
-    private static Vector2[] CirclePoints(float radius, int segments, bool close)
-    {
-        int pointCount = close ? segments + 1 : segments;
-        Vector2[] points = new Vector2[pointCount];
-        for (int index = 0; index < pointCount; index++)
-        {
-            float angle = Mathf.Tau * index / segments;
-            points[index] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
-        }
-
-        return points;
     }
 
     private static Vector2[] ClosePolygon(Vector2[] polygon)

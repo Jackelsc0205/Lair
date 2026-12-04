@@ -33,10 +33,6 @@ public static class EnemyConfigurationValidator
             .ToDictionary(item => item.Id, StringComparer.Ordinal);
         Dictionary<string, EnemyArrivalQueueDefinition> queues = plan.ArrivalQueues
             .ToDictionary(item => item.Id, StringComparer.Ordinal);
-        HashSet<string> portalIds = battlefield.AngelPortals
-            .Select(item => item.Id)
-            .ToHashSet(StringComparer.Ordinal);
-
         float largestScheduledRadius = 0f;
         for (int index = 0; index < plan.Schedule.Sequence.Length; index++)
         {
@@ -105,14 +101,7 @@ public static class EnemyConfigurationValidator
                     AddError(errors, sourceDescription, $"{path}.arrivalQueueId", $"does not identify queue '{route.ArrivalQueueId}'.");
                 }
 
-                if (string.Equals(source.Kind, EnemySpawnPlanDefinitionLoader.PortalSourceKind, StringComparison.Ordinal))
-                {
-                    if (!portalIds.Contains(route.PortalId))
-                    {
-                        AddError(errors, sourceDescription, $"{path}.portalId", $"does not identify battlefield portal '{route.PortalId}'.");
-                    }
-                }
-                else if (string.Equals(source.Kind, EnemySpawnPlanDefinitionLoader.EastBoundarySourceKind, StringComparison.Ordinal) &&
+                if (string.Equals(source.Kind, EnemySpawnPlanDefinitionLoader.EastBoundarySourceKind, StringComparison.Ordinal) &&
                          source.OffscreenOffset is not null && route.VerticalFraction is not null)
                 {
                     PointDefinition origin = EnemySpawnGeometry.EastBoundaryOrigin(
@@ -123,6 +112,19 @@ public static class EnemyConfigurationValidator
                     if (origin.X <= viewRight)
                     {
                         AddError(errors, sourceDescription, path, "derived eastBoundary origin must be east of viewBounds.");
+                    }
+                }
+                else if (string.Equals(source.Kind, EnemySpawnPlanDefinitionLoader.DescentSourceKind, StringComparison.Ordinal) &&
+                         source.OffscreenOffset is not null && route.VerticalFraction is not null)
+                {
+                    PointDefinition origin = EnemySpawnGeometry.DescentOrigin(
+                        battlefield,
+                        source.OffscreenOffset.Value,
+                        route.VerticalFraction.Value);
+                    float viewRight = battlefield.ViewBounds.X + battlefield.ViewBounds.Width;
+                    if (origin.X <= viewRight)
+                    {
+                        AddError(errors, sourceDescription, path, "derived descent origin must be east of viewBounds.");
                     }
                 }
             }
@@ -203,6 +205,31 @@ public static class EnemySpawnGeometry
         {
             X = east.X + offscreenOffset,
             Y = Lerp(east.TopY, east.BottomY, verticalFraction)
+        };
+    }
+
+    public static PointDefinition DescentLanding(
+        BattlefieldDefinition battlefield,
+        float verticalFraction)
+    {
+        VerticalEdgeDefinition east = battlefield.Field.EastEdge;
+        return new PointDefinition
+        {
+            X = east.X,
+            Y = Lerp(east.TopY, east.BottomY, verticalFraction)
+        };
+    }
+
+    public static PointDefinition DescentOrigin(
+        BattlefieldDefinition battlefield,
+        float offscreenOffset,
+        float verticalFraction)
+    {
+        PointDefinition landing = DescentLanding(battlefield, verticalFraction);
+        return new PointDefinition
+        {
+            X = landing.X + offscreenOffset,
+            Y = landing.Y - offscreenOffset
         };
     }
 

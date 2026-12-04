@@ -22,8 +22,8 @@ public sealed class EnemySpawnPlanLoadResult
 
 public static class EnemySpawnPlanDefinitionLoader
 {
-    private const int SupportedSchemaVersion = 1;
-    public const string PortalSourceKind = "portal";
+    private const int SupportedSchemaVersion = 2;
+    public const string DescentSourceKind = "descent";
     public const string EastBoundarySourceKind = "eastBoundary";
 
     private static readonly Regex IdPattern = new(
@@ -182,22 +182,18 @@ public static class EnemySpawnPlanDefinitionLoader
         }
 
         ValidateUniqueId(source.Id, sourcePath, $"{path}.id", sourceIds, errors);
-        bool portal = string.Equals(source.Kind, PortalSourceKind, StringComparison.Ordinal);
+        bool descent = string.Equals(source.Kind, DescentSourceKind, StringComparison.Ordinal);
         bool eastBoundary = string.Equals(source.Kind, EastBoundarySourceKind, StringComparison.Ordinal);
-        if (!portal && !eastBoundary)
+        if (!descent && !eastBoundary)
         {
-            AddError(errors, sourcePath, $"{path}.kind", $"must be '{PortalSourceKind}' or '{EastBoundarySourceKind}'.");
+            AddError(errors, sourcePath, $"{path}.kind", $"must be '{DescentSourceKind}' or '{EastBoundarySourceKind}'.");
         }
 
-        if (portal && source.OffscreenOffset is not null)
-        {
-            AddError(errors, sourcePath, $"{path}.offscreenOffset", "must be omitted for portal sources.");
-        }
-        else if (eastBoundary)
+        if (descent || eastBoundary)
         {
             if (source.OffscreenOffset is null)
             {
-                AddError(errors, sourcePath, $"{path}.offscreenOffset", "is required for eastBoundary sources.");
+                AddError(errors, sourcePath, $"{path}.offscreenOffset", $"is required for {source.Kind} sources.");
             }
             else
             {
@@ -224,24 +220,11 @@ public static class EnemySpawnPlanDefinitionLoader
 
             ValidateUniqueId(route.Id, sourcePath, $"{routePath}.id", routeIds, errors);
             ValidateId(route.ArrivalQueueId, sourcePath, $"{routePath}.arrivalQueueId", errors);
-            if (portal)
+            if (descent || eastBoundary)
             {
-                ValidateId(route.PortalId, sourcePath, $"{routePath}.portalId", errors);
-                if (route.VerticalFraction is not null)
-                {
-                    AddError(errors, sourcePath, $"{routePath}.verticalFraction", "must be omitted for portal routes.");
-                }
-            }
-            else if (eastBoundary)
-            {
-                if (!string.IsNullOrEmpty(route.PortalId))
-                {
-                    AddError(errors, sourcePath, $"{routePath}.portalId", "must be omitted for eastBoundary routes.");
-                }
-
                 if (route.VerticalFraction is null)
                 {
-                    AddError(errors, sourcePath, $"{routePath}.verticalFraction", "is required for eastBoundary routes.");
+                    AddError(errors, sourcePath, $"{routePath}.verticalFraction", $"is required for {source.Kind} routes.");
                 }
                 else
                 {

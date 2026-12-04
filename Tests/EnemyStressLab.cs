@@ -31,7 +31,7 @@ public partial class EnemyStressLab : Node
     private EnemyStressProfileDefinition? _activeProfile;
     private Vector2[] _destinations = [];
     private int _spawned;
-    private int _portalCursor;
+    private int _entryCursor;
     private double _spawnCountdown;
     private ulong _nextMetricsTick;
     private float _maximumPenetration;
@@ -57,9 +57,9 @@ public partial class EnemyStressLab : Node
         _battlefield = GameNode.GetNode<Battlefield>("World/Battlefield");
         director.SetProcess(false);
         if (!director.IsInitialized || director.Catalog is null || _battlefield.Definition is null ||
-            !ValidatePortalContract(_definition, _battlefield))
+            !ValidateEntryContract(_definition))
         {
-            GD.PushError("Enemy Stress Lab could not resolve production enemy or portal data.");
+            GD.PushError("Enemy Stress Lab could not resolve production enemy or entry data.");
             ApplyPresentation();
             ShowUnavailable();
             return;
@@ -124,7 +124,7 @@ public partial class EnemyStressLab : Node
         _destinations = BuildDestinations(profile.Count, _battlefield.Definition, _archetype.BodyRadius, _definition.DestinationPacking);
         _spawnCountdown = 0d;
         _spawned = 0;
-        _portalCursor = 0;
+        _entryCursor = 0;
         _maximumPenetration = 0f;
         if (GameNode.CurrentState == RunState.Paused && GameNode.SelectedSpeed is not null)
         {
@@ -140,20 +140,25 @@ public partial class EnemyStressLab : Node
         _activeProfile = null;
         _destinations = [];
         _spawned = 0;
-        _portalCursor = 0;
+        _entryCursor = 0;
         _maximumPenetration = 0f;
         RefreshUi();
     }
 
     private void SpawnNextUnit()
     {
-        string portalId = _definition!.Spawn.PortalOrder[_portalCursor];
-        _portalCursor = (_portalCursor + 1) % _definition.Spawn.PortalOrder.Length;
-        Marker2D portal = _battlefield!.AngelPortalAnchors[portalId];
-        Vector2 origin = _container!.ToLocal(portal.GlobalPosition);
+        int entryIndex = _entryCursor;
+        float fraction = _definition!.Spawn.EntryFractions[entryIndex];
+        _entryCursor = (_entryCursor + 1) % _definition.Spawn.EntryFractions.Length;
+        BattlefieldDefinition battlefieldDefinition = _battlefield!.Definition!;
+        PointDefinition originPoint = EnemySpawnGeometry.DescentOrigin(
+            battlefieldDefinition, _definition.Spawn.DescentOffset, fraction);
+        PointDefinition landingPoint = EnemySpawnGeometry.DescentLanding(battlefieldDefinition, fraction);
+        Vector2 origin = _container!.ToLocal(new Vector2(originPoint.X, originPoint.Y));
+        Vector2 landing = _container!.ToLocal(new Vector2(landingPoint.X, landingPoint.Y));
         EnemyUnit unit = EnemyUnitScene.Instantiate<EnemyUnit>();
         unit.Name = $"stress_{_spawned + 1:D4}";
-        unit.Initialize(_archetype!, "stressLab", portalId, "stressLab", _spawned, origin, _destinations[_spawned]);
+        unit.Initialize(_archetype!, "stressLab", $"entry{entryIndex}", "stressLab", _spawned, origin, _destinations[_spawned], landing);
         _container.AddChild(unit);
         _units.Add(unit);
         _spawned++;
@@ -202,7 +207,8 @@ public partial class EnemyStressLab : Node
     private void RefreshPopulation()
     {
         if (_definition is null) return;
-        int traversing = _units.Count(unit => GodotObject.IsInstanceValid(unit) && unit.MovementState == EnemyMovementState.Traversing);
+        int traversing = _units.Count(unit => GodotObject.IsInstanceValid(unit) &&
+            (unit.MovementState == EnemyMovementState.Traversing || unit.MovementState == EnemyMovementState.Descending));
         int waiting = _units.Count(unit => GodotObject.IsInstanceValid(unit) && unit.MovementState == EnemyMovementState.WaitingAtWall);
         PopulationNode.Text = _definition.Text.PopulationTemplate
             .Replace("{target}", TargetCount.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
@@ -321,9 +327,9 @@ public partial class EnemyStressLab : Node
         return Math.Max(0f, maximum);
     }
 
-    private static bool ValidatePortalContract(EnemyStressLabDefinition definition, Battlefield battlefield) =>
-        definition.Spawn.PortalOrder.Distinct(StringComparer.Ordinal).Count() == definition.Spawn.PortalOrder.Length &&
-        definition.Spawn.PortalOrder.All(battlefield.AngelPortalAnchors.ContainsKey);
+    private static bool ValidateEntryContract(EnemyStressLabDefinition definition) =>
+        definition.Spawn.EntryFractions.Length > 0 &&
+        definition.Spawn.EntryFractions.Distinct().Count() == definition.Spawn.EntryFractions.Length;
 
     private static int ParseRequestedCount(string[] args)
     {

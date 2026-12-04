@@ -13,29 +13,39 @@ internal interface IEnemyEntrySourceResolver
         EnemyEntrySourceDefinition source,
         EnemyEntryRouteDefinition route,
         out Vector2 origin,
+        out Vector2? entryWaypoint,
         out string error);
 }
 
-internal sealed class PortalEnemyEntrySourceResolver : IEnemyEntrySourceResolver
+internal sealed class DescentEnemyEntrySourceResolver : IEnemyEntrySourceResolver
 {
-    public string Kind => EnemySpawnPlanDefinitionLoader.PortalSourceKind;
+    public string Kind => EnemySpawnPlanDefinitionLoader.DescentSourceKind;
 
     public bool TryResolve(
         Battlefield battlefield,
         EnemyEntrySourceDefinition source,
         EnemyEntryRouteDefinition route,
         out Vector2 origin,
+        out Vector2? entryWaypoint,
         out string error)
     {
-        if (!battlefield.AngelPortalAnchors.TryGetValue(route.PortalId, out Marker2D? marker) ||
-            !GodotObject.IsInstanceValid(marker))
+        if (battlefield.Definition is null || source.OffscreenOffset is null || route.VerticalFraction is null)
         {
             origin = Vector2.Zero;
-            error = $"portal '{route.PortalId}' is unavailable.";
+            entryWaypoint = null;
+            error = "descent geometry is unavailable.";
             return false;
         }
 
-        origin = marker.GlobalPosition;
+        PointDefinition originPoint = EnemySpawnGeometry.DescentOrigin(
+            battlefield.Definition,
+            source.OffscreenOffset.Value,
+            route.VerticalFraction.Value);
+        PointDefinition landingPoint = EnemySpawnGeometry.DescentLanding(
+            battlefield.Definition,
+            route.VerticalFraction.Value);
+        origin = new Vector2(originPoint.X, originPoint.Y);
+        entryWaypoint = new Vector2(landingPoint.X, landingPoint.Y);
         error = string.Empty;
         return true;
     }
@@ -50,8 +60,10 @@ internal sealed class EastBoundaryEnemyEntrySourceResolver : IEnemyEntrySourceRe
         EnemyEntrySourceDefinition source,
         EnemyEntryRouteDefinition route,
         out Vector2 origin,
+        out Vector2? entryWaypoint,
         out string error)
     {
+        entryWaypoint = null;
         if (battlefield.Definition is null || source.OffscreenOffset is null || route.VerticalFraction is null)
         {
             origin = Vector2.Zero;

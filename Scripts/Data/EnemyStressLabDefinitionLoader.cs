@@ -76,8 +76,9 @@ public static class EnemyStressLabDefinitionLoader
         }
 
         Positive(d.Spawn?.IntervalSeconds ?? 0, source, "spawn.intervalSeconds", errors);
-        if (d.Spawn?.PortalOrder is null || d.Spawn.PortalOrder.Length == 0 || d.Spawn.PortalOrder.Any(string.IsNullOrWhiteSpace))
-            Add(errors, source, "spawn.portalOrder", "must contain nonempty portal IDs.");
+        if (d.Spawn?.EntryFractions is null || d.Spawn.EntryFractions.Length == 0 || d.Spawn.EntryFractions.Any(f => !float.IsFinite(f) || f < 0f || f > 1f))
+            Add(errors, source, "spawn.entryFractions", "must contain entry heights between 0 and 1.");
+        Positive(d.Spawn?.DescentOffset ?? 0, source, "spawn.descentOffset", errors);
         Positive(d.DestinationPacking?.WallOffset ?? 0, source, "destinationPacking.wallOffset", errors);
         Nonnegative(d.DestinationPacking?.BodyGap ?? -1, source, "destinationPacking.bodyGap", errors);
         Nonnegative(d.DestinationPacking?.RankGap ?? -1, source, "destinationPacking.rankGap", errors);

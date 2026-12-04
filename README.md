@@ -8,7 +8,7 @@ LAIR is a Godot 4.7 .NET project. The current build provides the launchable game
 2. Build the C# project if the editor requests it.
 3. Press **F5** to run the configured main scene, `res://Scenes/Game.tscn`. Use **F6** only when `Game.tscn` is the current editor scene.
 
-The battlefield faces east: the Lair, Wall, and future Skeleton origin are in the west. Basic Angels cycle through the three Heaven portals in the east, navigate around one another, spread across reserved Wall-front positions, and attack the Wall after arriving. Destroying the Wall triggers Game Over. Future Cultists, Inquisitors, and Crusaders use a separate off-screen eastern approach rather than the portals.
+The battlefield faces east: the Lair, Wall, and future Skeleton origin are in the west. Basic Angels descend from above the eastern edge, drift down to their lanes, navigate around one another, spread across reserved Wall-front positions, and attack the Wall after arriving. Destroying the Wall triggers Game Over. Future Cultists, Inquisitors, and Crusaders use a separate off-screen eastern approach, marching in at ground level.
 
 ## Controls
 
@@ -25,7 +25,7 @@ Selecting a speed while paused resumes the run at that speed. The run timer meas
 
 ## Authoritative data
 
-- `Data/Battlefields/default_battlefield.json` — field geometry, Wall/Lair placement, portals, labels, and battlefield presentation.
+- `Data/Battlefields/default_battlefield.json` — field geometry, Wall/Lair placement, labels, and battlefield presentation.
 - `Data/Run/default_run_settings.json` — speed profiles and lifecycle input-action names.
 - `Data/Hud/default_run_hud.json` — HUD layout, text, dimensions, and colors.
 - `Data/Enemies/default_enemy_catalog.json` — enemy archetypes, movement/body configuration, collision, and placeholder presentation.

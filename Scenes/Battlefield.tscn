@@ -10,7 +10,7 @@
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_field"]
 
-[node name="Battlefield" type="Node2D" node_paths=PackedStringArray("FieldBaseNode", "NavigationRegionNode", "CombatAreaNode", "CombatFillNode", "CombatShapeNode", "CombatLabelNode", "AngelSpawnAreaNode", "AngelSpawnFillNode", "AngelSpawnShapeNode", "AngelSpawnLabelNode", "PortalAnchorsNode", "SkeletonSpawnAreaNode", "SkeletonSpawnFillNode", "SkeletonSpawnShapeNode", "SkeletonSpawnPointNode", "SkeletonSpawnGlyphNode", "SkeletonSpawnLabelNode", "LairAnchorNode", "LairCoreVisualNode", "LairLabelNode", "WallAnchorNode", "WallUpperVisualNode", "WallLowerVisualNode", "WallLabelNode", "AngelDirectionLabelNode", "SkeletonDirectionLabelNode", "AngelEntranceBoundaryNode", "FieldBorderNode", "BattlefieldCameraNode")]
+[node name="Battlefield" type="Node2D" node_paths=PackedStringArray("FieldBaseNode", "NavigationRegionNode", "CombatAreaNode", "CombatFillNode", "CombatShapeNode", "CombatLabelNode", "AngelSpawnAreaNode", "AngelSpawnFillNode", "AngelSpawnShapeNode", "AngelSpawnLabelNode", "SkeletonSpawnAreaNode", "SkeletonSpawnFillNode", "SkeletonSpawnShapeNode", "SkeletonSpawnPointNode", "SkeletonSpawnGlyphNode", "SkeletonSpawnLabelNode", "LairAnchorNode", "LairCoreVisualNode", "LairLabelNode", "WallAnchorNode", "WallUpperVisualNode", "WallLowerVisualNode", "WallLabelNode", "AngelDirectionLabelNode", "SkeletonDirectionLabelNode", "AngelEntranceBoundaryNode", "FieldBorderNode", "BattlefieldCameraNode")]
 script = ExtResource("1_battlefield")
 DefinitionPath = "res://Data/Battlefields/default_battlefield.json"
 FieldBaseNode = NodePath("FieldBase")
@@ -23,7 +23,6 @@ AngelSpawnAreaNode = NodePath("AngelSpawnArea")
 AngelSpawnFillNode = NodePath("AngelSpawnArea/Fill")
 AngelSpawnShapeNode = NodePath("AngelSpawnArea/Shape")
 AngelSpawnLabelNode = NodePath("AngelSpawnArea/Label")
-PortalAnchorsNode = NodePath("AngelSpawnArea/PortalAnchors")
 SkeletonSpawnAreaNode = NodePath("SkeletonSpawnArea")
 SkeletonSpawnFillNode = NodePath("SkeletonSpawnArea/Fill")
 SkeletonSpawnShapeNode = NodePath("SkeletonSpawnArea/Shape")
@@ -75,8 +74,6 @@ shape = SubResource("ConvexPolygonShape2D_angel")
 
 [node name="Label" type="Label" parent="AngelSpawnArea"]
 mouse_filter = 2
-
-[node name="PortalAnchors" type="Node2D" parent="AngelSpawnArea"]
 
 [node name="SkeletonSpawnArea" type="Area2D" parent="."]
 collision_layer = 0

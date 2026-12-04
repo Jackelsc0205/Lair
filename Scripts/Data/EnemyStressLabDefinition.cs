@@ -23,7 +23,8 @@ public sealed class EnemyStressProfileDefinition
 public sealed class EnemyStressSpawnDefinition
 {
     public float IntervalSeconds { get; set; }
-    public string[] PortalOrder { get; set; } = [];
+    public float[] EntryFractions { get; set; } = [];
+    public float DescentOffset { get; set; }
 }
 
 public sealed class EnemyStressPackingDefinition

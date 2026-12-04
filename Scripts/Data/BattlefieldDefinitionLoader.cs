@@ -32,7 +32,7 @@ public sealed class BattlefieldDefinitionLoadResult
 
 public static class BattlefieldDefinitionLoader
 {
-    private const int SupportedSchemaVersion = 2;
+    private const int SupportedSchemaVersion = 3;
     private const float GeometryTolerance = 0.001f;
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
@@ -46,10 +46,6 @@ public static class BattlefieldDefinitionLoader
 
     private static readonly Regex HtmlColorPattern = new(
         "^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
-    private static readonly Regex PortalIdPattern = new(
-        "^[a-z][a-z0-9_-]*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static BattlefieldDefinitionLoadResult Load(string sourcePath)
@@ -222,7 +218,6 @@ public static class BattlefieldDefinitionLoader
             AddError(errors, sourcePath, "skeletonSpawn", "derived spawn area must cross the Wall gate.");
         }
 
-        ValidatePortals(definition, geometry.AngelEntrancePolygon, sourcePath, errors);
     }
 
     private static void ValidateConvex(
@@ -235,47 +230,6 @@ public static class BattlefieldDefinitionLoader
         if (!IsStrictlyConvex(polygon))
         {
             AddError(errors, sourcePath, path, $"derived {name} polygon must be convex with consistent winding.");
-        }
-    }
-
-    private static void ValidatePortals(
-        BattlefieldDefinition definition,
-        PointDefinition[] entrancePolygon,
-        string sourcePath,
-        List<string> errors)
-    {
-        if (definition.AngelPortals.Length != 3)
-        {
-            AddError(errors, sourcePath, "angelPortals", "the starting definition must contain exactly three portals.");
-        }
-
-        HashSet<string> ids = new(StringComparer.Ordinal);
-        for (int index = 0; index < definition.AngelPortals.Length; index++)
-        {
-            AngelPortalDefinition portal = definition.AngelPortals[index];
-            string path = $"angelPortals[{index}]";
-            string portalId = portal.Id ?? string.Empty;
-
-            if (!PortalIdPattern.IsMatch(portalId))
-            {
-                AddError(errors, sourcePath, $"{path}.id", "must start with a lowercase letter and contain only lowercase letters, digits, underscores, or hyphens.");
-            }
-            else if (!ids.Add(portalId))
-            {
-                AddError(errors, sourcePath, $"{path}.id", $"duplicates portal id '{portalId}'.");
-            }
-
-            ValidatePoint(portal.Position, sourcePath, $"{path}.position", errors);
-            if (!IsFinite(portal.Radius) || portal.Radius <= 0f)
-            {
-                AddError(errors, sourcePath, $"{path}.radius", "must be finite and positive.");
-                continue;
-            }
-
-            if (!CircleFitsInsideConvexPolygon(portal.Position, portal.Radius, entrancePolygon))
-            {
-                AddError(errors, sourcePath, path, "portal center and ring must remain inside the Angel entrance polygon.");
-            }
         }
     }
 
@@ -335,25 +289,16 @@ public static class BattlefieldDefinitionLoader
         ValidateColor(presentation.LairFill, sourcePath, "presentation.lairFill", errors);
         ValidateColor(presentation.BorderColor, sourcePath, "presentation.borderColor", errors);
         ValidateColor(presentation.SeparatorColor, sourcePath, "presentation.separatorColor", errors);
-        ValidateColor(presentation.PortalRingColor, sourcePath, "presentation.portalRingColor", errors);
-        ValidateColor(presentation.PortalFillColor, sourcePath, "presentation.portalFillColor", errors);
         ValidateColor(presentation.SkeletonMarkerColor, sourcePath, "presentation.skeletonMarkerColor", errors);
         ValidateColor(presentation.TextColor, sourcePath, "presentation.textColor", errors);
 
         ValidatePositive(presentation.BorderWidth, sourcePath, "presentation.borderWidth", errors);
         ValidatePositive(presentation.SeparatorWidth, sourcePath, "presentation.separatorWidth", errors);
-        ValidatePositive(presentation.PortalLineWidth, sourcePath, "presentation.portalLineWidth", errors);
         ValidatePositive(presentation.SkeletonMarkerLineWidth, sourcePath, "presentation.skeletonMarkerLineWidth", errors);
         ValidatePositive(presentation.SkeletonMarkerSize, sourcePath, "presentation.skeletonMarkerSize", errors);
 
-        if (presentation.PortalSegments < 8)
-        {
-            AddError(errors, sourcePath, "presentation.portalSegments", "must be at least 8.");
-        }
-
         ValidateUnitRange(presentation.CombatOpacity, sourcePath, "presentation.combatOpacity", errors);
         ValidateUnitRange(presentation.AngelEntranceOpacity, sourcePath, "presentation.angelEntranceOpacity", errors);
-        ValidateUnitRange(presentation.PortalFillOpacity, sourcePath, "presentation.portalFillOpacity", errors);
         ValidateUnitRange(presentation.SkeletonSpawnOpacity, sourcePath, "presentation.skeletonSpawnOpacity", errors);
     }
 

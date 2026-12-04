@@ -23,9 +23,6 @@ public sealed class BattlefieldDefinition
     public BattlefieldLairDefinition Lair { get; set; } = new();
 
     [JsonRequired]
-    public AngelPortalDefinition[] AngelPortals { get; set; } = [];
-
-    [JsonRequired]
     public PointDefinition CameraPosition { get; set; } = new();
 
     [JsonRequired]
@@ -86,18 +83,6 @@ public sealed class BattlefieldLairDefinition
     public PointDefinition[] CorePolygon { get; set; } = [];
 }
 
-public sealed class AngelPortalDefinition
-{
-    [JsonRequired]
-    public string Id { get; set; } = string.Empty;
-
-    [JsonRequired]
-    public PointDefinition Position { get; set; } = new();
-
-    [JsonRequired]
-    public float Radius { get; set; }
-}
-
 public sealed class BattlefieldLabelsDefinition
 {
     [JsonRequired]
@@ -149,12 +134,6 @@ public sealed class BattlefieldPresentationDefinition
     public string SeparatorColor { get; set; } = string.Empty;
 
     [JsonRequired]
-    public string PortalRingColor { get; set; } = string.Empty;
-
-    [JsonRequired]
-    public string PortalFillColor { get; set; } = string.Empty;
-
-    [JsonRequired]
     public string SkeletonMarkerColor { get; set; } = string.Empty;
 
     [JsonRequired]
@@ -167,12 +146,6 @@ public sealed class BattlefieldPresentationDefinition
     public float SeparatorWidth { get; set; }
 
     [JsonRequired]
-    public float PortalLineWidth { get; set; }
-
-    [JsonRequired]
-    public int PortalSegments { get; set; }
-
-    [JsonRequired]
     public float SkeletonMarkerLineWidth { get; set; }
 
     [JsonRequired]
@@ -183,9 +156,6 @@ public sealed class BattlefieldPresentationDefinition
 
     [JsonRequired]
     public float AngelEntranceOpacity { get; set; }
-
-    [JsonRequired]
-    public float PortalFillOpacity { get; set; }
 
     [JsonRequired]
     public float SkeletonSpawnOpacity { get; set; }

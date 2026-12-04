@@ -15,6 +15,7 @@ public partial class EnemyUnit : CharacterBody2D
     [Export] private NavigationAgent2D NavigationAgentNode = null!;
 
     private EnemyArchetypeDefinition? _archetype;
+    private Vector2? _entryWaypoint;
     private int _currentHealth;
     private bool _initialized;
     private bool _arrivalEmitted;
@@ -26,6 +27,7 @@ public partial class EnemyUnit : CharacterBody2D
     public string ArrivalQueueId { get; private set; } = string.Empty;
     public int ArrivalSlotIndex { get; private set; } = -1;
     public Vector2 Destination { get; private set; }
+    public Vector2? EntryWaypoint => _entryWaypoint;
     public EnemyMovementState MovementState { get; private set; } = EnemyMovementState.Traversing;
     public EnemyArchetypeDefinition? Archetype => _archetype;
     public int CurrentHealth => _currentHealth;
@@ -44,7 +46,8 @@ public partial class EnemyUnit : CharacterBody2D
         string arrivalQueueId,
         int arrivalSlotIndex,
         Vector2 origin,
-        Vector2 destination)
+        Vector2 destination,
+        Vector2? entryWaypoint = null)
     {
         ArgumentNullException.ThrowIfNull(archetype);
         if (_initialized)
@@ -60,13 +63,16 @@ public partial class EnemyUnit : CharacterBody2D
         ArrivalSlotIndex = arrivalSlotIndex;
         Position = origin;
         Destination = destination;
-        MovementState = EnemyMovementState.Traversing;
+        _entryWaypoint = entryWaypoint;
         CollisionLayer = archetype.CollisionLayer;
         CollisionMask = archetype.CollisionMask;
         ConfigureCollision(archetype.BodyRadius);
         ConfigureNavigation(archetype);
         ConfigurePresentation(archetype);
         _arrivalThreshold = Math.Max(archetype.ArrivalTolerance, archetype.Navigation.TargetDesiredDistance);
+        MovementState = _entryWaypoint is not null && origin.DistanceTo(_entryWaypoint.Value) > _arrivalThreshold
+            ? EnemyMovementState.Descending
+            : EnemyMovementState.Traversing;
         FaceDestination();
         _initialized = true;
     }
@@ -81,7 +87,9 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         NavigationAgentNode.VelocityComputed += OnVelocityComputed;
-        NavigationAgentNode.TargetPosition = Destination;
+        NavigationAgentNode.TargetPosition = MovementState == EnemyMovementState.Descending && _entryWaypoint is not null
+            ? _entryWaypoint.Value
+            : Destination;
     }
 
     public override void _ExitTree()
@@ -94,9 +102,16 @@ public partial class EnemyUnit : CharacterBody2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!_initialized || _archetype is null || MovementState != EnemyMovementState.Traversing)
+        if (!_initialized || _archetype is null ||
+            MovementState == EnemyMovementState.Dead || MovementState == EnemyMovementState.WaitingAtWall)
         {
             Velocity = Vector2.Zero;
+            return;
+        }
+
+        if (MovementState == EnemyMovementState.Descending)
+        {
+            UpdateDescent();
             return;
         }
 
@@ -117,6 +132,45 @@ public partial class EnemyUnit : CharacterBody2D
 
         NavigationAgentNode.Velocity = direction * _archetype.MovementSpeed;
         VisualRootNode.Rotation = direction.Angle();
+    }
+
+    private void UpdateDescent()
+    {
+        Vector2 target = _entryWaypoint!.Value;
+        Vector2 offset = target - Position;
+        float distance = offset.Length();
+        if (distance <= _arrivalThreshold)
+        {
+            Land();
+            return;
+        }
+
+        float physicsDelta = (float)GetPhysicsProcessDeltaTime();
+        if (physicsDelta > 0f && distance <= (_archetype!.MovementSpeed * physicsDelta) + _arrivalThreshold)
+        {
+            Land();
+            return;
+        }
+
+        Vector2 direction = offset / distance;
+        Velocity = direction * _archetype!.MovementSpeed;
+        VisualRootNode.Rotation = direction.Angle();
+        MoveAndSlide();
+
+        if (Position.DistanceTo(target) <= _arrivalThreshold)
+        {
+            Land();
+        }
+    }
+
+    private void Land()
+    {
+        Position = _entryWaypoint!.Value;
+        _entryWaypoint = null;
+        MovementState = EnemyMovementState.Traversing;
+        Velocity = Vector2.Zero;
+        NavigationAgentNode.TargetPosition = Destination;
+        FaceDestination();
     }
 
     private void OnVelocityComputed(Vector2 safeVelocity)

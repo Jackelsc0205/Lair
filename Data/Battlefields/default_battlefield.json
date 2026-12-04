@@ -1,9 +1,22 @@
 {
-  "schemaVersion": 2,
-  "viewBounds": { "x": 64, "y": 96, "width": 1152, "height": 560 },
+  "schemaVersion": 3,
+  "viewBounds": {
+    "x": 64,
+    "y": 96,
+    "width": 1152,
+    "height": 560
+  },
   "field": {
-    "westEdge": { "x": 280, "topY": 256, "bottomY": 496 },
-    "eastEdge": { "x": 1216, "topY": 96, "bottomY": 656 },
+    "westEdge": {
+      "x": 280,
+      "topY": 256,
+      "bottomY": 496
+    },
+    "eastEdge": {
+      "x": 1216,
+      "topY": 96,
+      "bottomY": 656
+    },
     "angelEntranceDepth": 192
   },
   "wall": {
@@ -15,33 +28,110 @@
     "height": 128
   },
   "lair": {
-    "anchor": { "x": 168, "y": 376 },
+    "anchor": {
+      "x": 168,
+      "y": 376
+    },
     "corePolygon": [
-      { "x": -72, "y": -72 },
-      { "x": -32, "y": -112 },
-      { "x": 20, "y": -96 },
-      { "x": 48, "y": -48 },
-      { "x": 48, "y": 48 },
-      { "x": 20, "y": 96 },
-      { "x": -32, "y": 112 },
-      { "x": -72, "y": 72 },
-      { "x": -88, "y": 0 }
+      {
+        "x": -72,
+        "y": -72
+      },
+      {
+        "x": -32,
+        "y": -112
+      },
+      {
+        "x": 20,
+        "y": -96
+      },
+      {
+        "x": 48,
+        "y": -48
+      },
+      {
+        "x": 48,
+        "y": 48
+      },
+      {
+        "x": 20,
+        "y": 96
+      },
+      {
+        "x": -32,
+        "y": 112
+      },
+      {
+        "x": -72,
+        "y": 72
+      },
+      {
+        "x": -88,
+        "y": 0
+      }
     ]
   },
-  "angelPortals": [
-    { "id": "north", "position": { "x": 1152, "y": 200 }, "radius": 30 },
-    { "id": "center", "position": { "x": 1152, "y": 376 }, "radius": 30 },
-    { "id": "south", "position": { "x": 1152, "y": 552 }, "radius": 30 }
-  ],
-  "cameraPosition": { "x": 640, "y": 360 },
+  "cameraPosition": {
+    "x": 640,
+    "y": 360
+  },
   "labels": {
-    "lair": { "text": "LAIR", "position": { "x": 112, "y": 344 }, "fontSize": 22 },
-    "wall": { "text": "WALL", "position": { "x": 224, "y": 228 }, "fontSize": 16 },
-    "combat": { "text": "COMBAT / MOVEMENT / FUTURE TOWERS", "position": { "x": 470, "y": 226 }, "fontSize": 22 },
-    "angelEntrance": { "text": "HEAVEN PORTALS", "position": { "x": 1050, "y": 142 }, "fontSize": 20 },
-    "skeletonSpawn": { "text": "SKELETON GATE →", "position": { "x": 204, "y": 450 }, "fontSize": 16 },
-    "angelDirection": { "text": "← ANGELS ADVANCE WEST", "position": { "x": 1028, "y": 610 }, "fontSize": 16 },
-    "skeletonDirection": { "text": "SKELETONS ADVANCE EAST →", "position": { "x": 312, "y": 352 }, "fontSize": 16 }
+    "lair": {
+      "text": "LAIR",
+      "position": {
+        "x": 112,
+        "y": 344
+      },
+      "fontSize": 22
+    },
+    "wall": {
+      "text": "WALL",
+      "position": {
+        "x": 224,
+        "y": 228
+      },
+      "fontSize": 16
+    },
+    "combat": {
+      "text": "COMBAT / MOVEMENT / FUTURE TOWERS",
+      "position": {
+        "x": 470,
+        "y": 226
+      },
+      "fontSize": 22
+    },
+    "angelEntrance": {
+      "text": "ANGELS DESCEND",
+      "position": {
+        "x": 1050,
+        "y": 142
+      },
+      "fontSize": 20
+    },
+    "skeletonSpawn": {
+      "text": "SKELETON GATE →",
+      "position": {
+        "x": 204,
+        "y": 450
+      },
+      "fontSize": 16
+    },
+    "angelDirection": {
+      "text": "← ANGELS ADVANCE WEST",
+      "position": {
+        "x": 1028,
+        "y": 610
+      },
+      "fontSize": 16
+    },
+    "skeletonDirection": {
+      "text": "SKELETONS ADVANCE EAST →",
+      "position": {
+        "x": 312,
+        "y": 352
+      },
+      "fontSize": 16
+    }
   },
   "presentation": {
     "fieldFill": "#201D29",
@@ -52,19 +142,14 @@
     "lairFill": "#6A4375",
     "borderColor": "#C7BED4",
     "separatorColor": "#A99C7B",
-    "portalRingColor": "#F2D88F",
-    "portalFillColor": "#FFF4C2",
     "skeletonMarkerColor": "#9BD18A",
     "textColor": "#EEE8F7",
     "borderWidth": 4,
     "separatorWidth": 3,
-    "portalLineWidth": 3,
-    "portalSegments": 32,
     "skeletonMarkerLineWidth": 3,
     "skeletonMarkerSize": 12,
     "combatOpacity": 0.9,
     "angelEntranceOpacity": 0.86,
-    "portalFillOpacity": 0.2,
     "skeletonSpawnOpacity": 0.36
   }
 }

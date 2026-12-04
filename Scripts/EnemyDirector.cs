@@ -48,7 +48,7 @@ public partial class EnemyDirector : Node
         _activeEnemiesView = _activeEnemies.AsReadOnly();
         IEnemyEntrySourceResolver[] resolvers =
         [
-            new PortalEnemyEntrySourceResolver(),
+            new DescentEnemyEntrySourceResolver(),
             new EastBoundaryEnemyEntrySourceResolver()
         ];
         _entryResolvers = resolvers.ToDictionary(item => item.Kind, StringComparer.Ordinal);
@@ -88,7 +88,20 @@ public partial class EnemyDirector : Node
 
     public bool TryResolveEntryOrigin(string sourceId, string routeId, out Vector2 origin)
     {
+        return TryResolveEntry(sourceId, routeId, out origin, out _);
+    }
+
+    public bool TryResolveEntryLanding(string sourceId, string routeId, out Vector2 landing)
+    {
+        bool resolved = TryResolveEntry(sourceId, routeId, out Vector2 origin, out Vector2? entryWaypoint);
+        landing = entryWaypoint ?? origin;
+        return resolved;
+    }
+
+    private bool TryResolveEntry(string sourceId, string routeId, out Vector2 origin, out Vector2? entryWaypoint)
+    {
         origin = Vector2.Zero;
+        entryWaypoint = null;
         if (!_initialized || !_entrySources.TryGetValue(sourceId, out EnemyEntrySourceDefinition? source))
         {
             return false;
@@ -101,7 +114,7 @@ public partial class EnemyDirector : Node
             return false;
         }
 
-        return resolver.TryResolve(BattlefieldNode, source, route, out origin, out _);
+        return resolver.TryResolve(BattlefieldNode, source, route, out origin, out entryWaypoint, out _);
     }
 
     internal bool TrySpawnScheduledEnemy()
@@ -211,7 +224,7 @@ public partial class EnemyDirector : Node
                 continue;
             }
 
-            if (!resolver.TryResolve(BattlefieldNode, source, route, out Vector2 origin, out string error))
+            if (!resolver.TryResolve(BattlefieldNode, source, route, out Vector2 origin, out Vector2? entryWaypoint, out string error))
             {
                 ReleaseSlot(queue.Id, slotIndex);
                 DisableAfterRuntimeError($"{GetPath()}: could not resolve {source.Id}/{route.Id}: {error}");
@@ -237,7 +250,8 @@ public partial class EnemyDirector : Node
                     queue.Id,
                     slotIndex,
                     origin,
-                    destination);
+                    destination,
+                    entryWaypoint);
             }
             catch (Exception exception)
             {

@@ -158,7 +158,7 @@ public partial class EnemyStressLab : Node
         Vector2 landing = _container!.ToLocal(new Vector2(landingPoint.X, landingPoint.Y));
         EnemyUnit unit = EnemyUnitScene.Instantiate<EnemyUnit>();
         unit.Name = $"stress_{_spawned + 1:D4}";
-        unit.Initialize(_archetype!, "stressLab", $"entry{entryIndex}", "stressLab", _spawned, origin, _destinations[_spawned], landing);
+        unit.Initialize(_archetype!, "stressLab", $"entry{entryIndex}", origin, _destinations[_spawned], landing);
         _container.AddChild(unit);
         _units.Add(unit);
         _spawned++;

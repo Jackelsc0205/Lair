@@ -24,8 +24,6 @@ public partial class EnemyUnit : CharacterBody2D
     public string ArchetypeId => _archetype?.Id ?? string.Empty;
     public string SourceId { get; private set; } = string.Empty;
     public string RouteId { get; private set; } = string.Empty;
-    public string ArrivalQueueId { get; private set; } = string.Empty;
-    public int ArrivalSlotIndex { get; private set; } = -1;
     public Vector2 Destination { get; private set; }
     public Vector2? EntryWaypoint => _entryWaypoint;
     public EnemyMovementState MovementState { get; private set; } = EnemyMovementState.Traversing;
@@ -39,15 +37,13 @@ public partial class EnemyUnit : CharacterBody2D
     public ICombatTarget? EngagedTarget { get; private set; }
     public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget as GodotObject) && !EngagedTarget.IsDead;
 
-    public event Action<EnemyUnit>? ReachedWallQueue;
+    public event Action<EnemyUnit>? ReachedWall;
     public event Action<EnemyUnit>? Died;
 
     public void Initialize(
         EnemyArchetypeDefinition archetype,
         string sourceId,
         string routeId,
-        string arrivalQueueId,
-        int arrivalSlotIndex,
         Vector2 origin,
         Vector2 destination,
         Vector2? entryWaypoint = null)
@@ -68,8 +64,6 @@ public partial class EnemyUnit : CharacterBody2D
             archetype.Resistances);
         SourceId = sourceId;
         RouteId = routeId;
-        ArrivalQueueId = arrivalQueueId;
-        ArrivalSlotIndex = arrivalSlotIndex;
         Position = origin;
         Destination = destination;
         _entryWaypoint = entryWaypoint;
@@ -366,21 +360,6 @@ public partial class EnemyUnit : CharacterBody2D
         QueueFree();
     }
 
-    // The queue compacted behind a death: this unit steps one slot closer
-    // to the Wall and walks again.
-    public void ReassignSlot(int slotIndex, Vector2 destination)
-    {
-        ArrivalSlotIndex = slotIndex;
-        Destination = destination;
-        _arrivalEmitted = false;
-        if (MovementState == EnemyMovementState.WaitingAtWall)
-        {
-            MovementState = EnemyMovementState.Traversing;
-        }
-
-        NavigationAgentNode.TargetPosition = destination;
-    }
-
     private void SettleAtDestination()
     {
         Position = Destination;
@@ -398,7 +377,7 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         _arrivalEmitted = true;
-        ReachedWallQueue?.Invoke(this);
+        ReachedWall?.Invoke(this);
     }
 
     private void ConfigureCollision(float radius)

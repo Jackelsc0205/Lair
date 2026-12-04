@@ -22,7 +22,7 @@ public sealed class EnemySpawnPlanLoadResult
 
 public static class EnemySpawnPlanDefinitionLoader
 {
-    private const int SupportedSchemaVersion = 2;
+    private const int SupportedSchemaVersion = 3;
     public const string DescentSourceKind = "descent";
     public const string EastBoundarySourceKind = "eastBoundary";
 
@@ -148,42 +148,6 @@ public static class EnemySpawnPlanDefinitionLoader
             }
         }
 
-        EnemyQueueLayoutDefinition? queueLayout = plan.QueueLayout;
-        if (queueLayout is null)
-        {
-            AddError(errors, sourcePath, "queueLayout", "must not be null.");
-        }
-        else
-        {
-            ValidatePositive(queueLayout.WallOffset, sourcePath, "queueLayout.wallOffset", errors);
-            ValidatePositive(queueLayout.SlotSpacing, sourcePath, "queueLayout.slotSpacing", errors);
-        }
-
-        EnemyArrivalQueueDefinition[] queues = plan.ArrivalQueues ?? [];
-        if (queues.Length == 0)
-        {
-            AddError(errors, sourcePath, "arrivalQueues", "must contain at least one queue.");
-        }
-
-        HashSet<string> queueIds = new(StringComparer.Ordinal);
-        for (int index = 0; index < queues.Length; index++)
-        {
-            EnemyArrivalQueueDefinition? queue = queues[index];
-            string path = $"arrivalQueues[{index}]";
-            if (queue is null)
-            {
-                AddError(errors, sourcePath, path, "must not be null.");
-                continue;
-            }
-
-            ValidateUniqueId(queue.Id, sourcePath, $"{path}.id", queueIds, errors);
-            ValidateUnitFraction(queue.WallTargetFraction, sourcePath, $"{path}.wallTargetFraction", errors);
-            if (queue.Capacity <= 0)
-            {
-                AddError(errors, sourcePath, $"{path}.capacity", "must be positive.");
-            }
-        }
-
         EnemyEntrySourceDefinition[] sources = plan.EntrySources ?? [];
         if (sources.Length == 0)
         {
@@ -249,7 +213,6 @@ public static class EnemySpawnPlanDefinitionLoader
             }
 
             ValidateUniqueId(route.Id, sourcePath, $"{routePath}.id", routeIds, errors);
-            ValidateId(route.ArrivalQueueId, sourcePath, $"{routePath}.arrivalQueueId", errors);
             if (descent || eastBoundary)
             {
                 if (route.VerticalFraction is null)

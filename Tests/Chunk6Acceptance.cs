@@ -73,7 +73,7 @@ public partial class Chunk6Acceptance : Node
         Require(director.ActiveEnemies.Count == 0, "Enemies spawned before the one-second initial delay.");
 
         ValidateEntrySources(director, battlefield);
-        await ValidateScheduleQueuesAndArrival(game, director);
+        await ValidateScheduleAndArrival(game, director);
         await ValidatePhysicalCollision(director.Catalog!.Archetypes.Single(item => item.Id == "basicAngel"));
 
         game.EnterGameOver();
@@ -144,27 +144,27 @@ public partial class Chunk6Acceptance : Node
         RequireInvalidCatalog(catalogJson.Replace("\"maximumHealth\": 60", "\"maximumHealth\": 0", StringComparison.Ordinal), "maximumHealth");
         RequireInvalidCatalog("{\"schemaVersion\":3}", "archetypes");
 
-        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
-        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 2,", "\"schemaVersion\": 2, \"unknown\": true,", StringComparison.Ordinal), "unknown");
-        RequireInvalidPlan(planJson.Replace("\"slotSpacing\": 28", "\"slotSpacing\": 0", StringComparison.Ordinal), "slotSpacing");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 3", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 3,", "\"schemaVersion\": 3, \"unknown\": true,", StringComparison.Ordinal), "unknown");
+        RequireInvalidPlan(planJson.Replace("\"intervalSeconds\": 2", "\"intervalSeconds\": 0", StringComparison.Ordinal), "intervalSeconds");
         RequireInvalidPlan(planJson.Replace("\"verticalFraction\": 0.08", "\"verticalFraction\": 1.5", StringComparison.Ordinal), "verticalFraction");
-        RequireInvalidPlan("{\"schemaVersion\":2}", "schedule");
+        RequireInvalidPlan("{\"schemaVersion\":3}", "schedule");
         RequireInvalidPlan(
-            "{\"schemaVersion\":2,\"schedule\":null,\"queueLayout\":null,\"arrivalQueues\":[],\"entrySources\":[]}",
+            "{\"schemaVersion\":3,\"schedule\":null,\"entrySources\":[]}",
             "schedule");
 
-        EnemySpawnPlanLoadResult tightSpacing = EnemySpawnPlanDefinitionLoader.LoadJson(
-            planJson.Replace("\"slotSpacing\": 28", "\"slotSpacing\": 4", StringComparison.Ordinal),
-            "tight-spacing.json");
-        Require(tightSpacing.IsValid && tightSpacing.Plan is not null, "Tight-spacing structural fixture did not load.");
-        EnemyConfigurationValidationResult tightValidation = EnemyConfigurationValidator.Validate(
+        EnemySpawnPlanLoadResult shallowDescent = EnemySpawnPlanDefinitionLoader.LoadJson(
+            planJson.Replace("\"offscreenOffset\": 96", "\"offscreenOffset\": 8", StringComparison.Ordinal),
+            "shallow-descent.json");
+        Require(shallowDescent.IsValid && shallowDescent.Plan is not null, "Shallow-descent structural fixture did not load.");
+        EnemyConfigurationValidationResult shallowValidation = EnemyConfigurationValidator.Validate(
             catalog,
-            tightSpacing.Plan!,
+            shallowDescent.Plan!,
             battlefieldDefinition,
             battlefieldGeometry,
-            "tight-spacing.json");
-        Require(!tightValidation.IsValid && tightValidation.Errors.Any(error => error.Contains("queueLayout.slotSpacing", StringComparison.Ordinal)),
-            "Cross-validation accepted queue spacing smaller than the enemy diameter.");
+            "shallow-descent.json");
+        Require(!shallowValidation.IsValid && shallowValidation.Errors.Any(error => error.Contains("descent origin", StringComparison.Ordinal)),
+            "Cross-validation accepted a descent origin inside the view bounds.");
 
         EnemySpawnPlanLoadResult missingReference = EnemySpawnPlanDefinitionLoader.LoadJson(
             planJson.Replace("\"sourceId\": \"skyDescent\"", "\"sourceId\": \"missingSource\"", StringComparison.Ordinal),
@@ -202,7 +202,7 @@ public partial class Chunk6Acceptance : Node
         }
     }
 
-    private async Task ValidateScheduleQueuesAndArrival(GameRunController game, EnemyDirector director)
+    private async Task ValidateScheduleAndArrival(GameRunController game, EnemyDirector director)
     {
         director.SetProcess(false);
         List<EnemyUnit> spawned = [];
@@ -256,17 +256,22 @@ public partial class Chunk6Acceptance : Node
         ];
         Require(spawned.Select(unit => unit.RouteId).SequenceEqual(expectedRoutes),
             "Descent route order was not lane01 through lane12.");
-        Require(spawned.Select(unit => $"{unit.ArrivalQueueId}:{unit.ArrivalSlotIndex}").Distinct().Count() == 12,
-            "Enemies did not receive unique reserved queue slots.");
-
-        for (int first = 0; first < spawned.Count; first++)
+        // Freeform: every angel makes for the point of the Wall nearest
+        // where it came down — against the Wall plane, at its landing
+        // height clamped to the Wall's span. Angels that come down beyond
+        // the Wall's ends share the end points; their bodies sort out the
+        // crowding, exactly like the horde.
+        float[] expectedDestinationY =
+        [
+            228f, 228f, 230.4f, 275.2f, 320f, 364.8f,
+            409.6f, 454.4f, 499.2f, 524f, 524f, 524f
+        ];
+        for (int index = 0; index < spawned.Count; index++)
         {
-            for (int second = first + 1; second < spawned.Count; second++)
-            {
-                Require(spawned[first].Destination.DistanceTo(spawned[second].Destination) + Tolerance >=
-                        spawned[first].Archetype!.BodyRadius + spawned[second].Archetype!.BodyRadius,
-                    "Reserved destinations allow enemy bodies to overlap.");
-            }
+            RequireClose(spawned[index].Destination.X, 296f,
+                $"Enemy {index} did not make for the Wall itself.");
+            RequireClose(spawned[index].Destination.Y, expectedDestinationY[index],
+                $"Enemy {index} did not make for the Wall point nearest its landing.");
         }
 
         EnemyUnit arrivalProbe = spawned[0];
@@ -295,8 +300,8 @@ public partial class Chunk6Acceptance : Node
             ?? throw new InvalidOperationException($"Could not load {UnitScenePath}.");
         EnemyUnit blocker = unitScene.Instantiate<EnemyUnit>();
         EnemyUnit mover = unitScene.Instantiate<EnemyUnit>();
-        blocker.Initialize(archetype, "test", "blocker", "test", 0, new Vector2(400f, 376f), new Vector2(400f, 376f));
-        mover.Initialize(archetype, "test", "mover", "test", 1, new Vector2(500f, 376f), new Vector2(300f, 376f));
+        blocker.Initialize(archetype, "test", "blocker", new Vector2(400f, 376f), new Vector2(400f, 376f));
+        mover.Initialize(archetype, "test", "mover", new Vector2(500f, 376f), new Vector2(300f, 376f));
         AddChild(blocker);
         AddChild(mover);
         await WaitPhysicsFrames(2);
@@ -321,12 +326,10 @@ public partial class Chunk6Acceptance : Node
             archetype,
             "test",
             "arrival",
-            "test",
-            2,
             arrivalDestination + new Vector2(archetype.MovementSpeed / 30f, 0f),
             arrivalDestination);
         int arrivalEvents = 0;
-        arrival.ReachedWallQueue += _ => arrivalEvents++;
+        arrival.ReachedWall += _ => arrivalEvents++;
         AddChild(arrival);
         Engine.TimeScale = 4d;
         await WaitPhysicsFrames(8);
@@ -343,7 +346,7 @@ public partial class Chunk6Acceptance : Node
         Vector2 landingPoint = new(900f, 300f);
         Vector2 descentDestination = new(700f, 300f);
         Vector2 descentOrigin = landingPoint + new Vector2(96f, -96f);
-        descending.Initialize(archetype, "test", "descent", "test", 3, descentOrigin, descentDestination, landingPoint);
+        descending.Initialize(archetype, "test", "descent", descentOrigin, descentDestination, landingPoint);
         AddChild(descending);
         Require(descending.MovementState == EnemyMovementState.Descending,
             "Enemy given a landing point did not begin Descending.");
@@ -364,7 +367,7 @@ public partial class Chunk6Acceptance : Node
         }
 
         Require(descending.MovementState == EnemyMovementState.WaitingAtWall,
-            "Landed enemy never reached the Wall queue destination.");
+            "Landed enemy never reached the Wall.");
         RequireClose(descending.Position, descentDestination, "Landed enemy did not settle at its destination.");
         Engine.TimeScale = 1d;
         descending.QueueFree();

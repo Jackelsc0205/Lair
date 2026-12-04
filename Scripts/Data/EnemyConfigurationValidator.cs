@@ -31,8 +31,6 @@ public static class EnemyConfigurationValidator
             .ToDictionary(item => item.Id, StringComparer.Ordinal);
         Dictionary<string, EnemyEntrySourceDefinition> sources = plan.EntrySources
             .ToDictionary(item => item.Id, StringComparer.Ordinal);
-        Dictionary<string, EnemyArrivalQueueDefinition> queues = plan.ArrivalQueues
-            .ToDictionary(item => item.Id, StringComparer.Ordinal);
         float largestScheduledRadius = 0f;
         for (int index = 0; index < plan.Schedule.Sequence.Length; index++)
         {
@@ -53,50 +51,6 @@ public static class EnemyConfigurationValidator
             }
         }
 
-        int totalCapacity = plan.ArrivalQueues.Sum(item => item.Capacity);
-        foreach (EnemySpawnPhaseDefinition phase in plan.Schedule.Phases ?? [])
-        {
-            if (phase is not null && phase.MaxActive > totalCapacity)
-            {
-                AddError(errors, sourceDescription, "schedule.phases.maxActive", $"must not exceed total queue capacity {totalCapacity}.");
-            }
-        }
-
-        if (plan.Schedule.MaxActive > totalCapacity)
-        {
-            AddError(errors, sourceDescription, "schedule.maxActive", $"must not exceed total queue capacity {totalCapacity}.");
-        }
-
-        if (largestScheduledRadius > 0f)
-        {
-            if (plan.QueueLayout.WallOffset + GeometryTolerance < largestScheduledRadius)
-            {
-                AddError(errors, sourceDescription, "queueLayout.wallOffset", "must keep scheduled enemy bodies east of the Wall plane.");
-            }
-
-            if (plan.QueueLayout.SlotSpacing + GeometryTolerance < largestScheduledRadius * 2f)
-            {
-                AddError(errors, sourceDescription, "queueLayout.slotSpacing", "must be at least the largest scheduled enemy diameter.");
-            }
-        }
-
-        for (int queueIndex = 0; queueIndex < plan.ArrivalQueues.Length; queueIndex++)
-        {
-            EnemyArrivalQueueDefinition queue = plan.ArrivalQueues[queueIndex];
-            for (int slotIndex = 0; slotIndex < queue.Capacity; slotIndex++)
-            {
-                PointDefinition target = EnemySpawnGeometry.QueueTarget(battlefield, plan, queue, slotIndex);
-                if (!CircleInsideConvexPolygon(target, largestScheduledRadius, geometry.CombatPolygon))
-                {
-                    AddError(
-                        errors,
-                        sourceDescription,
-                        $"arrivalQueues[{queueIndex}]",
-                        $"derived slot {slotIndex} does not keep the scheduled enemy body inside the combat polygon.");
-                }
-            }
-        }
-
         for (int sourceIndex = 0; sourceIndex < plan.EntrySources.Length; sourceIndex++)
         {
             EnemyEntrySourceDefinition source = plan.EntrySources[sourceIndex];
@@ -104,11 +58,6 @@ public static class EnemyConfigurationValidator
             {
                 EnemyEntryRouteDefinition route = source.Routes[routeIndex];
                 string path = $"entrySources[{sourceIndex}].routes[{routeIndex}]";
-                if (!queues.ContainsKey(route.ArrivalQueueId))
-                {
-                    AddError(errors, sourceDescription, $"{path}.arrivalQueueId", $"does not identify queue '{route.ArrivalQueueId}'.");
-                }
-
                 if (string.Equals(source.Kind, EnemySpawnPlanDefinitionLoader.EastBoundarySourceKind, StringComparison.Ordinal) &&
                          source.OffscreenOffset is not null && route.VerticalFraction is not null)
                 {
@@ -133,6 +82,25 @@ public static class EnemyConfigurationValidator
                     if (origin.X <= viewRight)
                     {
                         AddError(errors, sourceDescription, path, "derived descent origin must be east of viewBounds.");
+                    }
+                }
+
+                // Wherever a route comes down, the angel walks west to the
+                // point of the Wall nearest its landing height and attacks
+                // there. That destination must keep its body on the field.
+                if (largestScheduledRadius > 0f &&
+                    source.OffscreenOffset is not null && route.VerticalFraction is not null)
+                {
+                    float landingY = string.Equals(source.Kind, EnemySpawnPlanDefinitionLoader.DescentSourceKind, StringComparison.Ordinal)
+                        ? EnemySpawnGeometry.DescentLanding(battlefield, route.VerticalFraction.Value).Y
+                        : EnemySpawnGeometry.EastBoundaryOrigin(battlefield, source.OffscreenOffset.Value, route.VerticalFraction.Value).Y;
+                    PointDefinition destination = EnemySpawnGeometry.WallDestination(
+                        battlefield,
+                        largestScheduledRadius,
+                        landingY);
+                    if (!CircleInsideConvexPolygon(destination, largestScheduledRadius, geometry.CombatPolygon))
+                    {
+                        AddError(errors, sourceDescription, path, "derived Wall destination does not keep the scheduled enemy body inside the combat polygon.");
                     }
                 }
             }
@@ -189,17 +157,23 @@ public static class EnemyConfigurationValidator
 
 public static class EnemySpawnGeometry
 {
-    public static PointDefinition QueueTarget(
+    // An angel attacks the Wall where it stands: its body against the Wall
+    // plane, at the height nearest to where it came down.
+    private const float WallClearance = 4f;
+
+    public static PointDefinition WallDestination(
         BattlefieldDefinition battlefield,
-        EnemySpawnPlanDefinition plan,
-        EnemyArrivalQueueDefinition queue,
-        int slotIndex)
+        float bodyRadius,
+        float landingY)
     {
         VerticalEdgeDefinition west = battlefield.Field.WestEdge;
         return new PointDefinition
         {
-            X = west.X + plan.QueueLayout.WallOffset + (plan.QueueLayout.SlotSpacing * slotIndex),
-            Y = Lerp(west.TopY, west.BottomY, queue.WallTargetFraction)
+            X = west.X + bodyRadius + WallClearance,
+            // The nearest point of the Wall the angel's whole body can
+            // press against: landing heights beyond the Wall's ends stop
+            // at the end caps, inset by the body's own radius.
+            Y = Math.Clamp(landingY, west.TopY + bodyRadius, west.BottomY - bodyRadius)
         };
     }
 

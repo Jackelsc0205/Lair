@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "schedule": {
     "initialDelaySeconds": 1,
     "intervalSeconds": 2,
@@ -33,72 +33,6 @@
       }
     ]
   },
-  "queueLayout": {
-    "wallOffset": 16,
-    "slotSpacing": 28
-  },
-  "arrivalQueues": [
-    {
-      "id": "wall01",
-      "wallTargetFraction": 0.0417,
-      "capacity": 6
-    },
-    {
-      "id": "wall02",
-      "wallTargetFraction": 0.125,
-      "capacity": 6
-    },
-    {
-      "id": "wall03",
-      "wallTargetFraction": 0.2083,
-      "capacity": 6
-    },
-    {
-      "id": "wall04",
-      "wallTargetFraction": 0.2917,
-      "capacity": 6
-    },
-    {
-      "id": "wall05",
-      "wallTargetFraction": 0.375,
-      "capacity": 6
-    },
-    {
-      "id": "wall06",
-      "wallTargetFraction": 0.4583,
-      "capacity": 6
-    },
-    {
-      "id": "wall07",
-      "wallTargetFraction": 0.5417,
-      "capacity": 6
-    },
-    {
-      "id": "wall08",
-      "wallTargetFraction": 0.625,
-      "capacity": 6
-    },
-    {
-      "id": "wall09",
-      "wallTargetFraction": 0.7083,
-      "capacity": 6
-    },
-    {
-      "id": "wall10",
-      "wallTargetFraction": 0.7917,
-      "capacity": 6
-    },
-    {
-      "id": "wall11",
-      "wallTargetFraction": 0.875,
-      "capacity": 6
-    },
-    {
-      "id": "wall12",
-      "wallTargetFraction": 0.9583,
-      "capacity": 6
-    }
-  ],
   "entrySources": [
     {
       "id": "skyDescent",
@@ -107,63 +41,51 @@
       "routes": [
         {
           "id": "lane01",
-          "verticalFraction": 0.08,
-          "arrivalQueueId": "wall01"
+          "verticalFraction": 0.08
         },
         {
           "id": "lane02",
-          "verticalFraction": 0.16,
-          "arrivalQueueId": "wall02"
+          "verticalFraction": 0.16
         },
         {
           "id": "lane03",
-          "verticalFraction": 0.24,
-          "arrivalQueueId": "wall03"
+          "verticalFraction": 0.24
         },
         {
           "id": "lane04",
-          "verticalFraction": 0.32,
-          "arrivalQueueId": "wall04"
+          "verticalFraction": 0.32
         },
         {
           "id": "lane05",
-          "verticalFraction": 0.4,
-          "arrivalQueueId": "wall05"
+          "verticalFraction": 0.4
         },
         {
           "id": "lane06",
-          "verticalFraction": 0.48,
-          "arrivalQueueId": "wall06"
+          "verticalFraction": 0.48
         },
         {
           "id": "lane07",
-          "verticalFraction": 0.56,
-          "arrivalQueueId": "wall07"
+          "verticalFraction": 0.56
         },
         {
           "id": "lane08",
-          "verticalFraction": 0.64,
-          "arrivalQueueId": "wall08"
+          "verticalFraction": 0.64
         },
         {
           "id": "lane09",
-          "verticalFraction": 0.72,
-          "arrivalQueueId": "wall09"
+          "verticalFraction": 0.72
         },
         {
           "id": "lane10",
-          "verticalFraction": 0.8,
-          "arrivalQueueId": "wall10"
+          "verticalFraction": 0.8
         },
         {
           "id": "lane11",
-          "verticalFraction": 0.88,
-          "arrivalQueueId": "wall11"
+          "verticalFraction": 0.88
         },
         {
           "id": "lane12",
-          "verticalFraction": 0.92,
-          "arrivalQueueId": "wall12"
+          "verticalFraction": 0.92
         }
       ]
     },
@@ -174,18 +96,15 @@
       "routes": [
         {
           "id": "north",
-          "verticalFraction": 0.2,
-          "arrivalQueueId": "wall02"
+          "verticalFraction": 0.2
         },
         {
           "id": "center",
-          "verticalFraction": 0.5,
-          "arrivalQueueId": "wall06"
+          "verticalFraction": 0.5
         },
         {
           "id": "south",
-          "verticalFraction": 0.8,
-          "arrivalQueueId": "wall10"
+          "verticalFraction": 0.8
         }
       ]
     }

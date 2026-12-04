@@ -183,11 +183,11 @@ public partial class Chunk6Acceptance : Node
     {
         Require(director.TryResolveEntryOrigin("skyDescent", "lane01", out Vector2 descentOrigin),
             "Descent entry source did not resolve.");
-        RequireClose(descentOrigin.X, 1312f, "Descent origin is not off-screen to the east.");
+        RequireClose(descentOrigin.X, 3184f, "Descent origin is not off-screen to the east.");
         RequireClose(descentOrigin.Y, 44.8f, "Descent origin is not above its landing lane.");
         Require(director.TryResolveEntryLanding("skyDescent", "lane01", out Vector2 descentLanding),
             "Descent entry landing did not resolve.");
-        RequireClose(descentLanding, new Vector2(1216f, 140.8f),
+        RequireClose(descentLanding, new Vector2(3088f, 140.8f),
             "Descent landing is not on the eastern edge at the route's lane height.");
 
         string[] routeIds = ["north", "center", "south"];
@@ -196,7 +196,7 @@ public partial class Chunk6Acceptance : Node
         {
             Require(director.TryResolveEntryOrigin("easternApproach", routeIds[index], out Vector2 origin),
                 $"Eastern entry route '{routeIds[index]}' did not resolve.");
-            RequireClose(origin.X, 1312f, $"Eastern entry route '{routeIds[index]}' is not off-screen to the right.");
+            RequireClose(origin.X, 3184f, $"Eastern entry route '{routeIds[index]}' is not off-screen to the right.");
             RequireClose(origin.Y, expectedY[index], $"Eastern entry route '{routeIds[index]}' has the wrong vertical fraction.");
         }
     }

@@ -25,12 +25,14 @@ public partial class GameRunController : Node
             ? SelectedSpeed.Multiplier
             : 0d;
     public double ElapsedRunTimeSeconds { get; private set; }
+    public SoulDensityTracker SoulDensity { get; } = new();
 
     public event Action<RunState, RunState>? StateChanged;
     public event Action<RunSpeedDefinition, RunSpeedDefinition>? SpeedChanged;
 
     public override void _Ready()
     {
+        SoulDensity.ScaleChanged += OnSoulDensityScaleChanged;
         NormalizeGlobalState();
         CurrentState = RunState.Running;
         ElapsedRunTimeSeconds = 0d;
@@ -123,7 +125,13 @@ public partial class GameRunController : Node
 
     public override void _ExitTree()
     {
+        SoulDensity.ScaleChanged -= OnSoulDensityScaleChanged;
         NormalizeGlobalState();
+    }
+
+    private void OnSoulDensityScaleChanged(BattlefieldScale scale)
+    {
+        GetNodeOrNull<Battlefield>("World/Battlefield")?.ApplyCameraFraming(scale);
     }
 
     public void TogglePause()

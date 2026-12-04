@@ -8,7 +8,7 @@ LAIR is a Godot 4.7 .NET project. The current build provides the launchable game
 2. Build the C# project if the editor requests it.
 3. Press **F5** to run the configured main scene, `res://Scenes/Game.tscn`. Use **F6** only when `Game.tscn` is the current editor scene.
 
-The battlefield faces east: the Lair, Wall, and future Skeleton origin are in the west. Basic Angels descend from above the eastern edge, drift down to their lanes, navigate around one another, spread across reserved Wall-front positions, and attack the Wall after arriving. Destroying the Wall triggers Game Over. Future Cultists, Inquisitors, and Crusaders use a separate off-screen eastern approach, marching in at ground level.
+The battlefield faces east: the Lair, Wall, and future Skeleton origin are in the west. The field is built at its full length from the first second — Basic Angels descend from above the far eastern edge and march the whole road in, so the approach is already populated before the camera can see it. Destroying the Wall triggers Game Over. Future Cultists, Inquisitors, and Crusaders use a separate off-screen eastern approach, marching in at ground level. Soul Density — the count of living undead, one per undead — drives the camera: at 50 undead the camera pulls back to Battle scale, at 200 to War scale, and it only ever pulls back.
 
 ## Controls
 

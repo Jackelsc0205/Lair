@@ -4,5 +4,6 @@ public enum RunState
 {
     Running,
     Paused,
-    GameOver
+    GameOver,
+    Victory
 }

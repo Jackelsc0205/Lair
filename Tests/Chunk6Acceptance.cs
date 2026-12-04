@@ -74,7 +74,7 @@ public partial class Chunk6Acceptance : Node
 
         ValidateEntrySources(director, battlefield);
         await ValidateScheduleQueuesAndArrival(game, director);
-        await ValidatePhysicalCollision(director.Catalog!.Archetypes.Single());
+        await ValidatePhysicalCollision(director.Catalog!.Archetypes.Single(item => item.Id == "basicAngel"));
 
         game.EnterGameOver();
         EnemyUnit gameOverProbe = director.ActiveEnemies.First(unit => unit.MovementState == EnemyMovementState.Descending);
@@ -124,8 +124,9 @@ public partial class Chunk6Acceptance : Node
         EnemySpawnPlanDefinition plan = planResult.Plan!;
         BattlefieldDefinition battlefieldDefinition = battlefieldResult.Definition!;
         DerivedBattlefieldGeometry battlefieldGeometry = battlefieldResult.Geometry!;
-        Require(catalog.Archetypes.Length == 1 && catalog.Archetypes[0].Id == "basicAngel",
-            "Committed catalog must contain only Basic Angel in Chunk 6.");
+        Require(catalog.Archetypes.Length == 2 && catalog.Archetypes[0].Id == "basicAngel" &&
+                catalog.Archetypes[1].Id == "god",
+            "Committed catalog must contain the Basic Angel and God in Chunk 6.");
         RequireClose(catalog.Archetypes[0].MovementSpeed, 90f, "Basic Angel movement speed changed.");
         RequireClose(catalog.Archetypes[0].BodyRadius, 3f, "Basic Angel body radius changed.");
         Require(catalog.Archetypes[0].MaximumHealth == 60, "Basic Angel maximum health changed.");

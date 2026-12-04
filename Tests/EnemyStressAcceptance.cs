@@ -48,7 +48,7 @@ public partial class EnemyStressAcceptance : Node
         EnemyDirector director = game.GetNode<EnemyDirector>("World/EnemyDirector");
         Battlefield battlefield = game.GetNode<Battlefield>("World/Battlefield");
         director.SetProcess(false);
-        EnemyArchetypeDefinition archetype = director.Catalog?.Archetypes.Single()
+        EnemyArchetypeDefinition archetype = director.Catalog?.Archetypes.Single(item => item.Id == "basicAngel")
             ?? throw new InvalidOperationException("Stress scenario could not resolve Basic Angel data.");
         Node2D container = new() { Name = "StressEnemies" };
         game.GetNode<Node2D>("World").AddChild(container);

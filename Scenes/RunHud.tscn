@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://Scripts/RunHud.cs" id="1_hud"]
 
-[node name="RunHud" type="Control" node_paths=PackedStringArray("RunPanelNode", "MarginNode", "RowsNode", "StatusRowNode", "StateLabelNode", "TimerLabelNode", "WallLabelNode", "ControlsRowNode", "PauseButtonNode", "SpeedButtonsNode", "StateBannerNode", "BannerLabelNode")]
+[node name="RunHud" type="Control" node_paths=PackedStringArray("RunPanelNode", "MarginNode", "RowsNode", "StatusRowNode", "StateLabelNode", "TimerLabelNode", "WallLabelNode", "ScourgeLabelNode", "ScourgeBarNode", "ControlsRowNode", "PauseButtonNode", "SpeedButtonsNode", "StateBannerNode", "BannerLabelNode")]
 process_mode = 3
 layout_mode = 3
 anchors_preset = 15
@@ -22,6 +22,8 @@ StatusRowNode = NodePath("RunPanel/Margin/Rows/StatusRow")
 StateLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/StateLabel")
 TimerLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/TimerLabel")
 WallLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/WallLabel")
+ScourgeLabelNode = NodePath("RunPanel/Margin/Rows/StatusRow/ScourgeLabel")
+ScourgeBarNode = NodePath("RunPanel/Margin/Rows/ScourgeBar")
 ControlsRowNode = NodePath("RunPanel/Margin/Rows/ControlsRow")
 PauseButtonNode = NodePath("RunPanel/Margin/Rows/ControlsRow/PauseButton")
 SpeedButtonsNode = NodePath("RunPanel/Margin/Rows/ControlsRow/SpeedButtons")
@@ -57,6 +59,15 @@ horizontal_alignment = 2
 layout_mode = 2
 mouse_filter = 2
 horizontal_alignment = 2
+
+[node name="ScourgeLabel" type="Label" parent="RunPanel/Margin/Rows/StatusRow"]
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 2
+
+[node name="ScourgeBar" type="ProgressBar" parent="RunPanel/Margin/Rows"]
+layout_mode = 2
+mouse_filter = 2
 
 [node name="ControlsRow" type="HBoxContainer" parent="RunPanel/Margin/Rows"]
 layout_mode = 2

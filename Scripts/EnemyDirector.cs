@@ -31,6 +31,7 @@ public partial class EnemyDirector : Node
     private int _scheduleCursor;
     private int _nextEnemyNumber = 1;
     private double _spawnCountdown;
+    private double _directorElapsedSeconds;
     private bool _initialized;
 
     public EnemyCatalogDefinition? Catalog { get; private set; }
@@ -67,14 +68,16 @@ public partial class EnemyDirector : Node
             return;
         }
 
-        if (_activeEnemies.Count >= SpawnPlan.Schedule.MaxActive)
+        _directorElapsedSeconds += delta;
+        int maxActive = EffectiveMaxActive();
+        if (_activeEnemies.Count >= maxActive)
         {
             _spawnCountdown = 0d;
             return;
         }
 
         _spawnCountdown -= delta;
-        while (_spawnCountdown <= 0d && _activeEnemies.Count < SpawnPlan.Schedule.MaxActive)
+        while (_spawnCountdown <= 0d && _activeEnemies.Count < maxActive)
         {
             if (!TrySpawnScheduledEnemy())
             {
@@ -82,8 +85,43 @@ public partial class EnemyDirector : Node
                 return;
             }
 
-            _spawnCountdown += SpawnPlan.Schedule.IntervalSeconds;
+            _spawnCountdown += EffectiveIntervalSeconds();
         }
+    }
+
+    private EnemySpawnPhaseDefinition? ActivePhase()
+    {
+        EnemySpawnPhaseDefinition[] phases = SpawnPlan!.Schedule.Phases ?? [];
+        EnemySpawnPhaseDefinition? active = null;
+        foreach (EnemySpawnPhaseDefinition phase in phases)
+        {
+            if (phase is null || _directorElapsedSeconds < phase.StartSeconds)
+            {
+                break;
+            }
+
+            active = phase;
+        }
+
+        return active;
+    }
+
+    private int EffectiveMaxActive() => ActivePhase()?.MaxActive ?? SpawnPlan!.Schedule.MaxActive;
+
+    private double EffectiveIntervalSeconds() => ActivePhase()?.IntervalSeconds ?? SpawnPlan.Schedule.IntervalSeconds;
+
+    // Spawns one unit of the named archetype through the named entry source,
+    // outside the schedule and its active cap (an arrival-queue slot is still
+    // required). Used for God; later also by debug tooling.
+    public EnemyUnit? SpawnArchetype(string archetypeId, string sourceId)
+    {
+        if (!_initialized || SpawnPlan is null)
+        {
+            return null;
+        }
+
+        EnemySpawnScheduleEntryDefinition entry = new() { ArchetypeId = archetypeId, SourceId = sourceId };
+        return TrySpawnEntry(entry) ? _activeEnemies[^1] : null;
     }
 
     public bool TryResolveEntryOrigin(string sourceId, string routeId, out Vector2 origin)
@@ -120,7 +158,7 @@ public partial class EnemyDirector : Node
     internal bool TrySpawnScheduledEnemy()
     {
         if (!_initialized || SpawnPlan is null || Catalog is null ||
-            _activeEnemies.Count >= SpawnPlan.Schedule.MaxActive)
+            _activeEnemies.Count >= EffectiveMaxActive())
         {
             return false;
         }

@@ -63,6 +63,15 @@ public partial class FriendlyDirector : Node
         EnemyDirectorNode.EnemySpawned += OnEnemySpawned;
         EnemyDirectorNode.EnemyDied += OnEnemyDied;
         _initialized = true;
+        if (AutoSpawn)
+        {
+            // The first reincarnation starts with a few warriors already raised.
+            int initial = Math.Min(_configuration.Spawn.InitialCount, _configuration.Spawn.MaximumActive);
+            for (int index = 0; index < initial; index++)
+            {
+                SpawnNext();
+            }
+        }
     }
 
     public override void _ExitTree()

@@ -9,6 +9,28 @@
         "archetypeId": "basicAngel",
         "sourceId": "skyDescent"
       }
+    ],
+    "phases": [
+      {
+        "startSeconds": 0,
+        "intervalSeconds": 2,
+        "maxActive": 12
+      },
+      {
+        "startSeconds": 300,
+        "intervalSeconds": 1.6,
+        "maxActive": 12
+      },
+      {
+        "startSeconds": 600,
+        "intervalSeconds": 1.25,
+        "maxActive": 12
+      },
+      {
+        "startSeconds": 900,
+        "intervalSeconds": 1,
+        "maxActive": 12
+      }
     ]
   },
   "queueLayout": {

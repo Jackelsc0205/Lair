@@ -13,6 +13,7 @@ public partial class GameRunController : Node
 
     private int _selectedSpeedIndex = -1;
     private bool _inputEnabled;
+    private EnemyDirector? _enemyDirector;
 
     public RunState CurrentState { get; private set; } = RunState.Running;
     public RunSettingsDefinition? Settings { get; private set; }
@@ -27,8 +28,16 @@ public partial class GameRunController : Node
     public double ElapsedRunTimeSeconds { get; private set; }
     public SoulDensityTracker SoulDensity { get; } = new();
 
+    // Lets tests (and later debug tooling) shorten a run without touching the
+    // shipped settings; null means the settings file's duration rules.
+    public double? DurationOverrideSeconds { get; set; }
+    public double RunDurationSeconds => DurationOverrideSeconds ?? Settings?.RunDurationSeconds ?? 1200d;
+    public double ScourgeProgress => Math.Clamp(ElapsedRunTimeSeconds / RunDurationSeconds, 0d, 1d);
+    public bool GodHasArrived { get; private set; }
+
     public event Action<RunState, RunState>? StateChanged;
     public event Action<RunSpeedDefinition, RunSpeedDefinition>? SpeedChanged;
+    public event Action? GodArrived;
 
     public override void _Ready()
     {
@@ -64,6 +73,12 @@ public partial class GameRunController : Node
 
         Settings = settings;
         _selectedSpeedIndex = defaultSpeedIndex;
+        _enemyDirector = GetNodeOrNull<EnemyDirector>("World/EnemyDirector");
+        if (_enemyDirector is not null)
+        {
+            _enemyDirector.EnemyDied += OnEnemyDied;
+        }
+
         ApplyCurrentStateToEngine();
         _inputEnabled = true;
         SetProcessUnhandledInput(true);
@@ -75,6 +90,24 @@ public partial class GameRunController : Node
         if (Settings is not null && CurrentState == RunState.Running && double.IsFinite(delta) && delta > 0d)
         {
             ElapsedRunTimeSeconds += delta;
+            if (!GodHasArrived && ElapsedRunTimeSeconds >= RunDurationSeconds)
+            {
+                if (_enemyDirector is null ||
+                    _enemyDirector.SpawnArchetype(Settings.GodArchetypeId, "skyDescent") is not null)
+                {
+                    GodHasArrived = true;
+                    GodArrived?.Invoke();
+                }
+            }
+        }
+    }
+
+    private void OnEnemyDied(EnemyUnit unit)
+    {
+        if (Settings is not null && unit.Archetype is not null &&
+            string.Equals(unit.Archetype.Id, Settings.GodArchetypeId, StringComparison.Ordinal))
+        {
+            EnterVictory();
         }
     }
 
@@ -126,6 +159,11 @@ public partial class GameRunController : Node
     public override void _ExitTree()
     {
         SoulDensity.ScaleChanged -= OnSoulDensityScaleChanged;
+        if (_enemyDirector is not null && GodotObject.IsInstanceValid(_enemyDirector))
+        {
+            _enemyDirector.EnemyDied -= OnEnemyDied;
+        }
+
         NormalizeGlobalState();
     }
 
@@ -136,7 +174,7 @@ public partial class GameRunController : Node
 
     public void TogglePause()
     {
-        if (CurrentState == RunState.GameOver)
+        if (CurrentState == RunState.GameOver || CurrentState == RunState.Victory)
         {
             return;
         }
@@ -146,7 +184,8 @@ public partial class GameRunController : Node
 
     public bool TrySetRunSpeed(string speedId)
     {
-        if (Settings is null || CurrentState == RunState.GameOver || string.IsNullOrWhiteSpace(speedId))
+        if (Settings is null || CurrentState == RunState.GameOver || CurrentState == RunState.Victory ||
+            string.IsNullOrWhiteSpace(speedId))
         {
             return false;
         }
@@ -180,7 +219,8 @@ public partial class GameRunController : Node
 
     public void SelectSlowerSpeed()
     {
-        if (Settings is null || CurrentState == RunState.GameOver || _selectedSpeedIndex < 0)
+        if (Settings is null || CurrentState == RunState.GameOver || CurrentState == RunState.Victory ||
+            _selectedSpeedIndex < 0)
         {
             return;
         }
@@ -190,7 +230,8 @@ public partial class GameRunController : Node
 
     public void SelectFasterSpeed()
     {
-        if (Settings is null || CurrentState == RunState.GameOver || _selectedSpeedIndex < 0)
+        if (Settings is null || CurrentState == RunState.GameOver || CurrentState == RunState.Victory ||
+            _selectedSpeedIndex < 0)
         {
             return;
         }
@@ -203,6 +244,14 @@ public partial class GameRunController : Node
         if (CurrentState != RunState.GameOver)
         {
             TransitionTo(RunState.GameOver);
+        }
+    }
+
+    public void EnterVictory()
+    {
+        if (CurrentState != RunState.Victory)
+        {
+            TransitionTo(RunState.Victory);
         }
     }
 
@@ -299,9 +348,10 @@ public partial class GameRunController : Node
     {
         return currentState switch
         {
-            RunState.Running => nextState is RunState.Paused or RunState.GameOver,
-            RunState.Paused => nextState is RunState.Running or RunState.GameOver,
+            RunState.Running => nextState is RunState.Paused or RunState.GameOver or RunState.Victory,
+            RunState.Paused => nextState is RunState.Running or RunState.GameOver or RunState.Victory,
             RunState.GameOver => false,
+            RunState.Victory => false,
             _ => false
         };
     }

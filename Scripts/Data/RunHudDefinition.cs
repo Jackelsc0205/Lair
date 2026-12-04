@@ -43,6 +43,9 @@ public sealed class RunHudTextDefinition
     public string GameOverState { get; set; } = string.Empty;
     public string PausedBanner { get; set; } = string.Empty;
     public string GameOverBanner { get; set; } = string.Empty;
+    public string VictoryState { get; set; } = string.Empty;
+    public string VictoryBanner { get; set; } = string.Empty;
+    public string ScourgeTemplate { get; set; } = string.Empty;
 }
 
 public sealed class RunHudFontsDefinition
@@ -67,6 +70,8 @@ public sealed class RunHudPresentationDefinition
     public string DisabledText { get; set; } = string.Empty;
     public string PausedAccent { get; set; } = string.Empty;
     public string GameOverAccent { get; set; } = string.Empty;
+    public string VictoryAccent { get; set; } = string.Empty;
+    public string ScourgeAccent { get; set; } = string.Empty;
     public int PanelBorderWidth { get; set; }
     public int ButtonBorderWidth { get; set; }
     public int PanelCornerRadius { get; set; }

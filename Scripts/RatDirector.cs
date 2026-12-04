@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+// Owns the bone pickups on the field and the rats that haul them. Rats are
+// not raised — they arrive on their own cooldown and belong to no tier.
+public partial class RatDirector : Node
+{
+    private const double FirstRatDelaySeconds = 1d;
+    private const string RatArchetypeId = "scavengerRat";
+
+    [Export(PropertyHint.File, "*.json")]
+    private string DefinitionPath = string.Empty;
+
+    [Export] private Battlefield BattlefieldNode = null!;
+    [Export] private Node2D RatContainerNode = null!;
+    [Export] private Node2D PickupContainerNode = null!;
+    [Export] private GameRunController RunControllerNode = null!;
+
+    private readonly List<RatUnit> _rats = [];
+    private readonly ReadOnlyCollection<RatUnit> _ratsView;
+    private readonly List<BonePickup> _pickups = [];
+    private readonly ReadOnlyCollection<BonePickup> _pickupsView;
+
+    private FriendlyArchetypeDefinition? _ratArchetype;
+    private double _spawnCountdown = FirstRatDelaySeconds;
+    private bool _initialized;
+
+    public double SpawnIntervalSeconds { get; set; } = 30d;
+    public int MaximumRats { get; set; } = 6;
+    public IReadOnlyList<RatUnit> ActiveRats => _ratsView;
+    public IReadOnlyList<BonePickup> ActivePickups => _pickupsView;
+    public bool IsInitialized => _initialized;
+
+    public RatDirector()
+    {
+        _ratsView = _rats.AsReadOnly();
+        _pickupsView = _pickups.AsReadOnly();
+    }
+
+    public override void _Ready()
+    {
+        FriendlyConfigurationLoadResult result = FriendlyConfigurationLoader.Load(DefinitionPath);
+        if (!result.IsValid)
+        {
+            foreach (string error in result.Errors)
+            {
+                GD.PushError(error);
+            }
+
+            return;
+        }
+
+        if (BattlefieldNode?.Definition is null || RatContainerNode is null ||
+            PickupContainerNode is null || RunControllerNode is null)
+        {
+            GD.PushError("RatDirector is missing a required node reference.");
+            return;
+        }
+
+        _ratArchetype = result.GetRequiredArchetype(RatArchetypeId);
+        _initialized = true;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_initialized || delta <= 0d)
+        {
+            return;
+        }
+
+        _spawnCountdown -= delta;
+        if (_spawnCountdown <= 0d && _rats.Count < MaximumRats)
+        {
+            SpawnRat();
+            _spawnCountdown = SpawnIntervalSeconds;
+        }
+    }
+
+    public BonePickup DropBones(int amount, Vector2 position)
+    {
+        BonePickup pickup = new() { Amount = amount, GlobalPosition = position };
+        _pickups.Add(pickup);
+        pickup.TreeExiting += () => _pickups.Remove(pickup);
+        PickupContainerNode.AddChild(pickup);
+        return pickup;
+    }
+
+    internal BonePickup? ClaimNearestPickup(RatUnit rat, Vector2 from)
+    {
+        BonePickup? nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (BonePickup pickup in _pickups)
+        {
+            if (pickup.ClaimedBy is not null)
+            {
+                continue;
+            }
+
+            float distance = from.DistanceSquaredTo(pickup.GlobalPosition);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = pickup;
+            }
+        }
+
+        if (nearest is not null)
+        {
+            nearest.ClaimedBy = rat;
+        }
+
+        return nearest;
+    }
+
+    internal void ConsumePickup(BonePickup pickup)
+    {
+        _pickups.Remove(pickup);
+        pickup.QueueFree();
+    }
+
+    internal void DeliverBones(int amount)
+    {
+        RunControllerNode.Economy?.CreditCollectedBones(amount);
+    }
+
+    private void SpawnRat()
+    {
+        RatUnit rat = new();
+        rat.Name = $"scavengerRat_{_rats.Count + 1:D2}";
+        rat.Initialize(_ratArchetype!, BattlefieldNode.SkeletonSpawnPoint.GlobalPosition, this);
+        rat.Died += OnRatDied;
+        _rats.Add(rat);
+        RatContainerNode.AddChild(rat);
+    }
+
+    private void OnRatDied(RatUnit rat)
+    {
+        rat.Died -= OnRatDied;
+        _rats.Remove(rat);
+        if (rat.CarriedAmount > 0)
+        {
+            DropBones(rat.CarriedAmount, rat.GlobalPosition);
+        }
+    }
+}

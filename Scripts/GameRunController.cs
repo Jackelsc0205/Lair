@@ -18,6 +18,7 @@ public partial class GameRunController : Node
     private bool _inputEnabled;
     private EnemyDirector? _enemyDirector;
     private FriendlyDirector? _friendlyDirector;
+    private RatDirector? _ratDirector;
 
     public RunState CurrentState { get; private set; } = RunState.Running;
     public RunSettingsDefinition? Settings { get; private set; }
@@ -90,6 +91,8 @@ public partial class GameRunController : Node
             _friendlyDirector.FriendlyDied += OnFriendlyDied;
         }
 
+        _ratDirector = GetNodeOrNull<RatDirector>("World/RatDirector");
+
         EconomyDefinitionLoadResult economyResult = EconomyDefinitionLoader.Load(EconomyPath);
         if (economyResult.IsValid)
         {
@@ -125,9 +128,13 @@ public partial class GameRunController : Node
 
     private void OnEnemyDied(EnemyUnit unit)
     {
-        if (Economy is not null && unit.Archetype is not null)
+        if (unit.Archetype is not null)
         {
-            Economy.CreditEnemyDrops(unit.Archetype.BoneDrop, unit.Archetype.SoulDrop, unit.Archetype.XpDrop);
+            Economy?.CreditSoulsAndExperience(unit.Archetype.SoulDrop, unit.Archetype.XpDrop);
+            if (unit.Archetype.BoneDrop > 0)
+            {
+                _ratDirector?.DropBones(unit.Archetype.BoneDrop, unit.GlobalPosition);
+            }
         }
 
         if (Settings is not null && unit.Archetype is not null &&
@@ -184,9 +191,13 @@ public partial class GameRunController : Node
 
     private void OnFriendlyDied(FriendlyUnit unit)
     {
-        if (Economy is not null && unit.Archetype is not null)
+        if (unit.Archetype is not null)
         {
-            Economy.CreditSalvage(unit.Archetype.BoneCost / 2);
+            int salvage = unit.Archetype.BoneCost / 2;
+            if (salvage > 0)
+            {
+                _ratDirector?.DropBones(salvage, unit.GlobalPosition);
+            }
         }
     }
 

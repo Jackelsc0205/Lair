@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "necromancerLuck": 1,
-  "firstLevelExperienceCost": 100,
-  "experienceCostGrowthPerLevel": 100
+  "firstLevelExperienceCost": 1000,
+  "experienceCostGrowthPerLevel": 500
 }

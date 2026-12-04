@@ -39,10 +39,15 @@ public partial class RunHud : Control
     [Export] private HBoxContainer ControlsRowNode = null!;
     [Export] private Button PauseButtonNode = null!;
     [Export] private HBoxContainer SpeedButtonsNode = null!;
+    [Export] private HBoxContainer RaiseButtonsNode = null!;
+    [Export] private Label QueueLabelNode = null!;
     [Export] private PanelContainer StateBannerNode = null!;
     [Export] private Label BannerLabelNode = null!;
 
     private readonly Dictionary<string, Button> _speedButtons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> _raiseButtons = new(StringComparer.Ordinal);
+    private Button? _minerButton;
+    private string _lastQueueText = string.Empty;
     private GameRunController? _runController;
     private WallIntegrityController? _wallController;
     private bool _boundToController;
@@ -78,6 +83,7 @@ public partial class RunHud : Control
         if (_boundToController)
         {
             RefreshTimer(false);
+            RefreshQueueLabel();
         }
     }
 
@@ -97,6 +103,11 @@ public partial class RunHud : Control
         if (_runController?.Economy is not null)
         {
             _runController.Economy.Changed -= OnEconomyChanged;
+        }
+
+        if (_runController?.Production is not null)
+        {
+            _runController.Production.Changed -= OnProductionChanged;
         }
 
         _boundToController = false;
@@ -143,6 +154,7 @@ public partial class RunHud : Control
         }
 
         BuildSpeedButtons(_runController.Settings.Speeds);
+        BuildRaiseButtons();
         PauseButtonNode.Pressed += OnPausePressed;
         _runController.StateChanged += OnStateChanged;
         _runController.SpeedChanged += OnSpeedChanged;
@@ -159,6 +171,11 @@ public partial class RunHud : Control
         if (_runController.Economy is not null)
         {
             _runController.Economy.Changed += OnEconomyChanged;
+        }
+
+        if (_runController.Production is not null)
+        {
+            _runController.Production.Changed += OnProductionChanged;
         }
 
         RefreshEconomy();
@@ -368,6 +385,106 @@ public partial class RunHud : Control
     private void OnEconomyChanged()
     {
         RefreshEconomy();
+        RefreshRaiseButtons();
+    }
+
+    private void OnProductionChanged()
+    {
+        RefreshRaiseButtons();
+    }
+
+    private void BuildRaiseButtons()
+    {
+        ProductionDirector? production = _runController?.Production;
+        if (production?.Definition is null || RaiseButtonsNode is null)
+        {
+            return;
+        }
+
+        foreach (string archetypeId in production.Definition.RaiseSeconds.Keys)
+        {
+            string id = archetypeId;
+            Button button = new()
+            {
+                Name = new StringName($"Raise_{id}"),
+                Text = $"{production.RaiseDisplayName(id)} · {production.RaiseCost(id)}",
+                CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+                MouseFilter = MouseFilterEnum.Stop
+            };
+            button.Pressed += () => production.QueueRaise(id);
+            ApplyButtonStyle(button, false);
+            RaiseButtonsNode.AddChild(button);
+            _raiseButtons.Add(id, button);
+        }
+
+        Button minerButton = new()
+        {
+            Name = "BuyMiner",
+            Text = $"Miner · {production.Definition.MinerCost}",
+            CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        minerButton.Pressed += () => production.BuyMiner();
+        ApplyButtonStyle(minerButton, false);
+        RaiseButtonsNode.AddChild(minerButton);
+        _minerButton = minerButton;
+        RefreshRaiseButtons();
+    }
+
+    private void RefreshRaiseButtons()
+    {
+        ProductionDirector? production = _runController?.Production;
+        EconomyTracker? economy = _runController?.Economy;
+        if (production is null || economy is null)
+        {
+            return;
+        }
+
+        foreach ((string id, Button button) in _raiseButtons)
+        {
+            button.Disabled = economy.Bones < production.RaiseCost(id);
+        }
+
+        if (_minerButton is not null && production.Definition is not null)
+        {
+            _minerButton.Disabled = economy.Bones < production.Definition.MinerCost;
+        }
+    }
+
+    private void RefreshQueueLabel()
+    {
+        if (QueueLabelNode is null)
+        {
+            return;
+        }
+
+        ProductionDirector? production = _runController?.Production;
+        string text;
+        if (production is null)
+        {
+            text = "RAISE QUEUE: —";
+        }
+        else if (production.Queue.Count == 0)
+        {
+            text = $"RAISE QUEUE: — · MINERS: {production.MinerCount}";
+        }
+        else
+        {
+            int remaining = Math.Max(0, (int)Math.Ceiling(production.CurrentRaiseSeconds - production.CurrentRaiseElapsed));
+            text = $"RAISING: {production.RaiseDisplayName(production.CurrentRaiseId!)} {remaining}s";
+            if (production.Queue.Count > 1)
+            {
+                text += $" · +{production.Queue.Count - 1} QUEUED";
+            }
+
+            text += $" · MINERS: {production.MinerCount}";
+        }
+
+        if (text != _lastQueueText)
+        {
+            _lastQueueText = text;
+            QueueLabelNode.Text = text;
+        }
     }
 
     private void RefreshWall()
@@ -542,6 +659,8 @@ public partial class RunHud : Control
         ValidateReference(ControlsRowNode, nameof(ControlsRowNode), ref valid);
         ValidateReference(PauseButtonNode, nameof(PauseButtonNode), ref valid);
         ValidateReference(SpeedButtonsNode, nameof(SpeedButtonsNode), ref valid);
+        ValidateReference(RaiseButtonsNode, nameof(RaiseButtonsNode), ref valid);
+        ValidateReference(QueueLabelNode, nameof(QueueLabelNode), ref valid);
         ValidateReference(StateBannerNode, nameof(StateBannerNode), ref valid);
         ValidateReference(BannerLabelNode, nameof(BannerLabelNode), ref valid);
         return valid;

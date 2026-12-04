@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "startingMiners": 1,
+  "minerCost": 150,
+  "minerDepositBones": 20,
+  "minerDepositSeconds": 5,
+  "raiseSeconds": {
+    "warriorSkeleton": 10,
+    "archerSkeleton": 10,
+    "spearguardSkeleton": 10
+  }
+}

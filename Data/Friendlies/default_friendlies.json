@@ -4,7 +4,8 @@
     "typeId": "warriorSkeleton",
     "intervalSeconds": 4,
     "maximumActive": 6,
-    "initialCount": 3
+    "initialCount": 3,
+    "trickle": false
   },
   "friendlies": [
     {
@@ -112,6 +113,113 @@
         "directionWidth": 1
       },
       "boneCost": 0
+    },
+    {
+      "id": "archerSkeleton",
+      "displayName": "Archer Skeleton",
+      "blights": {
+        "brawn": 2,
+        "luck": 1,
+        "intellect": 1,
+        "guts": 3,
+        "hardiness": 2,
+        "tact": 1,
+        "speed": 3
+      },
+      "healthBase": 10,
+      "healthPerHardiness": 5,
+      "armorClass": 9,
+      "maximumActionPoints": 13,
+      "shield": 0,
+      "damageReduction": 0,
+      "resistances": [],
+      "movementSpeed": 108,
+      "bodyRadius": 12,
+      "collisionLayer": 1,
+      "collisionMask": 1,
+      "arrivalTolerance": 2,
+      "navigation": {
+        "pathDesiredDistance": 2,
+        "targetDesiredDistance": 6,
+        "neighborDistance": 36,
+        "maxNeighbors": 10,
+        "timeHorizonAgents": 0.6,
+        "avoidancePriority": 0.49
+      },
+      "weapon": {
+        "name": "Shortbow",
+        "damageDice": 1,
+        "damageBonus": 3,
+        "damageType": "Tipped",
+        "critDice": 3,
+        "reachFeet": 5,
+        "rangeFeet": 100,
+        "actionPointCost": 5,
+        "governingBlight": "guts"
+      },
+      "presentation": {
+        "bodyFill": "#D8D2BE",
+        "bodyOutline": "#6E6852",
+        "outlineWidth": 2,
+        "bodySegments": 10,
+        "directionColor": "#6E6852",
+        "directionLength": 20,
+        "directionWidth": 2
+      },
+      "boneCost": 25
+    },
+    {
+      "id": "spearguardSkeleton",
+      "displayName": "Spearguard Skeleton",
+      "blights": {
+        "brawn": 3,
+        "luck": 1,
+        "intellect": 1,
+        "guts": 2,
+        "hardiness": 4,
+        "tact": 2,
+        "speed": 2
+      },
+      "healthBase": 8,
+      "healthPerHardiness": 5,
+      "armorClass": 10,
+      "maximumActionPoints": 12,
+      "shield": 0,
+      "damageReduction": 0,
+      "resistances": [],
+      "movementSpeed": 84,
+      "bodyRadius": 12,
+      "collisionLayer": 1,
+      "collisionMask": 1,
+      "arrivalTolerance": 2,
+      "navigation": {
+        "pathDesiredDistance": 2,
+        "targetDesiredDistance": 6,
+        "neighborDistance": 36,
+        "maxNeighbors": 10,
+        "timeHorizonAgents": 0.6,
+        "avoidancePriority": 0.49
+      },
+      "weapon": {
+        "name": "Spear",
+        "damageDice": 1,
+        "damageBonus": 3,
+        "damageType": "Tipped",
+        "critDice": 2,
+        "reachFeet": 10,
+        "actionPointCost": 5,
+        "governingBlight": "brawn"
+      },
+      "presentation": {
+        "bodyFill": "#D8D2BE",
+        "bodyOutline": "#6E6852",
+        "outlineWidth": 2,
+        "bodySegments": 10,
+        "directionColor": "#6E6852",
+        "directionLength": 22,
+        "directionWidth": 2
+      },
+      "boneCost": 30
     }
   ]
 }

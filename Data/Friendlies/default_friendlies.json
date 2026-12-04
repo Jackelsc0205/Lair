@@ -57,7 +57,8 @@
         "directionColor": "#6E6852",
         "directionLength": 16,
         "directionWidth": 2
-      }
+      },
+      "boneCost": 20
     }
   ]
 }

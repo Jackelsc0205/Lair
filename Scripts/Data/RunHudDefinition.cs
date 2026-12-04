@@ -46,6 +46,9 @@ public sealed class RunHudTextDefinition
     public string VictoryState { get; set; } = string.Empty;
     public string VictoryBanner { get; set; } = string.Empty;
     public string ScourgeTemplate { get; set; } = string.Empty;
+    public string BonesTemplate { get; set; } = string.Empty;
+    public string SoulsTemplate { get; set; } = string.Empty;
+    public string ExperienceTemplate { get; set; } = string.Empty;
 }
 
 public sealed class RunHudFontsDefinition

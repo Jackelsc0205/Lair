@@ -11,9 +11,13 @@ public partial class GameRunController : Node
     [Export(PropertyHint.File, "*.json")]
     private string SettingsPath = string.Empty;
 
+    [Export(PropertyHint.File, "*.json")]
+    private string EconomyPath = string.Empty;
+
     private int _selectedSpeedIndex = -1;
     private bool _inputEnabled;
     private EnemyDirector? _enemyDirector;
+    private FriendlyDirector? _friendlyDirector;
 
     public RunState CurrentState { get; private set; } = RunState.Running;
     public RunSettingsDefinition? Settings { get; private set; }
@@ -27,6 +31,7 @@ public partial class GameRunController : Node
             : 0d;
     public double ElapsedRunTimeSeconds { get; private set; }
     public SoulDensityTracker SoulDensity { get; } = new();
+    public EconomyTracker? Economy { get; private set; }
 
     // Lets tests (and later debug tooling) shorten a run without touching the
     // shipped settings; null means the settings file's duration rules.
@@ -79,6 +84,22 @@ public partial class GameRunController : Node
             _enemyDirector.EnemyDied += OnEnemyDied;
         }
 
+        _friendlyDirector = GetNodeOrNull<FriendlyDirector>("World/FriendlyDirector");
+        if (_friendlyDirector is not null)
+        {
+            _friendlyDirector.FriendlyDied += OnFriendlyDied;
+        }
+
+        EconomyDefinitionLoadResult economyResult = EconomyDefinitionLoader.Load(EconomyPath);
+        if (economyResult.IsValid)
+        {
+            Economy = new EconomyTracker(economyResult.Definition!);
+        }
+        else
+        {
+            ReportErrors(economyResult.Errors);
+        }
+
         ApplyCurrentStateToEngine();
         _inputEnabled = true;
         SetProcessUnhandledInput(true);
@@ -104,6 +125,11 @@ public partial class GameRunController : Node
 
     private void OnEnemyDied(EnemyUnit unit)
     {
+        if (Economy is not null && unit.Archetype is not null)
+        {
+            Economy.CreditEnemyDrops(unit.Archetype.BoneDrop, unit.Archetype.SoulDrop, unit.Archetype.XpDrop);
+        }
+
         if (Settings is not null && unit.Archetype is not null &&
             string.Equals(unit.Archetype.Id, Settings.GodArchetypeId, StringComparison.Ordinal))
         {
@@ -156,12 +182,25 @@ public partial class GameRunController : Node
         }
     }
 
+    private void OnFriendlyDied(FriendlyUnit unit)
+    {
+        if (Economy is not null && unit.Archetype is not null)
+        {
+            Economy.CreditSalvage(unit.Archetype.BoneCost / 2);
+        }
+    }
+
     public override void _ExitTree()
     {
         SoulDensity.ScaleChanged -= OnSoulDensityScaleChanged;
         if (_enemyDirector is not null && GodotObject.IsInstanceValid(_enemyDirector))
         {
             _enemyDirector.EnemyDied -= OnEnemyDied;
+        }
+
+        if (_friendlyDirector is not null && GodotObject.IsInstanceValid(_friendlyDirector))
+        {
+            _friendlyDirector.FriendlyDied -= OnFriendlyDied;
         }
 
         NormalizeGlobalState();

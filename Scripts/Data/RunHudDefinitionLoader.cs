@@ -157,6 +157,15 @@ public static class RunHudDefinitionLoader
         ValidateTextValue(text.VictoryState, sourcePath, "text.victoryState", errors);
         ValidateTextValue(text.VictoryBanner, sourcePath, "text.victoryBanner", errors);
         ValidateTemplate(text.ScourgeTemplate, "{percent}", sourcePath, "text.scourgeTemplate", errors);
+        ValidateTemplate(text.BonesTemplate, "{amount}", sourcePath, "text.bonesTemplate", errors);
+        ValidateTemplate(text.SoulsTemplate, "{amount}", sourcePath, "text.soulsTemplate", errors);
+        ValidateTemplate(text.ExperienceTemplate, "{level}", sourcePath, "text.experienceTemplate", errors);
+        if (!string.IsNullOrWhiteSpace(text.ExperienceTemplate) &&
+            (!text.ExperienceTemplate.Contains("{current}", System.StringComparison.Ordinal) ||
+             !text.ExperienceTemplate.Contains("{next}", System.StringComparison.Ordinal)))
+        {
+            AddError(errors, sourcePath, "text.experienceTemplate", "must contain the {current} and {next} tokens.");
+        }
     }
 
     private static void ValidateFonts(RunHudFontsDefinition fonts, string sourcePath, List<string> errors)

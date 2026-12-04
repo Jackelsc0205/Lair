@@ -132,6 +132,16 @@ public static class EnemyCatalogDefinitionLoader
                 AddError(errors, sourcePath, $"{path}.soulDrop", "must not be negative.");
             }
 
+            if (archetype.BoneDrop < 0)
+            {
+                AddError(errors, sourcePath, $"{path}.boneDrop", "must not be negative.");
+            }
+
+            if (archetype.XpDrop < 0)
+            {
+                AddError(errors, sourcePath, $"{path}.xpDrop", "must not be negative.");
+            }
+
             if (archetype.CollisionLayer == 0)
             {
                 AddError(errors, sourcePath, $"{path}.collisionLayer", "must contain at least one physics layer bit.");

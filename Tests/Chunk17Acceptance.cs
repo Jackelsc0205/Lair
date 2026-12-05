@@ -99,14 +99,14 @@ public partial class Chunk17Acceptance : Node
             Require(archer.MaximumHealth == 20,
                 $"The Archer must stand on her block (20 Health); she has {archer.MaximumHealth}.");
 
-            // --- His Intellect raise: bought now, holds next run. ---
+            // --- His Intellect raise: it lands the moment it is
+            // bought (Rahl's ruling, playtest round 6) — you do not
+            // have to die to get what you paid for. ---
             Require(game.BuyNecromancerBlightRaise("intellect"), "An Intellect raise must sell for 2 trait points.");
-            Require(game.PendingNecromancerRaises("intellect") == 1,
-                "The raise must be pending for next run.");
-            Require(game.Necromancer!.Intellect == 4,
-                $"His Intellect must still be 4 this run; it is {game.Necromancer.Intellect}.");
-            Require(!game.BuyUpgrade("necro.raiseBeast"),
-                "Raise Skeletal Beast (Intellect 5) must refuse his current Intellect 4.");
+            Require(game.Necromancer!.Intellect == 5,
+                $"The raise must apply at once (Intellect 5 now); it is {game.Necromancer.Intellect}.");
+            Require(game.PendingNecromancerRaises("intellect") == 0,
+                "Nothing may be left pending for next run.");
 
             // --- The Banshee's Scream: saves, not to-hit rolls. ---
             FriendlyUnit banshee = friendlyDirector.SpawnArchetype("banshee")!;

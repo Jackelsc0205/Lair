@@ -566,8 +566,10 @@ public partial class RunHud : Control
             Columns = 6,
             MouseFilter = MouseFilterEnum.Stop
         };
-        raiseGrid.SetAnchorsPreset(LayoutPreset.TopLeft);
-        raiseGrid.Position = new Vector2(8, 58);
+        // Bottom-left corner (Rahl's call, playtest round 6): the
+        // raise grid stays off the top bar's UI entirely.
+        raiseGrid.SetAnchorsPreset(LayoutPreset.BottomLeft);
+        raiseGrid.Position = new Vector2(8, -72);
         raiseGrid.AddThemeConstantOverride("h_separation", 4);
         raiseGrid.AddThemeConstantOverride("v_separation", 4);
         AddChild(raiseGrid);

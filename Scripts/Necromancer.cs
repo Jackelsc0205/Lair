@@ -41,6 +41,29 @@ public sealed class Necromancer
         Caster = new Combatant(ArmorClass, MaximumActionPoints, 0, 0, [], Dice);
     }
 
+    // A bought BLIGHT raise lands the moment it is bought
+    // (Rahl's ruling, playtest round 6): the point is his, now —
+    // it also carries over, but nothing waits for the next run.
+    public void ApplyBlightRaise(string blight)
+    {
+        switch (blight)
+        {
+            case "brawn": _definition.Blights.Brawn += 1; break;
+            case "luck":
+                _definition.Blights.Luck += 1;
+                LuckSurgesRemaining += 1;
+                break;
+            case "intellect": _definition.Blights.Intellect += 1; break;
+            case "guts": _definition.Blights.Guts += 1; break;
+            case "hardiness": _definition.Blights.Hardiness += 1; break;
+            case "tact": _definition.Blights.Tact += 1; break;
+            case "speed":
+                _definition.Blights.Speed += 1;
+                Caster.AdjustMaximumActionPoints(1f);
+                break;
+        }
+    }
+
     public DiceRoller Dice { get; set; }
     public NecromancerDefinition Definition => _definition;
     public BlightsDefinition Blights => _definition.Blights;

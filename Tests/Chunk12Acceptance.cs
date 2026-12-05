@@ -126,8 +126,8 @@ public partial class Chunk12Acceptance : Node
         angel.GlobalPosition = new Vector2(560f, 376f);
         angel.TakeDamage(99999);
         await WaitFrames(4);
-        Require(economy.Experience == 10,
-            $"The angel's death must pay its 10 XP (XP never rolls); got {economy.Experience}.");
+        Require(economy.Experience == 20,
+            $"The angel's death must pay its 20 XP (XP doubled in the round-6 tuning; XP never rolls); got {economy.Experience}.");
         Require(economy.Souls is 5 or 10 or 15 or 20,
             $"The angel's souls must bank at the kill, 5 times a Luck multiplier; got {economy.Souls}.");
         Require(economy.Bones == 0,

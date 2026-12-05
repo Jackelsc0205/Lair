@@ -69,7 +69,7 @@ public partial class Chunk7Acceptance : Node
         Require(wall.IsInitialized && wall.CurrentIntegrity == 150 && wall.MaximumIntegrity == 150,
             "Wall did not initialize at 150 integrity (50 x the Necromancer's Hardiness 3).");
         Require(attacks.IsInitialized && attacks.ActiveAttackerCount == 0, "Wall attack director did not initialize cleanly.");
-        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/StatusRow/WallLabel").Text == "WALL: 150/150",
+        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/WallRow/WallLabel").Text == "WALL: 150/150",
             "HUD did not show initial Wall integrity.");
 
         int damageEvents = 0;
@@ -130,7 +130,7 @@ public partial class Chunk7Acceptance : Node
             "Lethal damage events occurred out of order.");
         Require(destroyedEvents == 1 && game.CurrentState == RunState.GameOver && GetTree().Paused,
             "Wall destruction did not enter Game Over exactly once.");
-        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/StatusRow/WallLabel").Text == "WALL: 0/150",
+        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/WallRow/WallLabel").Text == "WALL: 0/150",
             "HUD did not immediately show destroyed Wall integrity.");
         Require(!wall.TryApplyDamage(5, "acceptance") && destroyedEvents == 1,
             "Destroyed Wall accepted further damage or duplicated destruction.");

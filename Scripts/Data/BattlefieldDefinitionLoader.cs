@@ -154,9 +154,13 @@ public static class BattlefieldDefinitionLoader
             canDerive = false;
         }
 
-        if (IsFinite(westHeight) && IsFinite(eastHeight) && westHeight >= eastHeight)
+        // The field runs STRAIGHT (Rahl's ruling, 2026-12-05):
+        // the west edge may match the east edge exactly — the old
+        // cone/flare is gone, so the war zone is a rectangle and
+        // the entry routes run parallel instead of funneling.
+        if (IsFinite(westHeight) && IsFinite(eastHeight) && westHeight > eastHeight)
         {
-            AddError(errors, sourcePath, "field", "westEdge must be narrower than eastEdge for the starting flare.");
+            AddError(errors, sourcePath, "field", "westEdge must not be wider than eastEdge.");
         }
 
         if (IsFinite(definition.Wall.GateHeight)

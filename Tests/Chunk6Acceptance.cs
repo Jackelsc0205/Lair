@@ -277,7 +277,7 @@ public partial class Chunk6Acceptance : Node
         // Entries scatter off their routes now (playtest round 6):
         // each destination still belongs to its route's height,
         // within the scatter band.
-        float[] expectedDestinationY = [228f, 376f, 524f];
+        float[] expectedDestinationY = [208f, 376f, 544f];
         for (int index = 0; index < spawned.Count; index++)
         {
             RequireClose(spawned[index].Destination.X, 296f,

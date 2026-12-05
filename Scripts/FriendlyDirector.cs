@@ -224,8 +224,8 @@ public partial class FriendlyDirector : Node
     private Vector2 FormationPoint(FriendlyArchetypeDefinition archetype, float? height)
     {
         float y = height.HasValue
-            ? Math.Clamp(height.Value, 216f, 536f)
-            : 216f + ((_formationCursor++ * 89) % 320);
+            ? Math.Clamp(height.Value, 120f, 632f)
+            : 140f + ((_formationCursor++ * 89) % 400);
         return new Vector2(BattlefieldNode.HoldLineX - FormationOffset(archetype), y);
     }
 

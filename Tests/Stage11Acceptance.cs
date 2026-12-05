@@ -229,7 +229,7 @@ public partial class Stage11Acceptance : Node
         DerivedBattlefieldGeometry geometry = loaded.Geometry!;
         float westHeight = definition.Field.WestEdge.BottomY - definition.Field.WestEdge.TopY;
         float eastHeight = definition.Field.EastEdge.BottomY - definition.Field.EastEdge.TopY;
-        Require(westHeight < eastHeight, "Battlefield does not widen toward the eastern Angel edge.");
+        Require(Math.Abs(westHeight - eastHeight) < 0.01f, "The field runs straight — the west and east edges match; the cone is gone (Rahl, 2026-12-05).");
         Require(definition.Lair.Anchor.X < geometry.WallAnchor.X, "Lair is not west of the Wall.");
         Require(geometry.CombatPolygon.All(point => point.X >= geometry.WallAnchor.X),
             "Combat polygon extends west of the Wall.");
@@ -254,8 +254,8 @@ public partial class Stage11Acceptance : Node
         Require(hud.MouseFilter == Control.MouseFilterEnum.Ignore, "Full-screen RunHud does not ignore mouse input.");
 
         PanelContainer panel = hud.GetNode<PanelContainer>("RunPanel");
-        Button pauseButton = hud.GetNode<Button>("RunPanel/Margin/Rows/ControlsRow/PauseButton");
-        HBoxContainer speedContainer = hud.GetNode<HBoxContainer>("RunPanel/Margin/Rows/ControlsRow/SpeedButtons");
+        Button pauseButton = hud.GetNode<Button>("SpeedCluster/PauseButton");
+        HBoxContainer speedContainer = hud.GetNode<HBoxContainer>("SpeedCluster/SpeedButtons");
         PanelContainer banner = hud.GetNode<PanelContainer>("StateBanner");
         Label bannerLabel = hud.GetNode<Label>("StateBanner/BannerLabel");
         RunHudTextDefinition hudText = hud.Definition!.Text;

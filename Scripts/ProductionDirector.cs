@@ -13,7 +13,6 @@ namespace Lair;
 // the Pile when the order is placed.
 public partial class ProductionDirector : Node
 {
-    private const float MineOffsetX = -120f;
 
     [Export(PropertyHint.File, "*.json")]
     private string DefinitionPath = string.Empty;
@@ -25,7 +24,6 @@ public partial class ProductionDirector : Node
 
     private readonly List<string> _queue = [];
     private readonly ReadOnlyCollection<string> _queueView;
-    private readonly RandomNumberGenerator _random = new();
 
     private ProductionDefinition? _definition;
     private double _depositTimer;
@@ -176,13 +174,16 @@ public partial class ProductionDirector : Node
         return true;
     }
 
+    // A miner's cycle is the mining itself: he goes down, gathers his
+    // load, comes back up, and deposits it into the Pile himself — the
+    // bones land in the count the moment his load is complete (Rahl's
+    // ruling, 2026-12-04). Nothing is dumped on the ground; hauling is
+    // for field bones only.
     private void DepositBones()
     {
-        Vector2 minePoint = BattlefieldNode.SkeletonSpawnPoint.GlobalPosition + new Vector2(MineOffsetX, 0f);
         for (int index = 0; index < MinerCount; index++)
         {
-            Vector2 jitter = new(_random.RandfRange(-14f, 14f), _random.RandfRange(-24f, 24f));
-            RatDirectorNode.DropBones(_definition!.MinerDepositBones, minePoint + jitter);
+            RunControllerNode.Economy?.CreditCollectedBones(_definition!.MinerDepositBones);
         }
     }
 }

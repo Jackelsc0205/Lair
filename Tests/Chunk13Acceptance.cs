@@ -5,8 +5,8 @@ using Godot;
 
 namespace Lair.Tests;
 
-// Box 08 acceptance: production. The Bone Mine drops chunked deposits the
-// rats must haul; the Raise queue spends the Pile one order at a time, in
+// Box 08 acceptance: production. The Bone Mine's miners deposit their
+// loads straight into the Pile; the Raise queue spends the Pile one order at a time, in
 // order; miners can be bought; the spawn trickle is off in production data.
 public partial class Chunk13Acceptance : Node
 {
@@ -60,12 +60,14 @@ public partial class Chunk13Acceptance : Node
         Require(friendlyDirector.ActiveCount == initialCount,
             $"The spawn trickle must be off in production data; the horde grew to {friendlyDirector.ActiveCount}.");
 
-        int pickupsBefore = ratDirector.ActivePickups.Count;
+        // A miner deposits his finished load into the Pile himself:
+        // one cycle, one 20-bone deposit straight into the count (the
+        // Luck roll may double it), nothing dumped on the ground.
+        int bonesBeforeDeposit = economy.Bones;
         production._Process(5d);
-        Require(ratDirector.ActivePickups.Count == pickupsBefore + 1,
-            $"One miner must drop exactly one deposit per cycle; pickups went {pickupsBefore} -> {ratDirector.ActivePickups.Count}.");
-        Require(ratDirector.ActivePickups[ratDirector.ActivePickups.Count - 1].Amount == 20,
-            "A Skeletal Miner's deposit must be 20 bones.");
+        int depositGain = economy.Bones - bonesBeforeDeposit;
+        Require(depositGain >= 20 && depositGain % 20 == 0 && depositGain <= 40,
+            $"One miner must deposit one 20-bone load per cycle (Luck may double it); the Pile gained {depositGain}.");
 
         // Carrying capacity: a rat hauls 20 bones per Brawn (the rat has
         // Brawn 1), so a 50-bone pile takes three trips and shrinks.
@@ -104,10 +106,11 @@ public partial class Chunk13Acceptance : Node
 
         Require(production.BuyMiner(), "Buying a second miner failed with a funded Pile.");
         Require(production.MinerCount == 2, $"Miner count did not rise; it is {production.MinerCount}.");
-        int pickupsBeforeSecondDeposit = ratDirector.ActivePickups.Count;
+        int bonesBeforeSecondDeposit = economy.Bones;
         production._Process(5d);
-        Require(ratDirector.ActivePickups.Count == pickupsBeforeSecondDeposit + 2,
-            $"Two miners must drop two deposits per cycle; pickups went {pickupsBeforeSecondDeposit} -> {ratDirector.ActivePickups.Count}.");
+        int secondGain = economy.Bones - bonesBeforeSecondDeposit;
+        Require(secondGain >= 40 && secondGain % 20 == 0 && secondGain <= 80,
+            $"Two miners must deposit two loads per cycle; the Pile gained {secondGain}.");
 
         Require(economy.TrySpend(economy.Bones, 0), "Draining the Pile failed.");
         Require(!production.QueueRaise("spearguardSkeleton"), "An order was accepted with an empty Pile.");

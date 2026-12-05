@@ -135,6 +135,11 @@ public partial class Chunk29Acceptance : Node
             await Frames(2);
             ClickButtonWithText(panel, "Undead");
             await Frames(2);
+            // The Undead tab is organized by raise line (round
+            // 8): the Warrior's page opens from the Lesser
+            // Skeletons line's page.
+            ClickButtonWithText(panel, "Lesser Skeletons");
+            await Frames(2);
             ClickButtonWithText(panel, "Warrior Skeleton");
             await Frames(2);
             List<Button> panelButtons = [];

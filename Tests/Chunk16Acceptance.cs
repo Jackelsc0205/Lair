@@ -13,13 +13,14 @@ namespace Lair.Tests;
 // purchases law multiplying gates, costs climbing at 2.5x, the BLIGHT
 // raise ladder), the Warrior tree's effect on real attacks, the Mana
 // tree (pool growth, Mana on Kill, regeneration), and permanence —
-// purchases and his levels survive a restart, and the Pile does not.
+// purchases, his levels, and his souls survive a restart; the bones do not.
 public partial class Chunk16Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
     private const string PassMarker = "CHUNK_16_ACCEPTANCE_PASS";
 
     private static int _phase;
+    private static int _soulsAtRestart;
 
     private bool _finished;
     private bool _failed;
@@ -186,6 +187,7 @@ public partial class Chunk16Acceptance : Node
                 $"Mana Regeneration must return 1 Mana after five seconds; he has {game.Necromancer.Mana}.");
 
             // --- Permanence is proven by the restart phase. ---
+            _soulsAtRestart = economy.Souls;
             _phase = 1;
             game.RestartRun();
         }
@@ -202,8 +204,10 @@ public partial class Chunk16Acceptance : Node
             GameRunController game = await InstantiateGame();
             Require(game.Upgrades!.CountOf("warrior.damage") == 2,
                 "Purchases must survive the restart.");
-            Require(game.Economy!.Bones == 0 && game.Economy.Souls == 0,
-                $"The Pile must NOT carry over — the angels destroyed it (bones {game.Economy.Bones}, souls {game.Economy.Souls}).");
+            Require(game.Economy!.Bones == 0,
+                $"The bones must NOT carry over — the angels destroyed the Pile (bones {game.Economy.Bones}).");
+            Require(game.Economy.Souls == _soulsAtRestart,
+                $"Souls DO carry over (had {_soulsAtRestart}, now {game.Economy.Souls}).");
             Require(game.Economy.Level == 1,
                 $"What he learned must stay: level 1 persists (level is {game.Economy.Level}).");
             Require(game.Necromancer!.MaximumMana == 40,

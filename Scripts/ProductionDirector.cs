@@ -23,17 +23,77 @@ public partial class ProductionDirector : Node
     [Export] private RatDirector RatDirectorNode = null!;
     [Export] private GameRunController RunControllerNode = null!;
 
-    private readonly List<string> _queue = [];
-    private readonly ReadOnlyCollection<string> _queueView;
+    // Production runs one queue PER TIER, each on its own timer
+    // (Rahl's ruling, 2026-12-04): a line of Lessers never blocks a
+    // Beast from rising.
+    private static readonly string[] TierOrder = ["lesser", "beast", "greater", "acolyte"];
+    private readonly Dictionary<string, List<string>> _tierQueues = new()
+    {
+        ["lesser"] = [], ["beast"] = [], ["greater"] = [], ["acolyte"] = []
+    };
+    private readonly Dictionary<string, double> _tierTimers = new()
+    {
+        ["lesser"] = 0d, ["beast"] = 0d, ["greater"] = 0d, ["acolyte"] = 0d
+    };
 
     private ProductionDefinition? _definition;
     private double _depositTimer;
-    private double _raiseTimer;
     private bool _initialized;
 
     public int MinerCount { get; private set; }
-    public IReadOnlyList<string> Queue => _queueView;
-    public string? CurrentRaiseId => _queue.Count > 0 ? _queue[0] : null;
+    public IReadOnlyList<string> Queue => _tierQueues.Values.SelectMany(queue => queue).ToArray();
+
+    public string? CurrentRaiseId
+    {
+        get
+        {
+            foreach (string tier in TierOrder)
+            {
+                if (_tierQueues[tier].Count > 0)
+                {
+                    return _tierQueues[tier][0];
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private string TierOf(string archetypeId)
+    {
+        if (FriendlyDirectorNode.Configuration is not null)
+        {
+            foreach (FriendlyArchetypeDefinition archetype in FriendlyDirectorNode.Configuration.Friendlies)
+            {
+                if (archetype.Id == archetypeId && !string.IsNullOrEmpty(archetype.Tier))
+                {
+                    return archetype.Tier;
+                }
+            }
+        }
+
+        return "lesser";
+    }
+
+    // One line per working tier, for the HUD: what's rising, how long
+    // it still needs, and how many more wait behind it.
+    public List<(string Tier, string Id, double RemainingSeconds, int MoreQueued)> QueueSummary()
+    {
+        List<(string, string, double, int)> summary = [];
+        foreach (string tier in TierOrder)
+        {
+            List<string> queue = _tierQueues[tier];
+            if (queue.Count == 0)
+            {
+                continue;
+            }
+
+            double remaining = Math.Max(0d, EffectiveRaiseSeconds(queue[0]) - _tierTimers[tier]);
+            summary.Add((tier, queue[0], remaining, queue.Count - 1));
+        }
+
+        return summary;
+    }
     public double CurrentRaiseSeconds => CurrentRaiseId is not null && _definition is not null
         ? EffectiveRaiseSeconds(CurrentRaiseId)
         : 0d;
@@ -87,16 +147,11 @@ public partial class ProductionDirector : Node
         int swiftBuys = HordeEffect(archetypeId, "hordeRaiseSpeedPercent");
         return seconds * Math.Max(0.1d, 1d - 0.1d * swiftBuys);
     }
-    public double CurrentRaiseElapsed => _raiseTimer;
+    public double CurrentRaiseElapsed => CurrentRaiseId is not null ? _tierTimers[TierOf(CurrentRaiseId)] : 0d;
     public ProductionDefinition? Definition => _definition;
     public bool IsInitialized => _initialized;
 
     public event Action? Changed;
-
-    public ProductionDirector()
-    {
-        _queueView = _queue.AsReadOnly();
-    }
 
     public override void _Ready()
     {
@@ -137,18 +192,24 @@ public partial class ProductionDirector : Node
             DepositBones();
         }
 
-        if (_queue.Count == 0)
+        foreach (string tier in TierOrder)
         {
-            _raiseTimer = 0d;
-            return;
-        }
+            List<string> queue = _tierQueues[tier];
+            if (queue.Count == 0)
+            {
+                _tierTimers[tier] = 0d;
+                continue;
+            }
 
-        _raiseTimer += delta;
-        if (_raiseTimer >= EffectiveRaiseSeconds(_queue[0]))
-        {
-            string finished = _queue[0];
-            _queue.RemoveAt(0);
-            _raiseTimer = 0d;
+            _tierTimers[tier] += delta;
+            if (_tierTimers[tier] < EffectiveRaiseSeconds(queue[0]))
+            {
+                continue;
+            }
+
+            string finished = queue[0];
+            queue.RemoveAt(0);
+            _tierTimers[tier] = 0d;
             // Group Raising: each Horde buy raises one more at a time.
             int groupSize = 1 + HordeEffect(finished, "hordeGroupRaising");
             for (int index = 0; index < groupSize; index++)
@@ -209,7 +270,7 @@ public partial class ProductionDirector : Node
         {
             int limit = 1 + (RunControllerNode.Upgrades?.TotalEffect("necromancer", "acolyteFieldLimit") ?? 0);
             int alive = FriendlyDirectorNode.ActiveUnits.Count(unit => unit.Archetype?.Id == "acolyte");
-            int queued = _queue.Count(id => id == "acolyte");
+            int queued = _tierQueues["acolyte"].Count;
             if (alive + queued >= limit)
             {
                 return false;
@@ -221,7 +282,7 @@ public partial class ProductionDirector : Node
             return false;
         }
 
-        _queue.Add(archetypeId);
+        _tierQueues[TierOf(archetypeId)].Add(archetypeId);
         Changed?.Invoke();
         return true;
     }

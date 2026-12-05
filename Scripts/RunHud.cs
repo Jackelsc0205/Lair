@@ -634,14 +634,20 @@ public partial class RunHud : Control
         }
         else
         {
-            int remaining = Math.Max(0, (int)Math.Ceiling(production.CurrentRaiseSeconds - production.CurrentRaiseElapsed));
-            text = $"RAISING: {production.RaiseDisplayName(production.CurrentRaiseId!)} {remaining}s";
-            if (production.Queue.Count > 1)
+            // One segment per working tier: the queues run in parallel.
+            List<string> parts = [];
+            foreach ((string tier, string id, double remaining, int more) in production.QueueSummary())
             {
-                text += $" · +{production.Queue.Count - 1} QUEUED";
+                string part = $"{tier.ToUpperInvariant()}: {production.RaiseDisplayName(id)} {(int)Math.Ceiling(remaining)}s";
+                if (more > 0)
+                {
+                    part += $" +{more}";
+                }
+
+                parts.Add(part);
             }
 
-            text += $" · MINERS: {production.MinerCount}";
+            text = $"RAISING: {string.Join(" · ", parts)} · MINERS: {production.MinerCount}";
         }
 
         if (text != _lastQueueText)

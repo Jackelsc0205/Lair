@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+// The debug spawner (Rahl's ruling, 2026-12-04 — built LAST, on
+// purpose): a testing panel that grants exact bones, souls, and
+// experience, and spawns any number of any skeleton, angel, or
+// God, so the late game can be tested without a four-hour
+// playthrough. Spawned units carry every upgrade already bought —
+// "at different levels" is the Upgrades panel's job; this panel
+// just puts bodies on the field. It does not pause the run: the
+// point is watching what you spawned fight. Removable after
+// testing: delete this file and its two hooks in RunHud.
+public partial class DebugPanel : PanelContainer
+{
+    private GameRunController? _game;
+    private OptionButton _friendlyChoice = null!;
+    private OptionButton _enemyChoice = null!;
+    private SpinBox _friendlyCount = null!;
+    private SpinBox _enemyCount = null!;
+    private readonly List<string> _friendlyIds = [];
+    private readonly List<string> _enemyIds = [];
+
+    public void Bind(GameRunController game)
+    {
+        _game = game;
+        Build();
+        Visible = false;
+    }
+
+    public void Open() => Visible = true;
+
+    public void Close() => Visible = false;
+
+    public void Grant(int bones, int souls, int experience) =>
+        _game?.Economy?.DebugGrant(bones, souls, experience);
+
+    public void SpawnFriendlies(string archetypeId, int count)
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        FriendlyDirector director = _game.GetNode<FriendlyDirector>("World/FriendlyDirector");
+        for (int spawned = 0; spawned < count; spawned++)
+        {
+            director.SpawnArchetype(archetypeId);
+        }
+    }
+
+    public void SpawnEnemies(string archetypeId, int count)
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        EnemyDirector director = _game.GetNode<EnemyDirector>("World/EnemyDirector");
+        for (int spawned = 0; spawned < count; spawned++)
+        {
+            // Arrivals keep their law even from the debug panel:
+            // angels descend, humans march in from the east.
+            if (director.SpawnArchetype(archetypeId, "skyDescent") is null)
+            {
+                director.SpawnArchetype(archetypeId, "easternApproach");
+            }
+        }
+    }
+
+    private void Build()
+    {
+        SetAnchorsPreset(LayoutPreset.TopRight);
+        OffsetLeft = -340;
+        OffsetTop = 64;
+        OffsetRight = -12;
+        OffsetBottom = 64;
+
+        VBoxContainer box = new() { Name = "DebugBox" };
+        box.AddThemeConstantOverride("separation", 6);
+        AddChild(box);
+
+        box.AddChild(new Label { Text = "DEBUG — testing only" });
+
+        box.AddChild(GrantRow("Bones", amount => Grant(amount, 0, 0)));
+        box.AddChild(GrantRow("Souls", amount => Grant(0, amount, 0)));
+        box.AddChild(GrantRow("XP", amount => Grant(0, 0, amount)));
+
+        _friendlyChoice = new OptionButton { Name = "FriendlyChoice" };
+        _friendlyCount = CountBox("FriendlyCount");
+        FriendlyDirector friendlies = _game!.GetNode<FriendlyDirector>("World/FriendlyDirector");
+        if (friendlies.Configuration is not null)
+        {
+            foreach (FriendlyArchetypeDefinition archetype in friendlies.Configuration.Friendlies)
+            {
+                _friendlyIds.Add(archetype.Id);
+                _friendlyChoice.AddItem(archetype.DisplayName);
+            }
+        }
+
+        box.AddChild(SpawnRow(_friendlyChoice, _friendlyCount, () =>
+        {
+            int index = (int)_friendlyChoice.Selected;
+            if (index >= 0 && index < _friendlyIds.Count)
+            {
+                SpawnFriendlies(_friendlyIds[index], (int)_friendlyCount.Value);
+            }
+        }));
+
+        _enemyChoice = new OptionButton { Name = "EnemyChoice" };
+        _enemyCount = CountBox("EnemyCount");
+        EnemyDirector enemies = _game.GetNode<EnemyDirector>("World/EnemyDirector");
+        if (enemies.Catalog is not null)
+        {
+            foreach (EnemyArchetypeDefinition archetype in enemies.Catalog.Archetypes)
+            {
+                _enemyIds.Add(archetype.Id);
+                _enemyChoice.AddItem(archetype.DisplayName);
+            }
+        }
+
+        box.AddChild(SpawnRow(_enemyChoice, _enemyCount, () =>
+        {
+            int index = (int)_enemyChoice.Selected;
+            if (index >= 0 && index < _enemyIds.Count)
+            {
+                SpawnEnemies(_enemyIds[index], (int)_enemyCount.Value);
+            }
+        }));
+
+        Button close = new() { Name = "DebugClose", Text = "Close" };
+        close.Pressed += Close;
+        box.AddChild(close);
+    }
+
+    private static SpinBox CountBox(string name) => new()
+    {
+        Name = name,
+        MinValue = 1,
+        MaxValue = 50,
+        Step = 1,
+        Value = 1,
+        CustomMinimumSize = new Vector2(64, 0)
+    };
+
+    private static HBoxContainer GrantRow(string label, System.Action<int> grant)
+    {
+        HBoxContainer row = new();
+        row.AddThemeConstantOverride("separation", 6);
+        row.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(48, 0) });
+        foreach (int amount in new[] { 1000, 10000 })
+        {
+            int captured = amount;
+            Button button = new() { Text = $"+{captured:N0}" };
+            button.Pressed += () => grant(captured);
+            row.AddChild(button);
+        }
+
+        return row;
+    }
+
+    private static HBoxContainer SpawnRow(OptionButton choice, SpinBox count, System.Action spawn)
+    {
+        HBoxContainer row = new();
+        row.AddThemeConstantOverride("separation", 6);
+        row.AddChild(choice);
+        row.AddChild(count);
+        Button button = new() { Text = "Spawn" };
+        button.Pressed += () => spawn();
+        row.AddChild(button);
+        return row;
+    }
+}

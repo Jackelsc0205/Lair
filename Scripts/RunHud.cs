@@ -57,6 +57,11 @@ public partial class RunHud : Control
     private PopupMenu? _raisePopup;
     private readonly System.Collections.Generic.List<string> _raiseIds = [];
     private UpgradesPanel? _upgradesPanel;
+    private DebugPanel? _debugPanel;
+
+    // The debug spawner, reachable by tests and removable with the
+    // panel itself.
+    public DebugPanel? DebugPanel => _debugPanel;
     private string _lastQueueText = string.Empty;
     private GameRunController? _runController;
     private WallIntegrityController? _wallController;
@@ -176,6 +181,8 @@ public partial class RunHud : Control
         BuildSpellRow();
         _upgradesPanel = new UpgradesPanel { Name = "UpgradesPanel" };
         AddChild(_upgradesPanel);
+        _debugPanel = new DebugPanel { Name = "DebugPanel" };
+        AddChild(_debugPanel);
         PauseButtonNode.Pressed += OnPausePressed;
         _runController.StateChanged += OnStateChanged;
         _runController.SpeedChanged += OnSpeedChanged;
@@ -206,6 +213,7 @@ public partial class RunHud : Control
         }
 
         _upgradesPanel?.Bind(_runController);
+        _debugPanel?.Bind(_runController);
 
         RefreshEconomy();
         RefreshSpellButtons();
@@ -582,6 +590,24 @@ public partial class RunHud : Control
         upgradesButton.Pressed += () => _upgradesPanel?.Open();
         ApplyButtonStyle(upgradesButton, false);
         RaiseButtonsNode.AddChild(upgradesButton);
+
+        // The debug spawner's button only exists in debug builds —
+        // a release build never shows it (Rahl's ruling: it is a
+        // testing tool, removable after testing).
+        if (OS.IsDebugBuild())
+        {
+            Button debugButton = new()
+            {
+                Name = "DebugButton",
+                Text = "DEBUG",
+                CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+                MouseFilter = MouseFilterEnum.Stop
+            };
+            debugButton.Pressed += () => _debugPanel?.Open();
+            ApplyButtonStyle(debugButton, false);
+            RaiseButtonsNode.AddChild(debugButton);
+        }
+
         RefreshRaiseButtons();
     }
 

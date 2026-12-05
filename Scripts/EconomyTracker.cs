@@ -115,6 +115,21 @@ public sealed class EconomyTracker
         Changed?.Invoke();
     }
 
+    // The debug spawner's grants (Rahl's ruling, 2026-12-04):
+    // exact amounts, no Luck roll — testing wants the number it
+    // asked for. Experience flows through the normal level curve.
+    public void DebugGrant(int bones, int souls, int experience)
+    {
+        Bones += Math.Max(0, bones);
+        Souls += Math.Max(0, souls);
+        if (experience > 0)
+        {
+            AddExperience(experience);
+        }
+
+        Changed?.Invoke();
+    }
+
     private void AddExperience(int amount)
     {
         Experience += amount;

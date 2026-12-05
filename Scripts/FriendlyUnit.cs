@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Lair.Data;
 
@@ -169,6 +171,11 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         _upgrades = upgrades;
         _initialized = true;
         CurrentHealth = MaximumHealth;
+        if (archetype.Id == "acolyte")
+        {
+            AcolyteMaximumMana = 120 + EffectTotal("acolyteManaMax");
+            AcolyteMana = AcolyteMaximumMana;
+        }
         Combat = new Combatant(
             archetype.ArmorClass + (upgrades?.TotalEffect(archetype.Id, "armor") ?? 0),
             archetype.MaximumActionPoints + (upgrades?.TotalEffect(archetype.Id, "actionPoints") ?? 0),
@@ -196,6 +203,46 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
     private bool _maulArmed = true;
     private double _maulTimer;
     private double _wrathSeconds;
+
+    // --- The Acolyte: a second, smaller Necromancer. He carries his
+    // own Mana pool (120 at base, regening 1 a second before his
+    // tree), casts the Necromancer's spells as his own off his own
+    // Intellect — never the Raise spells — and reanimates the fallen
+    // around him into fresh skeletons. His choices are simple rules
+    // (Muse temp-stone): explode a Warrior standing in a crowd,
+    // grasp a cluster, blast a pair, wall off a push.
+    public Func<NecromancerSpellsDefinition?>? SpellSource { get; set; }
+    public Func<Node?>? WorldSource { get; set; }
+    public Func<float>? HoldLineSource { get; set; }
+    public Func<FriendlyDirector?>? DirectorSource { get; set; }
+    public double AcolyteMana { get; private set; }
+    public int AcolyteMaximumMana { get; private set; }
+    private bool IsAcolyte => Archetype?.Id == "acolyte";
+    private double _acolyteThinkTimer;
+    private double _acolyteReanimateTimer;
+    private double _acolyteWallCooldown;
+
+    private sealed class AcolyteGrasp
+    {
+        public EnemyUnit Unit = null!;
+        public int DamageDice;
+        public bool Halved;
+        public int TicksRemaining;
+        public double Elapsed;
+    }
+
+    private readonly List<AcolyteGrasp> _acolyteGrasps = [];
+
+    public void GainAcolyteMana(double amount)
+    {
+        if (IsAcolyte)
+        {
+            AcolyteMana = Math.Min(AcolyteMaximumMana, AcolyteMana + amount);
+        }
+    }
+
+    private int AcolyteIntellect => EffectiveBlight("intellect");
+    private int AcolytePotency => Math.Max(1, AcolyteIntellect / 2);
 
     // Mending Blast and other healing: never above full.
     public void Heal(int amount)
@@ -300,6 +347,11 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         }
 
         Combat.Regenerate(delta);
+        if (IsAcolyte)
+        {
+            TickAcolyte(delta);
+        }
+
         EnemyUnit? target = CurrentTarget;
         Vector2 goal = target?.GlobalPosition ?? RallyPoint;
         float stoppingDistance = target is not null
@@ -377,6 +429,253 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
     // takes the full wail and loses AP; a pass takes half and keeps
     // its AP. Shield answers first, as it answers every area effect;
     // Inescapable Wail shreds 3 Shield before that answer.
+
+    // --- The Acolyte's craft ---
+
+    private void TickAcolyte(double delta)
+    {
+        AcolyteMana = Math.Min(AcolyteMaximumMana,
+            AcolyteMana + (1d + EffectTotal("acolyteManaRegen")) * delta);
+        if (_acolyteWallCooldown > 0d)
+        {
+            _acolyteWallCooldown -= delta;
+        }
+
+        // His grasps tick like his master's.
+        for (int index = _acolyteGrasps.Count - 1; index >= 0; index--)
+        {
+            AcolyteGrasp grasp = _acolyteGrasps[index];
+            if (!GodotObject.IsInstanceValid(grasp.Unit) || grasp.Unit.IsDead)
+            {
+                _acolyteGrasps.RemoveAt(index);
+                continue;
+            }
+
+            grasp.Elapsed += delta;
+            while (grasp.Elapsed >= 1d && grasp.TicksRemaining > 0)
+            {
+                grasp.Elapsed -= 1d;
+                grasp.TicksRemaining--;
+                int damage = RollDice(grasp.DamageDice) + AcolyteIntellect;
+                if (grasp.Halved)
+                {
+                    damage /= 2;
+                }
+
+                if (damage > 0)
+                {
+                    grasp.Unit.TakeDamage(damage);
+                }
+            }
+
+            if (grasp.TicksRemaining <= 0)
+            {
+                _acolyteGrasps.RemoveAt(index);
+            }
+        }
+
+        _acolyteReanimateTimer += delta;
+        if (_acolyteReanimateTimer >= 5d)
+        {
+            _acolyteReanimateTimer = 0d;
+            AcolyteReanimate();
+        }
+
+        _acolyteThinkTimer += delta;
+        if (_acolyteThinkTimer < 0.5d || SpellSource?.Invoke() is null || EnemySource is null)
+        {
+            return;
+        }
+
+        _acolyteThinkTimer = 0d;
+        AcolyteThink();
+    }
+
+    private void AcolyteReanimate()
+    {
+        FriendlyDirector? director = DirectorSource?.Invoke();
+        if (director is null)
+        {
+            return;
+        }
+
+        float radius = WorldScale.FeetToPixels(10f + EffectTotal("reanimateRadiusFeet"));
+        foreach (FriendlyDirector.FallenSkeleton entry in director.Fallen.ToArray())
+        {
+            if (entry.Position.DistanceTo(GlobalPosition) <= radius)
+            {
+                director.Resurrect(entry.ArchetypeId, entry.Position, 1f);
+                director.RemoveFallen(entry);
+                return;
+            }
+        }
+    }
+
+    private void AcolyteThink()
+    {
+        NecromancerSpellsDefinition spells = SpellSource!.Invoke()!;
+        IReadOnlyList<EnemyUnit> enemies = EnemySource!();
+        IReadOnlyList<FriendlyUnit> friendlies = FriendlySource?.Invoke() ?? [];
+
+        // Undead Explosion, Warriors only: a Warrior standing in a
+        // crowd of three or more goes out loud.
+        float explosionRadius = WorldScale.FeetToPixels(spells.UndeadExplosion.RadiusFeet);
+        foreach (FriendlyUnit friendly in friendlies)
+        {
+            if (friendly.IsDead || ReferenceEquals(friendly, this) || friendly.Archetype?.Id != "warriorSkeleton")
+            {
+                continue;
+            }
+
+            int crowd = 0;
+            foreach (EnemyUnit enemy in enemies)
+            {
+                if (!enemy.IsDead && enemy.GlobalPosition.DistanceTo(friendly.GlobalPosition) <= explosionRadius + (enemy.Archetype?.BodyRadius ?? 0f))
+                {
+                    crowd++;
+                }
+            }
+
+            if (crowd >= 3 && AcolyteTrySpend(spells.UndeadExplosion))
+            {
+                int damage = friendly.CurrentHealth;
+                Vector2 center = friendly.GlobalPosition;
+                friendly.ApplyDamage(damage);
+                foreach (EnemyUnit enemy in enemies.ToArray())
+                {
+                    if (!enemy.IsDead && enemy.GlobalPosition.DistanceTo(center) <= explosionRadius + (enemy.Archetype?.BodyRadius ?? 0f))
+                    {
+                        AcolyteSaveDamage(enemy, damage, spells.UndeadExplosion.SaveBlight, spells.UndeadExplosion.SaveDifficulty);
+                    }
+                }
+
+                return;
+            }
+        }
+
+        EnemyUnit? nearest = null;
+        foreach (EnemyUnit enemy in enemies)
+        {
+            if (!enemy.IsDead && (nearest is null || enemy.GlobalPosition.X < nearest.GlobalPosition.X))
+            {
+                nearest = enemy;
+            }
+        }
+
+        if (nearest is null)
+        {
+            return;
+        }
+
+        // Grasps of the Ancient on a cluster of three.
+        float graspRadius = WorldScale.FeetToPixels(spells.GraspsOfTheAncient.RadiusFeet);
+        int cluster = enemies.Count(enemy => !enemy.IsDead &&
+            enemy.GlobalPosition.DistanceTo(nearest.GlobalPosition) <= graspRadius + (enemy.Archetype?.BodyRadius ?? 0f));
+        if (cluster >= 3 && AcolyteTrySpend(spells.GraspsOfTheAncient))
+        {
+            foreach (EnemyUnit enemy in enemies.ToArray())
+            {
+                if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(nearest.GlobalPosition) > graspRadius + (enemy.Archetype?.BodyRadius ?? 0f))
+                {
+                    continue;
+                }
+
+                SaveResult save = CombatResolver.ResolveSave(Combat.Dice, enemy.GetSaveDice(spells.GraspsOfTheAncient.SaveBlight),
+                    spells.GraspsOfTheAncient.SaveDifficulty, AcolytePotency);
+                if (!save.Passed)
+                {
+                    enemy.Combat.DrainActionPoints(spells.GraspsOfTheAncient.ActionPointDrain);
+                }
+
+                _acolyteGrasps.Add(new AcolyteGrasp
+                {
+                    Unit = enemy,
+                    DamageDice = spells.GraspsOfTheAncient.DamageDice,
+                    Halved = save.Passed,
+                    TicksRemaining = Math.Max(1, (int)Math.Round(spells.GraspsOfTheAncient.DurationSeconds))
+                });
+            }
+
+            return;
+        }
+
+        // Soul Blast on a pair.
+        float blastRadius = WorldScale.FeetToPixels(spells.SoulBlast.RadiusFeet);
+        int pair = enemies.Count(enemy => !enemy.IsDead &&
+            enemy.GlobalPosition.DistanceTo(nearest.GlobalPosition) <= blastRadius + (enemy.Archetype?.BodyRadius ?? 0f));
+        if (pair >= 2 && AcolyteTrySpend(spells.SoulBlast))
+        {
+            foreach (EnemyUnit enemy in enemies.ToArray())
+            {
+                if (!enemy.IsDead && enemy.GlobalPosition.DistanceTo(nearest.GlobalPosition) <= blastRadius + (enemy.Archetype?.BodyRadius ?? 0f))
+                {
+                    AcolyteSaveDamage(enemy, RollDice(spells.SoulBlast.DamageDice) + AcolyteIntellect,
+                        spells.SoulBlast.SaveBlight, spells.SoulBlast.SaveDifficulty);
+                }
+            }
+
+            return;
+        }
+
+        // Bone Wall when the push gets close to home.
+        float holdLine = HoldLineSource?.Invoke() ?? 0f;
+        Node? world = WorldSource?.Invoke();
+        if (world is not null && _acolyteWallCooldown <= 0d &&
+            nearest.GlobalPosition.X <= holdLine + 320f && AcolyteTrySpend(spells.BoneWall))
+        {
+            BoneWallUnit wall = new();
+            wall.Configure(spells.BoneWall.HealthPerIntellect * AcolyteIntellect, 6 + EffectiveBlight("hardiness"),
+                new Vector2(holdLine + 120f, nearest.GlobalPosition.Y));
+            world.AddChild(wall);
+            _acolyteWallCooldown = 15d;
+        }
+    }
+
+    private bool AcolyteTrySpend(SpellDefinition spell)
+    {
+        if (AcolyteMana < spell.ManaCost || !Combat.TrySpendActionPoints(spell.ActionPointCost))
+        {
+            return false;
+        }
+
+        AcolyteMana -= spell.ManaCost;
+        return true;
+    }
+
+    private void AcolyteSaveDamage(EnemyUnit enemy, int rawDamage, string saveBlight, int difficulty)
+    {
+        DefenseProfile defense = enemy.Combat.Defense;
+        if (defense.ShieldPoints > 0)
+        {
+            enemy.Combat.SpendShield();
+            return;
+        }
+
+        SaveResult save = CombatResolver.ResolveSave(Combat.Dice, enemy.GetSaveDice(saveBlight), difficulty, AcolytePotency);
+        int damage = save.Passed ? rawDamage / 2 : rawDamage;
+        damage = Math.Max(0, damage - defense.DamageReduction);
+        if (defense.Resistances.Contains("Necrotic", StringComparer.OrdinalIgnoreCase))
+        {
+            damage /= 2;
+        }
+
+        if (damage > 0)
+        {
+            enemy.TakeDamage(damage);
+        }
+    }
+
+    private int RollDice(int dice)
+    {
+        int total = 0;
+        for (int index = 0; index < dice; index++)
+        {
+            total += Combat.Dice.Roll(CombatResolver.DieSides);
+        }
+
+        return total;
+    }
+
     public void PerformScream()
     {
         FriendlyWeaponDefinition weapon = _archetype!.Weapon;

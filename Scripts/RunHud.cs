@@ -558,7 +558,7 @@ public partial class RunHud : Control
             _raisePopup.AddItem($"{production.RaiseDisplayName(archetypeId)} · {production.RaiseCost(archetypeId)}", index++);
         }
 
-        _raisePopup.AddItem($"Miner · {production.Definition.MinerCost}", index);
+        _raisePopup.AddItem($"Miner · {production.MinerCostOf("skeletalMiner")}", index);
         _raisePopup.IdPressed += OnRaisePopupPressed;
         RaiseButtonsNode.AddChild(_raiseMenu);
 
@@ -610,7 +610,7 @@ public partial class RunHud : Control
             _raisePopup.SetItemDisabled(index, locked || unaffordable);
         }
 
-        _raisePopup.SetItemDisabled(_raiseIds.Count, economy.Bones < production.Definition.MinerCost);
+        _raisePopup.SetItemDisabled(_raiseIds.Count, economy.Bones < production.MinerCostOf("skeletalMiner"));
     }
 
     public void OpenUpgradesPanel() => _upgradesPanel?.Open();

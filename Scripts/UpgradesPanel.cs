@@ -194,8 +194,11 @@ public partial class UpgradesPanel : PanelContainer
             case "defenses":
                 BuildCatalogEntries();
                 break;
-            case "mine":
+            case "mine" when _group == "Miners":
                 BuildMineEntries();
+                break;
+            case "mine":
+                BuildCatalogEntries();
                 break;
             default:
                 _entries.AddChild(new Label { Text = "Heaven's upgrades arrive with the angels." });
@@ -218,7 +221,8 @@ public partial class UpgradesPanel : PanelContainer
                 .Where(item => OwnerInCategory(item.Owner, "undead")).Select(item => item.Tree).Distinct().ToList(),
             "defenses" => new List<string> { "Build" }.Concat(_game.UpgradeCatalog.Upgrades
                 .Where(item => OwnerInCategory(item.Owner, "defenses")).Select(item => item.Tree).Distinct()).ToList(),
-            "mine" => ["The Bone Mine"],
+            "mine" => new List<string> { "Miners" }.Concat(_game.UpgradeCatalog.Upgrades
+                .Where(item => item.Owner == "workers").Select(item => item.Tree).Distinct()).ToList(),
             _ => ["Heaven"]
         };
     }
@@ -230,7 +234,8 @@ public partial class UpgradesPanel : PanelContainer
     {
         "necromancer" => owner is "necromancer" or "carpenter",
         "defenses" => DefenseOwners.Contains(owner),
-        "undead" => owner is not "necromancer" and not "carpenter" && !DefenseOwners.Contains(owner),
+        "undead" => owner is not "necromancer" and not "carpenter" and not "workers" && !DefenseOwners.Contains(owner),
+        "mine" => owner is "workers",
         _ => false
     };
 
@@ -344,8 +349,23 @@ public partial class UpgradesPanel : PanelContainer
     private void BuildMineEntries()
     {
         ProductionDirector production = _game!.Production!;
-        AddRow("Skeletal Miner", $"Miners working: {production.MinerCount} · each deposits 20 bones every 5 seconds",
-            _game.Economy!.Bones >= (production.Definition?.MinerCost ?? 150), () => production.BuyMiner());
+        if (production.Definition is null)
+        {
+            return;
+        }
+
+        foreach (MinerTierDefinition tier in production.Definition.MinerTiers)
+        {
+            string id = tier.Id;
+            bool locked = production.IsMinerLocked(id);
+            int cost = production.MinerCostOf(id);
+            int count = production.MinerCountOf(id);
+            string detail = locked
+                ? "Locked — unlock it in the workers' trees (Mine tab)"
+                : $"Cost: {cost} bones · Working: {count} · each deposits {tier.DepositBones} bones every {tier.DepositSeconds:0} seconds";
+            AddRow(tier.DisplayName, detail, !locked && _game.Economy!.Bones >= cost,
+                () => production.BuyMiner(id));
+        }
     }
 
     private void AddRow(string name, string detail, bool canBuy, Action onBuy)

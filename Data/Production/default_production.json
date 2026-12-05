@@ -1,9 +1,29 @@
 {
  "schemaVersion": 1,
  "startingMiners": 1,
- "minerCost": 150,
- "minerDepositBones": 20,
- "minerDepositSeconds": 5,
+ "minerTiers": [
+  {
+   "id": "skeletalMiner",
+   "displayName": "Skeletal Miner",
+   "cost": 150,
+   "depositBones": 20,
+   "depositSeconds": 5
+  },
+  {
+   "id": "golemMiner",
+   "displayName": "Skeletal Golem Miner",
+   "cost": 400,
+   "depositBones": 40,
+   "depositSeconds": 5
+  },
+  {
+   "id": "mageMiner",
+   "displayName": "Skeletal Mage Miner",
+   "cost": 1000,
+   "depositBones": 80,
+   "depositSeconds": 5
+  }
+ ],
  "raiseSeconds": {
   "warriorSkeleton": 5,
   "archerSkeleton": 5,

@@ -103,10 +103,20 @@ public partial class EnemyUnit : CharacterBody2D
     }
     public bool IsDead => MovementState == EnemyMovementState.Dead;
 
-    // Saves roll the named BLIGHT off this creature's own block.
-    public int GetSaveDice(string blight) =>
+    // A flat growth on EVERY BLIGHT, granted by God's tiers
+    // (+2 per tier, set by the GodDirector when he arrives).
+    public int TierBlightBonus { get; set; }
+
+    // This creature's BLIGHT as it stands now: printed, plus
+    // the raises bought for its kind, plus any tier bonus.
+    public int EffectiveBlight(string blight) =>
         (Archetype?.Blights.GetValue(blight) ?? 0) +
         (_upgrades?.BlightRaiseCount(UpgradeOwnerId, blight) ?? 0) +
+        TierBlightBonus;
+
+    // Saves roll the named BLIGHT off this creature's own block.
+    public int GetSaveDice(string blight) =>
+        EffectiveBlight(blight) +
         (_upgrades?.TotalSaveDice(UpgradeOwnerId, blight) ?? 0) +
         AuraSaveBonus;
 
@@ -187,6 +197,17 @@ public partial class EnemyUnit : CharacterBody2D
 
     public override void _PhysicsProcess(double delta)
     {
+        // AC runs normally (the book's rule): it follows the
+        // stats on the block as they grow. The Seraph Engine's
+        // block rides on Hardiness and Brawn, not Speed.
+        if (Combat is not null && Archetype is not null)
+        {
+            Combat.BlightArmorAdjustment = Archetype.Id == "seraphEngine"
+                ? (EffectiveBlight("hardiness") - Archetype.Blights.GetValue("hardiness"))
+                    + (EffectiveBlight("brawn") - Archetype.Blights.GetValue("brawn"))
+                : EffectiveBlight("speed") - Archetype.Blights.GetValue("speed");
+        }
+
         if (ToHitPenaltySeconds > 0d)
         {
             ToHitPenaltySeconds -= delta;

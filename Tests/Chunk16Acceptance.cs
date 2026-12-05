@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Lair.Data;
+
+namespace Lair.Tests;
+
+// Acceptance for Box 11a + the first content: the Upgrades panel (tabs,
+// sub-tabs, buy rows; opening it pauses the run), the Raise dropdown,
+// the upgrade engine (gates on the owner's own BLIGHTs, the sequential
+// purchases law multiplying gates, costs climbing at 2.5x, the BLIGHT
+// raise ladder), the Warrior tree's effect on real attacks, the Mana
+// tree (pool growth, Mana on Kill, regeneration), and permanence —
+// purchases and the Pile survive a restart.
+public partial class Chunk16Acceptance : Node
+{
+    private const string GameScenePath = "res://Scenes/Game.tscn";
+    private const string PassMarker = "CHUNK_16_ACCEPTANCE_PASS";
+
+    private static int _phase;
+    private static int _bonesAtRestart;
+
+    private bool _finished;
+    private bool _failed;
+
+    private sealed class ScriptedDice : DiceRoller
+    {
+        private readonly Queue<int> _results = new();
+        public void Script(params int[] results)
+        {
+            foreach (int result in results)
+            {
+                _results.Enqueue(result);
+            }
+        }
+
+        public override int Roll(int sides)
+        {
+            if (sides != CombatResolver.DieSides || _results.Count == 0)
+            {
+                throw new InvalidOperationException("Unexpected dice roll.");
+            }
+
+            return _results.Dequeue();
+        }
+    }
+
+    public override void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        _ = _phase == 0 ? RunMainPhase() : RunRestartPhase();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_finished && !_failed)
+        {
+            GetTree().Quit();
+        }
+    }
+
+    private async Task RunMainPhase()
+    {
+        try
+        {
+            GameRunController game = await InstantiateGame();
+            EconomyTracker economy = game.Economy!;
+            UpgradeTracker tracker = game.Upgrades!;
+            FriendlyDirector friendlyDirector = game.GetNode<FriendlyDirector>("World/FriendlyDirector");
+            EnemyDirector enemyDirector = game.GetNode<EnemyDirector>("World/EnemyDirector");
+            game.SetProcess(false);
+            enemyDirector.SetProcess(false);
+            friendlyDirector.SetProcess(false);
+            game.GetNode<ProductionDirector>("World/ProductionDirector").SetProcess(false);
+            game.GetNode<RatDirector>("World/RatDirector").SetProcess(false);
+
+            // --- The catalog: the three Lesser trees and the Mana tree. ---
+            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 57,
+                $"The catalog must carry 57 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
+            Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 313,
+                "The BLIGHT raise ladder must match the Sheet (50, 125, 313...).");
+
+            // --- The panel: opens, pauses, shows his trees; closes, resumes. ---
+            RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
+            hud.OpenUpgradesPanel();
+            Require(GetTree().Paused, "Opening the Upgrades panel must pause the run.");
+            List<Button> buttons = [];
+            List<Label> labels = [];
+            CollectControls(hud, buttons, labels);
+            Require(labels.Any(label => label.Text == "Deep Mana"),
+                "The panel's Necromancer tab must show the Mana tree (Deep Mana).");
+            Require(buttons.Any(button => button.Text == "Undead") && buttons.Any(button => button.Text == "Heaven"),
+                "The panel must carry the category tabs.");
+            Button closeButton = buttons.First(button => button.Text == "CLOSE");
+            closeButton.EmitSignal(Button.SignalName.Pressed);
+            Require(!GetTree().Paused, "Closing the panel must resume the run.");
+
+            // --- The Raise dropdown. ---
+            buttons.Clear();
+            labels.Clear();
+            CollectControls(hud, buttons, labels);
+            MenuButton raiseMenu = buttons.OfType<MenuButton>().First();
+            Require(raiseMenu.GetPopup().ItemCount >= 4 &&
+                    raiseMenu.GetPopup().GetItemText(0).StartsWith("Warrior", StringComparison.Ordinal),
+                "The raise control must be a dropdown whose first item is the Warrior.");
+
+            // --- Buying the Warrior's damage: gate, cost, effect. ---
+            economy.CreditCollectedBones(200000);
+            economy.CreditSoulsAndExperience(200000, 0);
+            int bonesBefore = economy.Bones;
+            int soulsBefore = economy.Souls;
+            Require(game.BuyUpgrade("warrior.damage"), "The first Increased Damage (Brawn 3, the Warrior has 3) must sell.");
+            Require(economy.Bones == bonesBefore - 100 && economy.Souls == soulsBefore - 40,
+                "Increased Damage must cost 100 bones and 40 souls.");
+            Require(!game.BuyUpgrade("warrior.damage"),
+                "The second purchase needs Brawn 6 by the sequential law (gate 3 x 2) — the Warrior has 3.");
+
+            // --- The BLIGHT ladder: three raises take the Warrior to Brawn 6. ---
+            bonesBefore = economy.Bones;
+            soulsBefore = economy.Souls;
+            Require(game.BuyBlightRaise("warriorSkeleton", "brawn"), "The first Brawn raise must sell.");
+            Require(economy.Bones == bonesBefore - 781 && economy.Souls == soulsBefore - 313,
+                "Raising Brawn from 3 must cost the ladder's 781 bones and 313 souls.");
+            Require(game.BuyBlightRaise("warriorSkeleton", "brawn") && game.BuyBlightRaise("warriorSkeleton", "brawn"),
+                "Two more Brawn raises must sell.");
+            Require(game.BlightValueOf("warriorSkeleton", "brawn") == 6,
+                $"The Warrior's working Brawn must be 6 after three raises; it is {game.BlightValueOf("warriorSkeleton", "brawn")}.");
+
+            bonesBefore = economy.Bones;
+            soulsBefore = economy.Souls;
+            Require(game.BuyUpgrade("warrior.damage"), "At Brawn 6 the second Increased Damage must sell.");
+            Require(economy.Bones == bonesBefore - 250 && economy.Souls == soulsBefore - 100,
+                "The second purchase must climb to 250 bones and 100 souls (2.5x).");
+            Require(tracker.CountOf("warrior.damage") == 2, "Two damage purchases must be recorded.");
+
+            // --- The effect on a real attack: 4 damage dice, bonus 6. ---
+            EnemyUnit angel = enemyDirector.SpawnArchetype("basicAngel", "skyDescent")!;
+            angel.Position = new Vector2(1200f, 376f);
+            angel.SetPhysicsProcess(false);
+            FriendlyUnit warrior = friendlyDirector.SpawnArchetype("warriorSkeleton")!;
+            warrior.SetPhysicsProcess(false);
+            ScriptedDice warriorDice = new();
+            warrior.Combat.Dice = warriorDice;
+            warriorDice.Script(10, 6, 6, 6, 6);
+            warrior.PerformWeaponAttack(angel);
+            Require(angel.CurrentHealth == 30,
+                $"Four damage dice (2 + 2 bought) rolling 6s + Brawn 6 must deal 30; the angel is at {angel.CurrentHealth}.");
+
+            // --- Gate refusal: the Spearguard's capstone needs Brawn 10. ---
+            Require(!game.BuyUpgrade("spearguard.lastThrow"),
+                "Last Throw (Brawn 10) must refuse the Spearguard's Brawn 3.");
+
+            // --- The Mana tree: trait points, pool growth, kill returns. ---
+            economy.CreditSoulsAndExperience(0, 1000);
+            Require(economy.Level == 1 && economy.TraitPoints == 3,
+                $"Level 1 must grant 3 trait points; level {economy.Level}, points {economy.TraitPoints}.");
+            Require(game.BuyUpgrade("necro.deepMana"), "Deep Mana (Intellect 2; he has 4) must sell for 1 trait point.");
+            Require(game.Necromancer!.MaximumMana == 40,
+                $"Deep Mana must grow the pool to 40; it is {game.Necromancer.MaximumMana}.");
+            Require(game.BuyUpgrade("necro.manaRegen"),
+                "Mana Regeneration (requiring Deep Mana) must sell.");
+
+            // The attack dummy dies before Mana on Kill is bought, so
+            // its death cannot muddy the casting counts below.
+            angel.TakeDamage(99999);
+            EnemyUnit god = enemyDirector.SpawnArchetype("god", "skyDescent")!;
+            god.Position = new Vector2(1400f, 376f);
+            god.SetPhysicsProcess(false);
+            Require(game.Necromancer.TryCastSoulBlast(enemyDirector.ActiveEnemies), "Soul Blast must cast at the god-sized target.");
+            Require(game.Necromancer.Mana == 10,
+                $"Soul Blast must leave 10 of 40 Mana; he has {game.Necromancer.Mana}.");
+            Require(game.BuyUpgrade("necro.manaOnKill"),
+                "Mana on Kill (requiring Deep Mana) must sell.");
+            Require(economy.TraitPoints == 0, "Three trait points must be spent.");
+            EnemyUnit second = enemyDirector.SpawnArchetype("basicAngel", "skyDescent")!;
+            second.SetPhysicsProcess(false);
+            second.TakeDamage(99999);
+            Require(game.Necromancer.Mana == 11,
+                $"Mana on Kill must return 1 Mana for the kill; he has {game.Necromancer.Mana}.");
+            game._Process(5.0d);
+            Require(game.Necromancer.Mana == 12,
+                $"Mana Regeneration must return 1 Mana after five seconds; he has {game.Necromancer.Mana}.");
+
+            // --- Permanence is proven by the restart phase. ---
+            _bonesAtRestart = economy.Bones;
+            _phase = 1;
+            game.RestartRun();
+        }
+        catch (Exception exception)
+        {
+            Fail($"Unhandled exception: {exception}");
+        }
+    }
+
+    private async Task RunRestartPhase()
+    {
+        try
+        {
+            GameRunController game = await InstantiateGame();
+            Require(game.Upgrades!.CountOf("warrior.damage") == 2,
+                "Purchases must survive the restart.");
+            Require(game.Economy!.Bones >= _bonesAtRestart,
+                $"The Pile must carry over (had {_bonesAtRestart}, now {game.Economy.Bones}).");
+            Require(game.Necromancer!.MaximumMana == 40,
+                $"The grown Mana pool must re-apply on the new run; it is {game.Necromancer.MaximumMana}.");
+
+            _finished = true;
+            GD.Print(PassMarker);
+        }
+        catch (Exception exception)
+        {
+            Fail($"Unhandled exception: {exception}");
+        }
+    }
+
+    private async Task<GameRunController> InstantiateGame()
+    {
+        PackedScene scene = GD.Load<PackedScene>(GameScenePath);
+        GameRunController game = scene.Instantiate<GameRunController>();
+        AddChild(game);
+        for (int frame = 0; frame < 3; frame++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+
+        return game;
+    }
+
+    private static void CollectControls(Node node, List<Button> buttons, List<Label> labels)
+    {
+        if (node is Button button)
+        {
+            buttons.Add(button);
+        }
+
+        if (node is Label label)
+        {
+            labels.Add(label);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectControls(child, buttons, labels);
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private void Fail(string message)
+    {
+        _failed = true;
+        GD.PushError($"CHUNK_16_ACCEPTANCE_FAIL: {message}");
+        GetTree().Quit(1);
+    }
+}

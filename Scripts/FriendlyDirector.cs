@@ -167,7 +167,8 @@ public partial class FriendlyDirector : Node
                 FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
                 FriendlyContainerNode.AddChild(unit);
                 Vector2 rallyPoint = FormationPoint(archetype, position.Y);
-                unit.Initialize(archetype, position, rallyPoint);
+                unit.Initialize(archetype, position, rallyPoint, RunControllerNode.Upgrades);
+                unit.EnemySource = () => _livingEnemies;
                 unit.SetHealthForRevival(Math.Max(1, (int)Math.Round(archetype.MaximumHealth * healthFraction)));
                 unit.Died += OnFriendlyDied;
                 _activeUnits.Add(unit);
@@ -187,7 +188,8 @@ public partial class FriendlyDirector : Node
         FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
         FriendlyContainerNode.AddChild(unit);
         Vector2 rallyPoint = FormationPoint(archetype, null);
-        unit.Initialize(archetype, spawnPoint + jitter, rallyPoint);
+        unit.Initialize(archetype, spawnPoint + jitter, rallyPoint, RunControllerNode.Upgrades);
+        unit.EnemySource = () => _livingEnemies;
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
         RunControllerNode.SoulDensity.RegisterUndead();
@@ -261,6 +263,33 @@ public partial class FriendlyDirector : Node
 
     private void OnFriendlyDied(FriendlyUnit unit)
     {
+        // Last Throw (the Spearguard's capstone): as he falls, he throws
+        // his spear at an enemy within 30 feet for normal damage.
+        if (unit.Archetype is not null && (RunControllerNode.Upgrades?.HasSpecial(unit.Archetype.Id, "lastThrow") ?? false))
+        {
+            EnemyUnit? nearest = null;
+            float nearestDistance = float.MaxValue;
+            foreach (EnemyUnit enemy in _livingEnemies)
+            {
+                if (enemy.IsDead)
+                {
+                    continue;
+                }
+
+                float distance = enemy.GlobalPosition.DistanceTo(unit.GlobalPosition);
+                if (distance <= WorldScale.FeetToPixels(30f) && distance < nearestDistance)
+                {
+                    nearest = enemy;
+                    nearestDistance = distance;
+                }
+            }
+
+            if (nearest is not null)
+            {
+                unit.PerformWeaponAttack(nearest, ignoreActionPointCost: true);
+            }
+        }
+
         unit.Died -= OnFriendlyDied;
         _activeUnits.Remove(unit);
         if (unit.Archetype is not null)

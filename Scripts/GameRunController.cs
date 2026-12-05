@@ -18,6 +18,10 @@ public partial class GameRunController : Node
     [Export(PropertyHint.File, "*.json")]
     private string NecromancerPath = string.Empty;
 
+    [Export(PropertyHint.File, "*.json")]
+    private string UpgradesPath = string.Empty;
+
+    private double _manaRegenTimer;
     private int _selectedSpeedIndex = -1;
     private bool _inputEnabled;
     private EnemyDirector? _enemyDirector;
@@ -42,6 +46,8 @@ public partial class GameRunController : Node
     private Battlefield? _battlefield;
     public ProductionDirector? Production { get; private set; }
     public DefenseDirector? Defense { get; private set; }
+    public UpgradeCatalogDefinition? UpgradeCatalog { get; private set; }
+    public UpgradeTracker? Upgrades { get; private set; }
 
     // Lets tests (and later debug tooling) shorten a run without touching the
     // shipped settings; null means the settings file's duration rules.
@@ -104,6 +110,20 @@ public partial class GameRunController : Node
         Production = GetNodeOrNull<ProductionDirector>("World/ProductionDirector");
         Defense = GetNodeOrNull<DefenseDirector>("World/DefenseDirector");
 
+        UpgradeConfigurationLoadResult upgradeResult = UpgradeConfigurationLoader.Load(UpgradesPath);
+        if (!upgradeResult.IsValid)
+        {
+            foreach (string error in upgradeResult.Errors)
+            {
+                GD.PushError(error);
+            }
+
+            return;
+        }
+
+        UpgradeCatalog = upgradeResult.Definition!;
+        Upgrades = new UpgradeTracker(UpgradeCatalog);
+
         _battlefield = GetNodeOrNull<Battlefield>("World/Battlefield");
 
         NecromancerDefinitionLoadResult necromancerResult = NecromancerDefinitionLoader.Load(NecromancerPath);
@@ -112,6 +132,13 @@ public partial class GameRunController : Node
         {
             Necromancer = new Necromancer(necromancerResult.Definition!);
             Necromancer.BindWorld(GetNode("World"));
+            // Bought Mana is permanent: re-apply the pool growth to the
+            // fresh Necromancer every run.
+            int manaBonus = Upgrades?.TotalEffect("necromancer", "manaMax") ?? 0;
+            if (manaBonus > 0)
+            {
+                Necromancer.GrowMaximumMana(manaBonus);
+            }
             necromancerLuck = Necromancer.Luck;
             GetNodeOrNull<WallIntegrityController>("World/WallIntegrityController")?.BindNecromancer(Necromancer);
         }
@@ -124,6 +151,7 @@ public partial class GameRunController : Node
         if (economyResult.IsValid)
         {
             Economy = new EconomyTracker(economyResult.Definition!, necromancerLuck);
+            SessionProgress.RestoreEconomy(Economy);
         }
         else
         {
@@ -142,6 +170,18 @@ public partial class GameRunController : Node
         {
             ElapsedRunTimeSeconds += delta;
             Necromancer?.Process(delta, _enemyDirector?.ActiveEnemies ?? []);
+            // Mana Regeneration (his Mana tree): each purchase returns
+            // 1 Mana every five seconds.
+            int manaRegen = Upgrades?.TotalEffect("necromancer", "manaRegen") ?? 0;
+            if (manaRegen > 0 && Necromancer is not null)
+            {
+                _manaRegenTimer += delta;
+                while (_manaRegenTimer >= 5d)
+                {
+                    _manaRegenTimer -= 5d;
+                    Necromancer.RestoreMana(manaRegen);
+                }
+            }
             if (!GodHasArrived && ElapsedRunTimeSeconds >= RunDurationSeconds)
             {
                 if (_enemyDirector is null ||
@@ -156,6 +196,12 @@ public partial class GameRunController : Node
 
     private void OnEnemyDied(EnemyUnit unit)
     {
+        int manaOnKill = Upgrades?.TotalEffect("necromancer", "manaOnKill") ?? 0;
+        if (manaOnKill > 0)
+        {
+            Necromancer?.RestoreMana(manaOnKill);
+        }
+
         if (unit.Archetype is not null)
         {
             Economy?.CreditSoulsAndExperience(unit.Archetype.SoulDrop, unit.Archetype.XpDrop);
@@ -219,6 +265,17 @@ public partial class GameRunController : Node
 
     private void OnFriendlyDied(FriendlyUnit unit)
     {
+        // Death Tithe: when one of his skeletons is destroyed, roll
+        // d12 + Luck; for every full 12 in the total, regain 1 Mana.
+        if (Necromancer is not null && (Upgrades?.TotalEffect("necromancer", "deathTithe") ?? 0) > 0)
+        {
+            int total = Necromancer.Dice.Roll(CombatResolver.DieSides) + Necromancer.Luck;
+            if (total >= 12)
+            {
+                Necromancer.RestoreMana(total / 12);
+            }
+        }
+
         if (unit.Archetype is not null)
         {
             int salvage = unit.Archetype.BoneCost / 2;
@@ -229,8 +286,149 @@ public partial class GameRunController : Node
         }
     }
 
+    // Buying from the catalog (Box 11): the gate is checked against
+    // the owner's own BLIGHTs (or his, where the class law says so),
+    // repeat purchases climb in cost and gate, and payment is bones
+    // and souls — or trait points for his own trees.
+    public bool BuyUpgrade(string upgradeId)
+    {
+        if (Upgrades is null || UpgradeCatalog is null || Economy is null || Necromancer is null)
+        {
+            return false;
+        }
+
+        UpgradeDefinition? upgrade = UpgradeCatalog.Upgrades.FirstOrDefault(item => item.Id == upgradeId);
+        if (upgrade is null || Upgrades.CountOf(upgradeId) >= upgrade.MaxPurchases)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(upgrade.RequiresUpgrade) && Upgrades.CountOf(upgrade.RequiresUpgrade) == 0)
+        {
+            return false;
+        }
+
+        int gate = Upgrades.EffectiveGate(upgrade);
+        if (gate > 0 && GateSubjectValue(upgrade) < gate)
+        {
+            return false;
+        }
+
+        (int bones, int souls, int traitPoints) = Upgrades.NextCost(upgrade);
+        bool paid = traitPoints > 0
+            ? Economy.TrySpendTraitPoints(traitPoints)
+            : Economy.TrySpend(bones, souls);
+        if (!paid)
+        {
+            return false;
+        }
+
+        Upgrades.RecordPurchase(upgradeId);
+        if (upgrade.Effect == "manaMax")
+        {
+            Necromancer.GrowMaximumMana(upgrade.Amount);
+        }
+
+        return true;
+    }
+
+    // The same checks BuyUpgrade makes, without buying — the panel
+    // greys its buttons honestly and says why.
+    public bool BuyUpgradePreview(UpgradeDefinition upgrade, out string reason)
+    {
+        reason = string.Empty;
+        if (Upgrades is null || Economy is null || Necromancer is null)
+        {
+            reason = "Unavailable.";
+            return false;
+        }
+
+        if (Upgrades.CountOf(upgrade.Id) >= upgrade.MaxPurchases)
+        {
+            reason = "Maxed.";
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(upgrade.RequiresUpgrade) && Upgrades.CountOf(upgrade.RequiresUpgrade) == 0)
+        {
+            reason = "Locked.";
+            return false;
+        }
+
+        int gate = Upgrades.EffectiveGate(upgrade);
+        if (gate > 0 && GateSubjectValue(upgrade) < gate)
+        {
+            reason = $"Needs {upgrade.GateBlight} {gate}.";
+            return false;
+        }
+
+        (int bones, int souls, int traitPoints) = Upgrades.NextCost(upgrade);
+        bool afford = traitPoints > 0
+            ? Economy.TraitPoints >= traitPoints
+            : Economy.Bones >= bones && Economy.Souls >= souls;
+        if (!afford)
+        {
+            reason = "Cannot afford.";
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool BuyBlightRaise(string owner, string blight)
+    {
+        if (Upgrades is null || Economy is null)
+        {
+            return false;
+        }
+
+        int current = BlightValueOf(owner, blight);
+        (int bones, int souls) = Upgrades.BlightRaiseCost(current);
+        if (!Economy.TrySpend(bones, souls))
+        {
+            return false;
+        }
+
+        Upgrades.RecordBlightRaise(owner, blight);
+        return true;
+    }
+
+    // The working BLIGHT of an owner: his own for his trees, the
+    // creature's printed value plus its raises for creature trees.
+    public int BlightValueOf(string owner, string blight)
+    {
+        if (Necromancer is not null && owner == "necromancer")
+        {
+            return Necromancer.Blights.GetValue(blight);
+        }
+
+        FriendlyArchetypeDefinition? archetype = _friendlyDirector?.Configuration?.Friendlies
+            .FirstOrDefault(item => item.Id == owner);
+        if (archetype is not null)
+        {
+            return archetype.Blights.GetValue(blight) + (Upgrades?.BlightRaiseCount(owner, blight) ?? 0);
+        }
+
+        return 0;
+    }
+
+    private int GateSubjectValue(UpgradeDefinition upgrade)
+    {
+        if (upgrade.GateOnNecromancer || upgrade.Owner == "necromancer")
+        {
+            return Necromancer?.Blights.GetValue(upgrade.GateBlight) ?? 0;
+        }
+
+        return BlightValueOf(upgrade.Owner, upgrade.GateBlight);
+    }
+
     public override void _ExitTree()
     {
+        if (Economy is not null)
+        {
+            SessionProgress.SaveEconomy(Economy);
+        }
+
         SoulDensity.ScaleChanged -= OnSoulDensityScaleChanged;
         if (_enemyDirector is not null && GodotObject.IsInstanceValid(_enemyDirector))
         {

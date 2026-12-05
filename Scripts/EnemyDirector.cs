@@ -59,7 +59,7 @@ public partial class EnemyDirector : Node
             BattlefieldNode.Definition,
             archetype.BodyRadius,
             position.Y);
-        Vector2 destination = new(targetPoint.X, targetPoint.Y);
+        Vector2 destination = new(targetPoint.X + HoverOffset(archetype), targetPoint.Y);
         EnemyUnit unit = EnemyUnitScene.Instantiate<EnemyUnit>();
         unit.Name = $"{archetype.Id}_{_nextEnemyNumber:D4}";
         _nextEnemyNumber++;
@@ -74,6 +74,7 @@ public partial class EnemyDirector : Node
             return null;
         }
 
+        unit.ArchetypeResolver = id => _archetypes.GetValueOrDefault(id);
         _activeEnemies.Add(unit);
         unit.ReachedWall += OnEnemyReachedWall;
         unit.Died += OnEnemyDied;
@@ -82,6 +83,15 @@ public partial class EnemyDirector : Node
         EnemySpawned?.Invoke(unit);
         return unit;
     }
+
+    // The Vanguard and the Sky Tyrant never touch the Wall: they
+    // hover at the reach of their weapons and pelt the Lair.
+    private static float HoverOffset(EnemyArchetypeDefinition archetype) => archetype.Id switch
+    {
+        "seraphVanguard" => WorldScale.FeetToPixels(120f),
+        "caelumach" => WorldScale.FeetToPixels(80f),
+        _ => 0f
+    };
     public Node2D EnemyContainer => EnemyContainerNode;
     public bool IsInitialized => _initialized;
 
@@ -165,7 +175,8 @@ public partial class EnemyDirector : Node
         }
 
         EnemySpawnScheduleEntryDefinition entry = new() { ArchetypeId = archetypeId, SourceId = sourceId };
-        return TrySpawnEntry(entry) ? _activeEnemies[^1] : null;
+        int before = _activeEnemies.Count;
+        return TrySpawnEntry(entry) && _activeEnemies.Count > before ? _activeEnemies[before] : null;
     }
 
     public bool TryResolveEntryOrigin(string sourceId, string routeId, out Vector2 origin)
@@ -316,7 +327,7 @@ public partial class EnemyDirector : Node
                 BattlefieldNode.Definition,
                 archetype.BodyRadius,
                 landingY);
-            Vector2 destination = new(targetPoint.X, targetPoint.Y);
+            Vector2 destination = new(targetPoint.X + HoverOffset(archetype), targetPoint.Y);
             EnemyUnit unit = EnemyUnitScene.Instantiate<EnemyUnit>();
             unit.Name = $"{archetype.Id}_{_nextEnemyNumber:D4}";
             _nextEnemyNumber++;
@@ -340,6 +351,7 @@ public partial class EnemyDirector : Node
             }
 
             _routeCursors[source.Id] = (routeIndex + 1) % source.Routes.Length;
+            unit.ArchetypeResolver = id => _archetypes.GetValueOrDefault(id);
             _activeEnemies.Add(unit);
             unit.ReachedWall += OnEnemyReachedWall;
             unit.Died += OnEnemyDied;

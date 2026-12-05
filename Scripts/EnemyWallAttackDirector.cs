@@ -109,6 +109,14 @@ public partial class EnemyWallAttackDirector : Node
     // the Necromancer's Brawn.
     private bool ResolveWallAttack(EnemyUnit unit)
     {
+        // The Cherubic Ram does not attack the Wall. He BECOMES the
+        // attack: his whole remaining Health, thrown at it at once.
+        if (unit.ArchetypeId == "cherubicRam")
+        {
+            ResolveRamImpact(unit);
+            return false;
+        }
+
         EnemyAttackDefinition? attackProfile = unit.Archetype?.Attack;
         if (WallControllerNode.Combat is null || attackProfile is null || attackProfile.DamageDice <= 0)
         {
@@ -151,6 +159,30 @@ public partial class EnemyWallAttackDirector : Node
             result.DamageDealt,
             previousIntegrity - WallControllerNode.CurrentIntegrity));
         return true;
+    }
+
+    // Impact damage: (current Health / 10, rounded down) d12 +
+    // Speed. Greater Mass fattens the count, Heaven's Comet
+    // doubles the body he throws, and he is destroyed doing it.
+    private void ResolveRamImpact(EnemyUnit unit)
+    {
+        UpgradeTracker? upgrades = RunControllerNode.Upgrades;
+        int mass = upgrades?.TotalEffectFor("cherubicRam", "special", "greaterMass") ?? 0;
+        int effectiveHealth = unit.CurrentHealth + 10 * mass;
+        if (upgrades?.HasSpecial("cherubicRam", "heavensComet") ?? false)
+        {
+            effectiveHealth *= 2;
+        }
+
+        int dice = Math.Max(0, effectiveHealth / 10);
+        int damage = unit.Archetype?.Blights.Speed ?? 0;
+        for (int die = 0; die < dice; die++)
+        {
+            damage += unit.Combat.Dice.Roll(CombatResolver.DieSides);
+        }
+
+        WallControllerNode.TryApplyDamage(damage, unit.ArchetypeId);
+        unit.TakeDamage(int.MaxValue / 2);
     }
 
     private void OnEnemyReachedWall(EnemyUnit unit)

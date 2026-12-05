@@ -152,6 +152,28 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         }
     }
     public bool IsDead => MovementState == FriendlyMovementState.Dead;
+
+    // The Crow fights on the wing: grounded melee cannot reach her.
+    public bool Flying => _archetype?.Id == "crow";
+
+    public bool CanHitFlying =>
+        EffectiveRangeFeet > 10f || _archetype?.Id is "crow" or "banshee";
+
+    // Heaven's debuffs, refreshed by the behavior tick: damage the
+    // unit deals is cut by these while it stands in the auras.
+    public int ArbiterDamagePenalty { get; set; }
+    public int SentenceDamagePenalty { get; set; }
+
+    public void LoseActionPoints(int amount)
+    {
+        if (amount > 0)
+        {
+            Combat.DrainActionPoints(amount);
+        }
+    }
+
+    private int PenalizedDamage(int damage) =>
+        Math.Max(0, damage - ArbiterDamagePenalty - SentenceDamagePenalty);
     public Vector2 RallyPoint { get; private set; }
     public float BodyRadius => _archetype?.BodyRadius ?? 0f;
     public EnemyUnit? CurrentTarget =>
@@ -479,7 +501,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
                 if (damage > 0)
                 {
-                    grasp.Unit.TakeDamage(damage);
+                    grasp.Unit.TakeDamage(PenalizedDamage(damage));
                 }
             }
 
@@ -703,7 +725,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
         if (damage > 0)
         {
-            enemy.TakeDamage(damage);
+            enemy.TakeDamage(PenalizedDamage(damage));
         }
     }
 
@@ -761,11 +783,11 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
                 Combat.Dice, enemy.GetSaveDice("guts"), difficulty, potency);
             if (save.Passed)
             {
-                enemy.TakeDamage(damage / 2);
+                enemy.TakeDamage(PenalizedDamage(damage / 2));
             }
             else
             {
-                enemy.TakeDamage(damage);
+                enemy.TakeDamage(PenalizedDamage(damage));
                 enemy.Combat.DrainActionPoints(drain);
             }
         }
@@ -819,7 +841,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
                 continue;
             }
 
-            target.TakeDamage(result.DamageDealt);
+            target.TakeDamage(PenalizedDamage(result.DamageDealt));
             if (!result.Hit)
             {
                 continue;
@@ -843,7 +865,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
                     if (!other.IsDead && !ReferenceEquals(other, target) &&
                         other.GlobalPosition.DistanceTo(target.GlobalPosition) <= WorldScale.FeetToPixels(5f))
                     {
-                        other.TakeDamage(result.DamageDealt);
+                        other.TakeDamage(PenalizedDamage(result.DamageDealt));
                     }
                 }
             }

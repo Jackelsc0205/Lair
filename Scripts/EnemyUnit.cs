@@ -96,7 +96,8 @@ public partial class EnemyUnit : CharacterBody2D
                 return baseDrop;
             }
 
-            int purchases = _upgrades.TotalPurchasesOf(_archetype.Id);
+            string owner = string.IsNullOrWhiteSpace(_archetype.UpgradeOwner) ? _archetype.Id : _archetype.UpgradeOwner;
+            int purchases = _upgrades.TotalPurchasesOf(owner);
             return (int)Math.Round(baseDrop * (1d + 0.2d * purchases));
         }
     }
@@ -105,8 +106,13 @@ public partial class EnemyUnit : CharacterBody2D
     // Saves roll the named BLIGHT off this creature's own block.
     public int GetSaveDice(string blight) =>
         (Archetype?.Blights.GetValue(blight) ?? 0) +
-        (_upgrades?.BlightRaiseCount(_archetype?.Id ?? string.Empty, blight) ?? 0) +
-        (_upgrades?.TotalSaveDice(_archetype?.Id ?? string.Empty, blight) ?? 0);
+        (_upgrades?.BlightRaiseCount(UpgradeOwnerId, blight) ?? 0) +
+        (_upgrades?.TotalSaveDice(UpgradeOwnerId, blight) ?? 0) +
+        AuraSaveBonus;
+
+    public string UpgradeOwnerId => _archetype is null
+        ? string.Empty
+        : string.IsNullOrWhiteSpace(_archetype.UpgradeOwner) ? _archetype.Id : _archetype.UpgradeOwner;
     public Combatant Combat { get; private set; } = null!;
     public ICombatTarget? EngagedTarget { get; private set; }
     public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget as GodotObject) && !EngagedTarget.IsDead;
@@ -129,30 +135,9 @@ public partial class EnemyUnit : CharacterBody2D
             throw new InvalidOperationException("EnemyUnit cannot be initialized more than once.");
         }
 
-        _archetype = archetype;
         _upgrades = upgrades;
-        string owner = archetype.Id;
-        int RaiseOf(string blight) => upgrades?.BlightRaiseCount(owner, blight) ?? 0;
-        int EffectOf(string effect) => upgrades?.TotalEffect(owner, effect) ?? 0;
-        _maximumHealth = archetype.MaximumHealth +
-            archetype.HealthPerHardiness * RaiseOf("hardiness") + EffectOf("health");
+        ApplyArchetype(archetype);
         _currentHealth = _maximumHealth;
-        Combat = new Combatant(
-            archetype.Armor + EffectOf("armor"),
-            archetype.MaximumActionPoints + EffectOf("actionPoints"),
-            archetype.Shield + EffectOf("shield"),
-            archetype.DamageReduction + EffectOf("damageReduction"),
-            archetype.Resistances);
-        if (archetype.Attack is not null)
-        {
-            string governing = archetype.Id == "ophanim" ? "intellect" : archetype.Attack.ReachFeet > 10f ? "guts" : "brawn";
-            _attackDice = archetype.Attack.DamageDice + EffectOf("damageDice");
-            _attackBonus = archetype.Attack.AttackBonus + RaiseOf(governing) + EffectOf("accuracy");
-            _attackCrit = archetype.Attack.CritDice + EffectOf("critDice");
-            _attackApCost = Math.Max(1, archetype.Attack.ActionPointCost + EffectOf("attackApCost"));
-            _attackIgnoresShield = upgrades?.HasSpecial(owner, "ignoreShield") ?? false;
-            _siegeDice = upgrades?.TotalEffectFor(owner, "special", "siegeDice") ?? 0;
-        }
         SourceId = sourceId;
         RouteId = routeId;
         Position = origin;
@@ -169,6 +154,12 @@ public partial class EnemyUnit : CharacterBody2D
             : EnemyMovementState.Traversing;
         FaceDestination();
         _initialized = true;
+        if (_pendingSetDamage > 0)
+        {
+            int setDamage = _pendingSetDamage;
+            _pendingSetDamage = 0;
+            TakeDamage(setDamage);
+        }
     }
 
     public override void _Ready()
@@ -313,6 +304,13 @@ public partial class EnemyUnit : CharacterBody2D
 
     private ICombatTarget? FindBlocker()
     {
+        // The Ram, the Vanguard, and the Sky Tyrant never stop to
+        // fight on the ground: the Lair is their only target.
+        if (_archetype!.Id is "cherubicRam" or "seraphVanguard" or "caelumach")
+        {
+            return null;
+        }
+
         EnemyAttackDefinition attack = _archetype!.Attack;
         float reach = attack is not null ? WorldScale.FeetToPixels(attack.ReachFeet) : 0f;
         ICombatTarget? nearest = null;
@@ -320,6 +318,12 @@ public partial class EnemyUnit : CharacterBody2D
         foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
         {
             if (node is not ICombatTarget target || target.IsDead || !IsInstanceValid(node))
+            {
+                continue;
+            }
+
+            // A grounded melee angel cannot reach a flying foe.
+            if (target is FriendlyUnit friendly && friendly.Flying && attack is not null && attack.ReachFeet <= 10f)
             {
                 continue;
             }
@@ -340,11 +344,21 @@ public partial class EnemyUnit : CharacterBody2D
 
     private ICombatTarget? FindAggroTarget()
     {
+        if (_archetype!.Id is "cherubicRam" or "seraphVanguard" or "caelumach")
+        {
+            return null;
+        }
+
         ICombatTarget? nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
         {
             if (node is not ICombatTarget target || target.IsDead || !IsInstanceValid(node))
+            {
+                continue;
+            }
+
+            if (target is FriendlyUnit friendly && friendly.Flying && _archetype.Attack is not null && _archetype.Attack.ReachFeet <= 10f)
             {
                 continue;
             }
@@ -374,9 +388,9 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         AttackProfile profile = new(
-            _attackBonus - ToHitPenalty,
-            _attackDice + (blocker is TowerUnit ? _siegeDice : 0),
-            attack.DamageBonus,
+            _attackBonus - ToHitPenalty - _setToHitPenalty,
+            Math.Max(0, _attackDice + AuraDamageDice - _setDamageDicePenalty) + (blocker is TowerUnit ? _siegeDice : 0),
+            attack.DamageBonus + AuraDamageBonus,
             _attackCrit,
             CombatResolver.DefaultCritThreshold,
             attack.DamageType,
@@ -385,6 +399,20 @@ public partial class EnemyUnit : CharacterBody2D
         if (result.DamageDealt > 0)
         {
             blocker.ApplyDamage(result.DamageDealt);
+            if (ArchangelSet == "fighter")
+            {
+                // Heaven's Arsenal: his attacks cleave — everything
+                // standing beside his target takes half.
+                foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
+                {
+                    if (node is ICombatTarget bystander && !bystander.IsDead &&
+                        !ReferenceEquals(bystander, blocker) &&
+                        bystander.GlobalPosition.DistanceTo(blocker.GlobalPosition) <= 35f)
+                    {
+                        bystander.ApplyDamage(result.DamageDealt / 2);
+                    }
+                }
+            }
         }
     }
 
@@ -457,6 +485,110 @@ public partial class EnemyUnit : CharacterBody2D
         }
     }
 
+    // The block this unit fights under, folded from its printed
+    // stats and its upgrade ledger. Omnivox re-folds mid-fight:
+    // when a crown breaks, the next one takes its place.
+    private void ApplyArchetype(EnemyArchetypeDefinition archetype)
+    {
+        _archetype = archetype;
+        string owner = string.IsNullOrWhiteSpace(archetype.UpgradeOwner) ? archetype.Id : archetype.UpgradeOwner;
+        int RaiseOf(string blight) => _upgrades?.BlightRaiseCount(owner, blight) ?? 0;
+        int EffectOf(string effect) => _upgrades?.TotalEffect(owner, effect) ?? 0;
+        _maximumHealth = archetype.MaximumHealth +
+            archetype.HealthPerHardiness * RaiseOf("hardiness") + EffectOf("health");
+        Combat = new Combatant(
+            archetype.Armor + EffectOf("armor"),
+            archetype.MaximumActionPoints + EffectOf("actionPoints"),
+            archetype.Shield + EffectOf("shield"),
+            archetype.DamageReduction + EffectOf("damageReduction"),
+            archetype.Resistances);
+        if (archetype.Attack is not null)
+        {
+            string governing = archetype.Id == "ophanim" ? "intellect" : archetype.Attack.ReachFeet > 10f ? "guts" : "brawn";
+            _attackDice = archetype.Attack.DamageDice + EffectOf("damageDice");
+            _attackBonus = archetype.Attack.AttackBonus + RaiseOf(governing) + EffectOf("accuracy");
+            _attackCrit = archetype.Attack.CritDice + EffectOf("critDice");
+            _attackApCost = Math.Max(1, archetype.Attack.ActionPointCost + EffectOf("attackApCost"));
+            _attackIgnoresShield = _upgrades?.HasSpecial(owner, "ignoreShield") ?? false;
+            _siegeDice = _upgrades?.TotalEffectFor(owner, "special", "siegeDice") ?? 0;
+        }
+
+        if (archetype.Id == "archangel")
+        {
+            RollEpicSet();
+        }
+    }
+
+    // The Archangel's epic set, rolled at spawn — unless Earthly
+    // Descent was bought, in which case he comes down plain.
+    public string ArchangelSet { get; private set; } = string.Empty;
+
+    private int _setToHitPenalty;
+    private int _setDamageDicePenalty;
+
+    private void RollEpicSet()
+    {
+        if (_upgrades?.HasSpecial("archangel", "earthlyDescent") ?? false)
+        {
+            return;
+        }
+
+        string[] sets = ["fighter", "caster", "summoner", "buffer", "debuffer"];
+        ArchangelSet = sets[Combat.Dice.Roll(sets.Length) - 1];
+        switch (ArchangelSet)
+        {
+            case "fighter":
+                _attackDice += 2;
+                Combat.AdjustMaximumActionPoints(4f);
+                Combat.BonusArmor -= 2;
+                break;
+            case "caster":
+            case "debuffer":
+                // Fragile Vessel / Frail Form: -150 Health.
+                _pendingSetDamage = 150;
+                break;
+            case "summoner":
+                _setToHitPenalty = 2;
+                break;
+            case "buffer":
+                _setDamageDicePenalty = 1;
+                break;
+        }
+    }
+
+    private int _pendingSetDamage;
+
+    // Test seam: force the set an Archangel carries.
+    public void ForceArchangelSet(string set)
+    {
+        ArchangelSet = set;
+        _setToHitPenalty = set == "summoner" ? 2 : 0;
+        _setDamageDicePenalty = set == "buffer" ? 1 : 0;
+    }
+
+    public bool Flying => _archetype?.Flying ?? false;
+    public int EffectiveDamageDice => _attackDice;
+    public int EffectiveAttackBonus => _attackBonus;
+
+    // Aura-granted strength, refreshed by the behavior tick.
+    public int AuraDamageBonus { get; set; }
+    public int AuraDamageDice { get; set; }
+    public int AuraSaveBonus { get; set; }
+
+    public void Heal(int amount)
+    {
+        if (IsDead || amount <= 0)
+        {
+            return;
+        }
+
+        _currentHealth = Math.Min(_maximumHealth, _currentHealth + amount);
+    }
+
+    // Resolves an archetype id to its definition (the enemy
+    // director lends its catalog at spawn).
+    public Func<string, EnemyArchetypeDefinition?>? ArchetypeResolver { get; set; }
+
     public int TakeDamage(int amount)
     {
         if (!_initialized || IsDead || amount <= 0)
@@ -464,8 +596,21 @@ public partial class EnemyUnit : CharacterBody2D
             return 0;
         }
 
-        int applied = Math.Min(amount * DamageTakenMultiplier, _currentHealth);
-        _currentHealth -= applied;
+        bool canTransform = !string.IsNullOrWhiteSpace(_archetype?.TransformsInto) && ArchetypeResolver is not null;
+        int incoming = amount * DamageTakenMultiplier;
+        int applied = canTransform ? incoming : Math.Min(incoming, _currentHealth);
+        _currentHealth -= incoming;
+        // The crown breaks; the next takes its place with the
+        // overflow carried into it — damage flows through his
+        // forms until the last one falls. He does not die yet.
+        while (_currentHealth <= 0 && !string.IsNullOrWhiteSpace(_archetype?.TransformsInto) &&
+            ArchetypeResolver?.Invoke(_archetype.TransformsInto) is { } nextForm)
+        {
+            int overflow = _currentHealth;
+            ApplyArchetype(nextForm);
+            _currentHealth = _maximumHealth + overflow;
+        }
+
         if (_currentHealth <= 0)
         {
             Die();

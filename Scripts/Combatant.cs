@@ -72,7 +72,16 @@ public sealed class Combatant
     // made with advantage (roll the to-hit die twice, take the higher).
     public bool AdvantageOnNextAttack { get; set; }
 
-    public DefenseProfile Defense => new(Armor, ShieldPoints, DamageReduction, _resistances);
+    // Aura-granted defense (the Inquisitor's warding, Harmoniax's
+    // chord): set by the angel behavior tick, folded in live.
+    public int BonusArmor { get; set; }
+    public int BonusDamageReduction { get; set; }
+
+    public DefenseProfile Defense => new(
+        Math.Max(0, Armor + BonusArmor),
+        ShieldPoints,
+        Math.Max(0, DamageReduction + BonusDamageReduction),
+        _resistances);
 
     public void Regenerate(double delta)
     {

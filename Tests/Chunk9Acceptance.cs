@@ -93,12 +93,9 @@ public partial class Chunk9Acceptance : Node
 
     private async Task<EnemyUnit> SpawnAngel(EnemyDirector enemyDirector)
     {
-        TaskCompletionSource<EnemyUnit> spawned = new();
-        void OnSpawned(EnemyUnit unit) => spawned.TrySetResult(unit);
-        enemyDirector.EnemySpawned += OnSpawned;
-        enemyDirector._Process(2d);
-        EnemyUnit angel = await spawned.Task;
-        enemyDirector.EnemySpawned -= OnSpawned;
+        await Task.CompletedTask;
+        EnemyUnit angel = enemyDirector.SpawnArchetype("basicAngel", "skyDescent")
+            ?? throw new InvalidOperationException("EnemyDirector did not spawn an angel for the descent test.");
 
         Require(angel.EntryWaypoint is not null, "Spawned angel did not begin descending.");
         angel.GlobalPosition = angel.EntryWaypoint!.Value;

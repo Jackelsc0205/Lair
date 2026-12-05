@@ -160,7 +160,15 @@ public partial class EnemyDirector : Node
             return false;
         }
 
-        EnemySpawnScheduleEntryDefinition[] sequence = SpawnPlan.Schedule.Sequence;
+        // The active phase's roster rules the hour (Rahl's
+        // progression, 2026-12-04): kinds join the war as it ages,
+        // and the early kinds never stop coming.
+        EnemySpawnScheduleEntryDefinition[] sequence = ActivePhase()?.Sequence ?? [];
+        if (sequence.Length == 0)
+        {
+            sequence = SpawnPlan.Schedule.Sequence;
+        }
+
         for (int attempt = 0; attempt < sequence.Length; attempt++)
         {
             EnemySpawnScheduleEntryDefinition entry = sequence[_scheduleCursor];

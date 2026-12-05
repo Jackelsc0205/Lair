@@ -172,6 +172,22 @@ public sealed class UpgradeTracker
         return total;
     }
 
+    // A spell unlocks the first time anything in its tree is bought
+    // (Rahl's ruling, 2026-12-04) — for the Necromancer's trees and
+    // the Acolyte's alike.
+    public bool HasAnyPurchaseInTree(string owner, string tree)
+    {
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Owner == owner && upgrade.Tree == tree && CountOf(upgrade.Id) > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool HasUnlock(string archetypeId)
     {
         foreach (UpgradeDefinition upgrade in _catalog.Upgrades)

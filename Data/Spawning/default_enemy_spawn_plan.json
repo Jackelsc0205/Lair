@@ -1,112 +1,320 @@
 {
-  "schemaVersion": 3,
-  "schedule": {
-    "initialDelaySeconds": 1,
-    "intervalSeconds": 2,
-    "maxActive": 12,
+ "schemaVersion": 3,
+ "schedule": {
+  "initialDelaySeconds": 1,
+  "intervalSeconds": 2,
+  "maxActive": 12,
+  "sequence": [
+   {
+    "archetypeId": "basicAngel",
+    "sourceId": "skyDescent"
+   }
+  ],
+  "phases": [
+   {
+    "startSeconds": 0,
+    "intervalSeconds": 1.0,
+    "maxActive": 24,
     "sequence": [
-      {
-        "archetypeId": "basicAngel",
-        "sourceId": "skyDescent"
-      }
-    ],
-    "phases": [
-      {
-        "startSeconds": 0,
-        "intervalSeconds": 1.0,
-        "maxActive": 24
-      },
-      {
-        "startSeconds": 240,
-        "intervalSeconds": 0.6,
-        "maxActive": 48
-      },
-      {
-        "startSeconds": 480,
-        "intervalSeconds": 0.35,
-        "maxActive": 72
-      },
-      {
-        "startSeconds": 720,
-        "intervalSeconds": 0.22,
-        "maxActive": 96
-      }
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     }
     ]
-  },
-  "entrySources": [
+   },
+   {
+    "startSeconds": 90,
+    "intervalSeconds": 0.85,
+    "maxActive": 32,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     }
+    ]
+   },
+   {
+    "startSeconds": 240,
+    "intervalSeconds": 0.6,
+    "maxActive": 48,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "crusader",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "cherubicRam",
+      "sourceId": "skyDescent"
+     }
+    ]
+   },
+   {
+    "startSeconds": 420,
+    "intervalSeconds": 0.45,
+    "maxActive": 60,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "crusader",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "seraphEngine",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "seraphVanguard",
+      "sourceId": "skyDescent"
+     }
+    ]
+   },
+   {
+    "startSeconds": 600,
+    "intervalSeconds": 0.35,
+    "maxActive": 72,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "crusader",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "virtueLightbow",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "dominionPriest",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     }
+    ]
+   },
+   {
+    "startSeconds": 780,
+    "intervalSeconds": 0.28,
+    "maxActive": 84,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "ophanim",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "crusader",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "virtueLightbow",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     }
+    ]
+   },
+   {
+    "startSeconds": 960,
+    "intervalSeconds": 0.22,
+    "maxActive": 96,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "crusader",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "throneArbiter",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "ophanim",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "dominionPriest",
+      "sourceId": "skyDescent"
+     }
+    ]
+   },
+   {
+    "startSeconds": 1080,
+    "intervalSeconds": 0.18,
+    "maxActive": 110,
+    "sequence": [
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "archangel",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "crusader",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "ophanim",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "inquisitor",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "cultist",
+      "sourceId": "easternApproach"
+     },
+     {
+      "archetypeId": "virtueLightbow",
+      "sourceId": "skyDescent"
+     },
+     {
+      "archetypeId": "throneArbiter",
+      "sourceId": "skyDescent"
+     }
+    ]
+   }
+  ]
+ },
+ "entrySources": [
+  {
+   "id": "skyDescent",
+   "kind": "descent",
+   "offscreenOffset": 96,
+   "routes": [
     {
-      "id": "skyDescent",
-      "kind": "descent",
-      "offscreenOffset": 96,
-      "routes": [
-        {
-          "id": "lane01",
-          "verticalFraction": 0.08
-        },
-        {
-          "id": "lane02",
-          "verticalFraction": 0.16
-        },
-        {
-          "id": "lane03",
-          "verticalFraction": 0.24
-        },
-        {
-          "id": "lane04",
-          "verticalFraction": 0.32
-        },
-        {
-          "id": "lane05",
-          "verticalFraction": 0.4
-        },
-        {
-          "id": "lane06",
-          "verticalFraction": 0.48
-        },
-        {
-          "id": "lane07",
-          "verticalFraction": 0.56
-        },
-        {
-          "id": "lane08",
-          "verticalFraction": 0.64
-        },
-        {
-          "id": "lane09",
-          "verticalFraction": 0.72
-        },
-        {
-          "id": "lane10",
-          "verticalFraction": 0.8
-        },
-        {
-          "id": "lane11",
-          "verticalFraction": 0.88
-        },
-        {
-          "id": "lane12",
-          "verticalFraction": 0.92
-        }
-      ]
+     "id": "lane01",
+     "verticalFraction": 0.08
     },
     {
-      "id": "easternApproach",
-      "kind": "eastBoundary",
-      "offscreenOffset": 96,
-      "routes": [
-        {
-          "id": "north",
-          "verticalFraction": 0.2
-        },
-        {
-          "id": "center",
-          "verticalFraction": 0.5
-        },
-        {
-          "id": "south",
-          "verticalFraction": 0.8
-        }
-      ]
+     "id": "lane02",
+     "verticalFraction": 0.16
+    },
+    {
+     "id": "lane03",
+     "verticalFraction": 0.24
+    },
+    {
+     "id": "lane04",
+     "verticalFraction": 0.32
+    },
+    {
+     "id": "lane05",
+     "verticalFraction": 0.4
+    },
+    {
+     "id": "lane06",
+     "verticalFraction": 0.48
+    },
+    {
+     "id": "lane07",
+     "verticalFraction": 0.56
+    },
+    {
+     "id": "lane08",
+     "verticalFraction": 0.64
+    },
+    {
+     "id": "lane09",
+     "verticalFraction": 0.72
+    },
+    {
+     "id": "lane10",
+     "verticalFraction": 0.8
+    },
+    {
+     "id": "lane11",
+     "verticalFraction": 0.88
+    },
+    {
+     "id": "lane12",
+     "verticalFraction": 0.92
     }
-  ]
+   ]
+  },
+  {
+   "id": "easternApproach",
+   "kind": "eastBoundary",
+   "offscreenOffset": 96,
+   "routes": [
+    {
+     "id": "north",
+     "verticalFraction": 0.2
+    },
+    {
+     "id": "center",
+     "verticalFraction": 0.5
+    },
+    {
+     "id": "south",
+     "verticalFraction": 0.8
+    }
+   ]
+  }
+ ]
 }

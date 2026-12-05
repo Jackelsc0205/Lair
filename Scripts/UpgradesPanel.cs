@@ -7,18 +7,20 @@ using Lair.Data;
 namespace Lair;
 
 // The Upgrades panel (Box 11a): one button opens it, opening it pauses
-// the run, and everything purchasable lives inside — tabs down the
-// side for whose upgrades they are (the Necromancer, the Undead, the
-// Defenses, the Mine, Heaven), sub-tabs for each tree or creature,
-// and a buy row for every entry with its gate, its cost, and how many
-// are owned. The main screen keeps only the fight.
+// the run, and everything purchasable lives inside — tabs across the
+// top for whose upgrades they are (the Necromancer, the Undead, the
+// Defenses, the Mine, Heaven), wrapping chips for each tree or
+// creature under them, and a buy row for every entry with its gate,
+// its cost, and how many are owned. The main screen keeps only the
+// fight.
 public partial class UpgradesPanel : PanelContainer
 {
     private static readonly string[] Blights =
         ["brawn", "luck", "intellect", "guts", "hardiness", "tact", "speed"];
 
     private GameRunController? _game;
-    private VBoxContainer _groups = null!;
+    private HFlowContainer _groups = null!;
+    private readonly ButtonGroup _groupChips = new();
     private VBoxContainer _entries = null!;
     private ScrollContainer _scroll = null!;
     private readonly Dictionary<string, Button> _categoryTabs = [];
@@ -167,26 +169,31 @@ public partial class UpgradesPanel : PanelContainer
 
         root.AddChild(tabs);
 
-        HBoxContainer body = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 10);
-        root.AddChild(body);
-
-        // The groups rail rides in its own scroll: a long list
-        // of trees must never stretch the panel past the
-        // window — the panel stays put and the ENTRIES scroll.
-        _groups = new VBoxContainer();
-        _groups.AddThemeConstantOverride("separation", 4);
-        ScrollContainer groupScroll = new() { Name = "GroupScroll" };
+        // The groups are CHIPS that wrap under the tabs — every
+        // tree and creature on show at once, each one a direct
+        // tap. They used to ride in a scrolling rail down the
+        // left side, and the rail collapsed: a ScrollContainer
+        // reports no minimum width of its own, so the row gave
+        // it ZERO width and clipped every button out of sight
+        // and out of reach (playtest, 2026-12-05 — Rahl could
+        // see only the first page of every tab). No scroll, no
+        // hiding: what is on the panel can be tapped.
+        _groups = new HFlowContainer { Name = "GroupFlow" };
+        _groups.AddThemeConstantOverride("h_separation", 6);
+        _groups.AddThemeConstantOverride("v_separation", 6);
         _groups.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        groupScroll.AddChild(_groups);
-        body.AddChild(groupScroll);
+        root.AddChild(_groups);
 
-        _scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _scroll = new ScrollContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill
+        };
         ScrollContainer scroll = _scroll;
         _entries = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _entries.AddThemeConstantOverride("separation", 4);
         scroll.AddChild(_entries);
-        body.AddChild(scroll);
+        root.AddChild(scroll);
     }
 
     private void Refresh()
@@ -228,9 +235,12 @@ public partial class UpgradesPanel : PanelContainer
             Button button = new()
             {
                 Text = group,
+                ToggleMode = true,
+                ButtonGroup = _groupChips,
                 CustomMinimumSize = new Vector2(0f, 34f)
             };
             button.AddThemeFontSizeOverride("font_size", 15);
+            button.SetPressedNoSignal(group == _group);
             string captured = group;
             button.Pressed += () =>
             {
@@ -304,9 +314,32 @@ public partial class UpgradesPanel : PanelContainer
                 .Where(item => OwnerInCategory(item.Owner, "defenses")).Select(item => item.Tree).Distinct()).ToList(),
             "mine" => new List<string> { "Miners" }.Concat(_game.UpgradeCatalog.Upgrades
                 .Where(item => item.Owner == "workers").Select(item => item.Tree).Distinct()).ToList(),
-            _ => ["Heaven"]
+            "heaven" => HeavenGroups(),
+            _ => []
         };
     }
+
+    // Heaven's owners, weakest to strongest — the same order
+    // the debug list marches in. God's Court stands between the
+    // Archangel and God himself.
+    private static readonly string[] HeavenOwners =
+        ["cultist", "inquisitor", "crusader", "cherubicRam", "seraphEngine", "seraphVanguard",
+         "virtueLightbow", "dominionPriest", "ophanim", "throneArbiter", "archangel", "court", "god"];
+
+    // Heaven's groups are its angels' own trees, in power
+    // order. (This case used to fall through to a single group
+    // named "Heaven" — a tree no catalog entry carries — so
+    // the whole tab rendered empty.)
+    private List<string> HeavenGroups() => _game!.UpgradeCatalog!.Upgrades
+        .Where(item => OwnerInCategory(item.Owner, "heaven"))
+        .GroupBy(item => item.Tree)
+        .OrderBy(group =>
+        {
+            int rank = Array.IndexOf(HeavenOwners, group.First().Owner);
+            return rank < 0 ? int.MaxValue : rank;
+        })
+        .Select(group => group.Key)
+        .ToList();
 
     private static readonly string[] DefenseOwners =
         ["soulDart", "plagueCenser", "frostObelisk", "boneCatapult", "boneBallista", "wall", "wallArchers"];
@@ -315,11 +348,10 @@ public partial class UpgradesPanel : PanelContainer
     {
         "necromancer" => owner is "necromancer" or "carpenter",
         "defenses" => DefenseOwners.Contains(owner),
-        "undead" => owner is not "necromancer" and not "carpenter" and not "workers" && !DefenseOwners.Contains(owner),
+        "undead" => owner is not "necromancer" and not "carpenter" and not "workers" &&
+            !DefenseOwners.Contains(owner) && !HeavenOwners.Contains(owner),
         "mine" => owner is "workers",
-        "heaven" => owner is "cultist" or "inquisitor" or "crusader" or "cherubicRam" or "seraphEngine" or
-            "seraphVanguard" or "virtueLightbow" or "dominionPriest" or "ophanim" or "throneArbiter" or
-            "archangel" or "court" or "god",
+        "heaven" => HeavenOwners.Contains(owner),
         _ => false
     };
 

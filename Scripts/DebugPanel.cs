@@ -169,15 +169,22 @@ public partial class DebugPanel : PanelContainer
         return row;
     }
 
-    private static HBoxContainer SpawnRow(OptionButton choice, SpinBox count, System.Action spawn)
+    // The Spawn button gets its own line under the pickers: in a
+    // single row it could be pushed out of the panel's sight
+    // (playtest round 6 — "no actual button to spawn them").
+    private static VBoxContainer SpawnRow(OptionButton choice, SpinBox count, System.Action spawn)
     {
+        VBoxContainer stack = new();
+        stack.AddThemeConstantOverride("separation", 4);
         HBoxContainer row = new();
         row.AddThemeConstantOverride("separation", 6);
+        choice.CustomMinimumSize = new Vector2(190, 0);
         row.AddChild(choice);
         row.AddChild(count);
+        stack.AddChild(row);
         Button button = new() { Text = "Spawn" };
         button.Pressed += () => spawn();
-        row.AddChild(button);
-        return row;
+        stack.AddChild(button);
+        return stack;
     }
 }

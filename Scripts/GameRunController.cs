@@ -545,10 +545,10 @@ public partial class GameRunController : Node
         PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
     };
 
-    // His own BLIGHT raises are bought with trait points (2 each, the
-    // book's leveling rule) and take hold from the NEXT run — he wakes
-    // up changed. The Necromancer is therefore built each run from the
-    // authored block plus every raise on the ledger.
+    // His own BLIGHT raises are bought with trait points (2 each,
+    // the book's leveling rule). They land the moment they are
+    // bought and they persist, so each run he is ALSO built from
+    // the authored block plus every raise on the ledger.
     private NecromancerDefinition EffectiveNecromancerDefinition(NecromancerDefinition authored)
     {
         if (Upgrades is null)
@@ -563,11 +563,9 @@ public partial class GameRunController : Node
             total += Upgrades.BlightRaiseCount("necromancer", blight);
         }
 
-        if (total == 0)
-        {
-            return authored;
-        }
-
+        // Always a copy, even with no raises yet: his living block
+        // must never alias the authored record, because bought
+        // raises now mutate the living block the moment they land.
         string json = System.Text.Json.JsonSerializer.Serialize(authored, DefinitionCloneOptions);
         NecromancerDefinition copy = System.Text.Json.JsonSerializer.Deserialize<NecromancerDefinition>(json, DefinitionCloneOptions)!;
         foreach (string blight in blights)
@@ -601,12 +599,14 @@ public partial class GameRunController : Node
         }
 
         Upgrades.RecordBlightRaise("necromancer", blight);
+        Necromancer?.ApplyBlightRaise(blight);
         PersistNow();
         return true;
     }
 
-    // Raises bought this run that have not yet taken hold (they apply
-    // when he next wakes).
+    // Raises on the ledger not yet reflected in his living block —
+    // since raises land at once, this reads zero in play; it stays
+    // as the honest arithmetic of ledger minus living block.
     public int PendingNecromancerRaises(string blight)
     {
         if (Upgrades is null || Necromancer is null || _authoredBlights is null)

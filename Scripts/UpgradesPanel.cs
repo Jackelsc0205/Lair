@@ -326,17 +326,14 @@ public partial class UpgradesPanel : PanelContainer
     }
 
     // His own BLIGHTs: 2 trait points a step (the book's leveling
-    // rule), and a raise takes hold when he next wakes — the panel
-    // says so on the row.
+    // rule). A raise lands the moment it is bought — the row says
+    // what he is NOW, because he is it now.
     private void BuildNecromancerBlightRows()
     {
         foreach (string blight in Blights)
         {
             int current = _game!.BlightValueOf("necromancer", blight);
-            int pending = _game!.PendingNecromancerRaises(blight);
-            string detail = pending > 0
-                ? $"Now {current} · {pending} bought — takes hold next run · Cost: 2 trait points"
-                : $"Now {current} · Cost: 2 trait points · takes hold next run";
+            string detail = $"Now {current} · Cost: 2 trait points · applies at once and carries over";
             string captured = blight;
             AddRow($"Raise {Capitalize(blight)}", detail, _game.Economy!.TraitPoints >= 2,
                 () => _game.BuyNecromancerBlightRaise(captured));

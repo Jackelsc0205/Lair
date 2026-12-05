@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -76,6 +77,10 @@ public partial class Chunk27Acceptance : Node
             Require(raiseButtons.Length >= 11, "Every kind of dead — and the Miner — gets its own raise button.");
             Require(raiseButtons.Any(button => button.Name.ToString().Contains("warriorSkeleton")),
                 "The Warrior's raise button is missing.");
+            await Frames(2);
+            Rect2 gridRect = grid.GetGlobalRect();
+            Require(gridRect.Position.X < 200f && gridRect.Position.Y > 500f,
+                $"The raise grid must live in the bottom-left corner (got {gridRect}).");
 
             // Panels: solid backing, and the debug panel fully on screen.
             UpgradesPanel upgrades = hud.GetNode<UpgradesPanel>("UpgradesPanel");
@@ -89,6 +94,11 @@ public partial class Chunk27Acceptance : Node
             Require(rect.Position.X >= 0f && rect.Position.Y >= 0f &&
                     rect.End.X <= 1280f && rect.End.Y <= 720f,
                 $"The debug panel must sit fully inside the window (got {rect}).");
+            // Both spawn rows carry a real, findable Spawn button.
+            List<Button> allButtons = [];
+            CollectButtons(debug, allButtons);
+            Require(allButtons.Count(button => button.Text == "Spawn") == 2,
+                "The debug panel must have a Spawn button for the dead AND for the angels.");
 
             // Rats can be bought: More Rats raises the living cap.
             RatDirector rats = game.GetNode<RatDirector>("World/RatDirector");
@@ -117,6 +127,19 @@ public partial class Chunk27Acceptance : Node
             GD.PushError($"Chunk 27 acceptance failed: {exception.Message}");
             GD.Print("CHUNK_27_ACCEPTANCE_FAIL");
             GetTree().Quit(1);
+        }
+    }
+
+    private static void CollectButtons(Node node, List<Button> into)
+    {
+        if (node is Button button)
+        {
+            into.Add(button);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectButtons(child, into);
         }
     }
 

@@ -77,8 +77,18 @@ public sealed class Combatant
     public int BonusArmor { get; set; }
     public int BonusDamageReduction { get; set; }
 
+    // AC runs as per Echelon's rule book (Rahl, 2026-12-05):
+    // armor class is 6 + the armor worn + the wearer's Speed
+    // bonus, so when a creature's governing stats GROW — a
+    // raised BLIGHT, God's tiers — its armor class grows with
+    // them. Each unit keeps this adjustment current from its own
+    // effective stats (the Bone Golem and the Seraph Engine,
+    // whose blocks ride on Hardiness and Brawn, adjust from
+    // those instead of Speed).
+    public int BlightArmorAdjustment { get; set; }
+
     public DefenseProfile Defense => new(
-        Math.Max(0, Armor + BonusArmor),
+        Math.Max(0, Armor + BonusArmor + BlightArmorAdjustment),
         ShieldPoints,
         Math.Max(0, DamageReduction + BonusDamageReduction),
         _resistances);

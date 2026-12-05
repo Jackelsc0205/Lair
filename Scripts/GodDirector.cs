@@ -78,9 +78,12 @@ public partial class GodDirector : Node
         int tiers = Tiers;
         if (tiers > 0)
         {
-            // Every tier: +500 Health across the board (his BLIGHTs
-            // feed the beam's Potency and damage bonus directly).
+            // Every tier: +500 Health across the board, and +2 to
+            // ALL his BLIGHTS — which now also lifts his armor
+            // class, since AC runs as per the book (his Speed is
+            // part of it): Tier 5 God stands at AC 57, not 47.
             unit.GrowTo(unit.MaximumHealth + 500 * tiers);
+            unit.TierBlightBonus = 2 * tiers;
         }
 
         // The Court Assembles: one named Archangel rides with him,

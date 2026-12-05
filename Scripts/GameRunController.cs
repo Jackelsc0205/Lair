@@ -145,6 +145,8 @@ public partial class GameRunController : Node
             _enemyDirector.Upgrades = Upgrades;
         }
 
+        _friendlyDirector?.RebindUpgrades(Upgrades);
+
         _battlefield = GetNodeOrNull<Battlefield>("World/Battlefield");
 
         NecromancerDefinitionLoadResult necromancerResult = NecromancerDefinitionLoader.Load(NecromancerPath);

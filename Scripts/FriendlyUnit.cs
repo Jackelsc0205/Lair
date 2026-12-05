@@ -185,6 +185,13 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
     public event Action<FriendlyUnit>? Died;
 
+    // The starting warriors are raised in the director's _Ready,
+    // before the run controller has built the upgrade tracker —
+    // the controller hands it over as soon as it exists, so the
+    // first skeletons on the field fight with their full stats
+    // like everyone raised after them.
+    public void RebindUpgrades(UpgradeTracker? upgrades) => _upgrades = upgrades;
+
     public void Initialize(FriendlyArchetypeDefinition archetype, Vector2 origin, Vector2 rallyPoint, UpgradeTracker? upgrades = null)
     {
         ArgumentNullException.ThrowIfNull(archetype);
@@ -363,6 +370,17 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
     public override void _PhysicsProcess(double delta)
     {
+        // AC runs normally (the book's rule): it follows the
+        // stats on the block as they grow. The Golem's block
+        // rides on Hardiness and Brawn, not Speed.
+        if (Combat is not null && _archetype is not null)
+        {
+            Combat.BlightArmorAdjustment = _archetype.Id == "boneGolem"
+                ? (EffectiveBlight("hardiness") - _archetype.Blights.GetValue("hardiness"))
+                    + (EffectiveBlight("brawn") - _archetype.Blights.GetValue("brawn"))
+                : EffectiveBlight("speed") - _archetype.Blights.GetValue("speed");
+        }
+
         if (_maulTimer > 0d)
         {
             _maulTimer -= delta;

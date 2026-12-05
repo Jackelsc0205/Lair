@@ -37,6 +37,16 @@ public partial class FriendlyDirector : Node
     public int AuraScale { get; set; } = 1;
     public FriendlyConfigurationDefinition? Configuration => _configuration;
     public IReadOnlyList<FriendlyUnit> ActiveUnits => _activeUnits;
+
+    // Units raised before the upgrade tracker existed (the
+    // starting warriors) get it handed over — see FriendlyUnit.
+    public void RebindUpgrades(UpgradeTracker? upgrades)
+    {
+        foreach (FriendlyUnit unit in _activeUnits)
+        {
+            unit.RebindUpgrades(upgrades);
+        }
+    }
     public int ActiveCount => _activeUnits.Count;
 
     public event Action<FriendlyUnit>? FriendlySpawned;

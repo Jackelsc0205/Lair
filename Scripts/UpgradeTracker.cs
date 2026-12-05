@@ -4,25 +4,23 @@ using Lair.Data;
 
 namespace Lair;
 
-// Progress that survives a restart (Box 11): purchases are permanent
-// and the Pile carries over — you farm runs to afford the big buys.
-// Within a session this static store carries it across the scene
-// reload a restart performs; the save file (Box 13) will persist it
-// for real.
+// Progress that survives a restart (Box 11): what he LEARNS stays —
+// every purchase, and his own levels and trait points. The Pile does
+// NOT carry over: when he falls, the angels wipe out everything —
+// the army, the towers, the bones themselves — and he wakes to
+// rebuild from nothing (Rahl's ruling, 2026-12-04). Within a session
+// this static store carries the learning across the scene reload a
+// restart performs; the save file (Box 13) will persist it for real.
 public static class SessionProgress
 {
     public static Dictionary<string, int> Purchases { get; } = new(StringComparer.Ordinal);
     public static bool HasEconomySnapshot { get; private set; }
-    public static int Bones { get; private set; }
-    public static int Souls { get; private set; }
     public static int Experience { get; private set; }
     public static int Level { get; private set; }
     public static int TraitPoints { get; private set; }
 
     public static void SaveEconomy(EconomyTracker economy)
     {
-        Bones = economy.Bones;
-        Souls = economy.Souls;
         Experience = economy.Experience;
         Level = economy.Level;
         TraitPoints = economy.TraitPoints;
@@ -33,7 +31,8 @@ public static class SessionProgress
     {
         if (HasEconomySnapshot)
         {
-            economy.RestoreState(Bones, Souls, Experience, Level, TraitPoints);
+            // Bones and souls start at nothing: the Pile was destroyed.
+            economy.RestoreState(0, 0, Experience, Level, TraitPoints);
         }
     }
 
@@ -41,8 +40,6 @@ public static class SessionProgress
     {
         Purchases.Clear();
         HasEconomySnapshot = false;
-        Bones = 0;
-        Souls = 0;
         Experience = 0;
         Level = 0;
         TraitPoints = 0;

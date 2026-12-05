@@ -184,10 +184,18 @@ public partial class UpgradesPanel : PanelContainer
         _groups.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         root.AddChild(_groups);
 
+        // The panel scrolls UP AND DOWN, never left to right
+        // (Rahl's ruling, 2026-12-05): horizontal scrolling is
+        // disabled outright, and every page is built to fit the
+        // window's width — labels wrap instead of pushing the
+        // page wider than the panel. The Warrior's block page
+        // used to demand 1241px in an 1188px window: PASSIVES
+        // clipped at the edge, a sideways scrollbar below.
         _scroll = new ScrollContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
         ScrollContainer scroll = _scroll;
         _entries = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -602,7 +610,8 @@ public partial class UpgradesPanel : PanelContainer
         _entries.AddChild(frameRow);
         _entries.AddChild(new Label
         {
-            Text = "Raises land the moment you buy them — and they carry over to the next run."
+            Text = "Raises land the moment you buy them — and they carry over to the next run.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
     }
 
@@ -681,8 +690,13 @@ public partial class UpgradesPanel : PanelContainer
         HBoxContainer row = new();
         row.AddThemeConstantOverride("separation", 8);
         VBoxContainer text = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        text.AddChild(new Label { Text = name });
-        text.AddChild(new Label { Text = detail });
+        // Both labels WRAP (the width law): an unwrapped label
+        // demands its whole line as minimum width, and two
+        // columns of those are what pushed the creature pages
+        // past the panel's edge. Wrapped, a label's floor is
+        // its longest word and the columns share the width.
+        text.AddChild(new Label { Text = name, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        text.AddChild(new Label { Text = detail, AutowrapMode = TextServer.AutowrapMode.WordSmart });
         row.AddChild(text);
         Button buy = new() { Text = "BUY", Disabled = !canBuy };
         buy.Pressed += () =>

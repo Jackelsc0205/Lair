@@ -17,7 +17,11 @@ namespace Lair.Tests;
 // one visible, every one a direct tap — and Heaven's groups
 // are its angels' trees in power order. This test walks EVERY
 // tab and EVERY group and demands a rendered page for each:
-// the walk the earlier suites never made.
+// the walk the earlier suites never made. It also holds every
+// page to Rahl's width law (same playtest): the panel scrolls
+// up and down, never left to right — the Warrior's block page
+// used to spill past the right edge, PASSIVES clipped, with a
+// horizontal scrollbar along the bottom.
 public partial class Chunk34Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
@@ -103,6 +107,7 @@ public partial class Chunk34Acceptance : Node
                     await Frames(2);
                     Require(PageHasContent(panel),
                         $"{tab} → {group}: the page renders content.");
+                    RequireNoHorizontalOverflow(panel, $"{tab} → {group}");
                 }
             }
 
@@ -121,6 +126,15 @@ public partial class Chunk34Acceptance : Node
             await Frames(2);
             Require(PageButtons(panel).Any(button => button.Text.StartsWith("B\n")),
                 "The Archer's page is his stat block, not just the Warrior's.");
+
+            // The widest page, named outright (Rahl's screenshot,
+            // 2026-12-05): the Warrior's block page spilled past
+            // the panel — PASSIVES clipped at the right edge, a
+            // horizontal scrollbar along the bottom. His ruling:
+            // up and down is fine, never left to right.
+            ClickChip(panel, "Warrior Skeleton");
+            await Frames(2);
+            RequireNoHorizontalOverflow(panel, "Undead → Warrior Skeleton");
 
             // Heaven's angels no longer spill into the Undead.
             Require(!ChipTexts(panel).Contains("Cultist"),
@@ -196,6 +210,62 @@ public partial class Chunk34Acceptance : Node
         CollectLabels(EntriesScroll(panel), labels);
         return PageButtons(panel).Count >= 1 &&
             labels.Any(label => !string.IsNullOrWhiteSpace(label.Text));
+    }
+
+    // Rahl's ruling (2026-12-05): the panel scrolls up and
+    // down, never left to right. Every page must FIT the
+    // window's width — no sideways scrollbar, no content
+    // wider than the window, nothing clipped at the edge.
+    private static void RequireNoHorizontalOverflow(UpgradesPanel panel, string context)
+    {
+        ScrollContainer scroll = EntriesScroll(panel);
+        Control content = (Control)scroll.GetChild(0);
+        Require(content.Size.X <= scroll.Size.X + 1f,
+            $"{context}: the page is {content.Size.X:0}px wide in a {scroll.Size.X:0}px window — it must fit, not spill.");
+        Require(!scroll.GetHScrollBar().Visible,
+            $"{context}: a horizontal scrollbar is showing.");
+        Require(scroll.HorizontalScrollMode == ScrollContainer.ScrollMode.Disabled,
+            $"{context}: the entries scroll must never scroll sideways.");
+
+        float right = scroll.GetGlobalRect().End.X;
+        List<Control> controls = [];
+        CollectControls(scroll, controls);
+        foreach (Control control in controls)
+        {
+            if (control == scroll || control == content)
+            {
+                continue;
+            }
+
+            Rect2 rect = control.GetGlobalRect();
+            Require(rect.End.X <= right + 1f,
+                $"{context}: {Describe(control)} sticks out to x={rect.End.X:0}, past the window's edge at {right:0}.");
+        }
+    }
+
+    private static string Describe(Control control)
+    {
+        string text = control switch
+        {
+            Label label => label.Text,
+            Button button => button.Text,
+            _ => control.Name
+        };
+        text = text.Replace("\n", " ");
+        return text.Length <= 32 ? $"'{text}'" : $"'{text[..32]}…'";
+    }
+
+    private static void CollectControls(Node node, List<Control> into)
+    {
+        if (node is Control control)
+        {
+            into.Add(control);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectControls(child, into);
+        }
     }
 
     private static void CollectScrolls(Node node, List<ScrollContainer> into)

@@ -329,7 +329,8 @@ public partial class GameRunController : Node
 
         _placementGhost = new TowerPlacementGhost();
         GetNode("World").AddChild(_placementGhost);
-        _placementGhost.Configure(Defense.PendingPlacement, Upgrades, position => Defense.IsPlacementValid(position));
+        _placementGhost.Configure(Defense.PendingPlacement, Upgrades, position => Defense.IsPlacementValid(position),
+            () => Defense?.AuraScale ?? 1);
         return true;
     }
 

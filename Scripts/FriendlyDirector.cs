@@ -247,11 +247,27 @@ public partial class FriendlyDirector : Node
         {
             unit.AuraScale = AuraScale;
             unit.SetRallyPoint(new Vector2(holdLineX - FormationOffset(unit.Archetype!), unit.RallyPoint.Y));
+            // Hold-the-line discipline (Rahl's playtest, 2026-12-05):
+            // a skeleton answers only for its own stretch of the
+            // line — an enemy within its leash of its post. One
+            // angel at the top of the field no longer pulls the
+            // whole horde north and opens the bottom. An angel
+            // already WEST of the line is a breach, and anyone may
+            // answer a breach. Ranged kinds keep a long leash:
+            // their reach plus a step-out allowance.
+            Vector2 post = unit.RallyPoint;
+            float leash = MathF.Max(300f, WorldScale.FeetToPixels(unit.EffectiveRangeFeet) + 120f);
             EnemyUnit? nearest = null;
             float nearestDistance = float.MaxValue;
             foreach (EnemyUnit enemy in _livingEnemies)
             {
                 if (enemy.GlobalPosition.X > holdLineX + EngageMarginPixels)
+                {
+                    continue;
+                }
+
+                if (enemy.GlobalPosition.X >= holdLineX &&
+                    enemy.GlobalPosition.DistanceSquaredTo(post) > leash * leash)
                 {
                     continue;
                 }

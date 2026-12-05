@@ -128,6 +128,45 @@ public partial class Chunk29Acceptance : Node
             await Frames(2);
             Require(raiseGrid.Visible && !spellHome.Visible, "RAISE takes the row back.");
 
+            // --- The bottom bar fits the screen in BOTH modes
+            // (playtest fix, build #11): in SPELLS mode the row
+            // used to run off the right edge — long faces like
+            // "Reanimated Surge · locked" — and a busy queue
+            // readout could shove past the edge too. Rahl's
+            // law: no control crosses the bar's right edge. ---
+            Label queueLabel = hud.GetNode<Label>("BottomBar/BottomMargin/BottomRows/ModeRow/QueueLabel");
+            Require(queueLabel.GetGlobalRect().End.X <= 1281f,
+                "The queue readout stays on the screen in RAISE mode.");
+            spellMode.EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            List<Control> spellControls = [];
+            CollectControls(spellHome, spellControls);
+            Require(spellControls.All(control => control.GetGlobalRect().End.X <= 1281f),
+                "No spell-row control runs off the right edge of the screen.");
+            Require(queueLabel.GetGlobalRect().End.X <= 1281f,
+                "The queue readout stays on the screen in SPELLS mode.");
+            List<Button> spellFaces = [];
+            CollectButtons(spellHome, spellFaces);
+            Require(spellFaces.All(button => !button.Text.Contains("locked")),
+                "Locked is shown by dimming, never spelled out on a button face.");
+            Button? explosion = spellFaces.FirstOrDefault(button => button.Text == "Explosion");
+            Require(explosion is not null, "Undead Explosion answers to 'Explosion' on the row.");
+            Require(explosion!.Modulate.A < 0.99f, "A locked spell sits dimmed on the row.");
+            raiseMode.EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+
+            // A busy queue writes a long readout; it must trim
+            // inside its allotment instead of pushing past the
+            // edge. Freeze the HUD's pen and write the long
+            // line by hand, the way a full three-tier queue
+            // would.
+            hud.SetProcess(false);
+            queueLabel.Text = "RAISING: LESSER: Warrior Skeleton 99s +99 · BEASTS: War Hound 99s +99 · GREATER: Dread Knight 99s +99 · MINERS: 99";
+            await Frames(2);
+            Require(queueLabel.GetGlobalRect().End.X <= 1281f,
+                $"A busy queue readout trims instead of overflowing: it ended at {queueLabel.GetGlobalRect().End.X}.");
+            hud.SetProcess(true);
+
             // --- The menu is a stat block you edit. ---
             hud.OpenUpgradesPanel();
             UpgradesPanel panel = hud.GetNode<UpgradesPanel>("UpgradesPanel");
@@ -252,6 +291,19 @@ public partial class Chunk29Acceptance : Node
         }
 
         throw new InvalidOperationException($"No {typeof(T).Name} named '{name}'.");
+    }
+
+    private static void CollectControls(Node node, List<Control> into)
+    {
+        if (node is Control control)
+        {
+            into.Add(control);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectControls(child, into);
+        }
     }
 
     private static void CollectButtons(Node node, List<Button> into)

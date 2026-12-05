@@ -172,8 +172,17 @@ public partial class Chunk17Acceptance : Node
             production.SetProcess(false);
             game.Economy.CreditCollectedBones(100000);
             game.Economy.CreditSoulsAndExperience(100000, 0);
+            // The tier queues run in PARALLEL: the Lesser line finishes
+            // its Warrior while the Beast line is still raising.
+            int warriorsBefore = friendlyDirector.ActiveUnits.Count(unit => unit.Archetype!.Id == "warriorSkeleton");
+            Require(production.QueueRaise("warriorSkeleton"), "A Warrior must queue on the Lesser line.");
             Require(production.QueueRaise("warHound"), "The unlocked War Hound must queue.");
-            production._Process(21d);
+            production._Process(6d);
+            Require(friendlyDirector.ActiveUnits.Count(unit => unit.Archetype!.Id == "warriorSkeleton") == warriorsBefore + 1,
+                "The Lesser queue must finish its Warrior at 5 seconds.");
+            Require(!friendlyDirector.ActiveUnits.Any(unit => unit.Archetype!.Id == "warHound"),
+                "The Beast queue must still be raising at 6 seconds (20s line).");
+            production._Process(15d);
             FriendlyUnit hound = friendlyDirector.ActiveUnits.First(unit => unit.Archetype!.Id == "warHound");
             Require(hound.MaximumHealth == 35 && hound.Combat.MaximumActionPoints == 15f,
                 $"The War Hound must stand on his block (35 Health, 15 AP); he has {hound.MaximumHealth} and {hound.Combat.MaximumActionPoints}.");

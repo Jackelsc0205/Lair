@@ -170,6 +170,7 @@ public partial class FriendlyDirector : Node
                 unit.Initialize(archetype, position, rallyPoint, RunControllerNode.Upgrades);
                 unit.EnemySource = () => _livingEnemies;
                 unit.FriendlySource = () => _activeUnits;
+                WireAcolyte(unit);
                 unit.SetHealthForRevival(Math.Max(1, (int)Math.Round(archetype.MaximumHealth * healthFraction)));
                 unit.Died += OnFriendlyDied;
                 _activeUnits.Add(unit);
@@ -201,6 +202,7 @@ public partial class FriendlyDirector : Node
         unit.Initialize(archetype, spawnPoint + jitter, rallyPoint, RunControllerNode.Upgrades);
         unit.EnemySource = () => _livingEnemies;
         unit.FriendlySource = () => _activeUnits;
+        WireAcolyte(unit);
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
         RunControllerNode.SoulDensity.RegisterUndead();
@@ -270,6 +272,33 @@ public partial class FriendlyDirector : Node
     private void OnEnemyDied(EnemyUnit unit)
     {
         _livingEnemies.Remove(unit);
+
+        // The Acolyte's own Mana on Kill: a standing Acolyte drinks
+        // from every death on the field.
+        int onKill = RunControllerNode.Upgrades?.TotalEffect("acolyte", "acolyteManaOnKill") ?? 0;
+        if (onKill > 0)
+        {
+            foreach (FriendlyUnit friendly in _activeUnits)
+            {
+                if (friendly.Archetype?.Id == "acolyte" && !friendly.IsDead)
+                {
+                    friendly.GainAcolyteMana(onKill);
+                }
+            }
+        }
+    }
+
+    private void WireAcolyte(FriendlyUnit unit)
+    {
+        if (unit.Archetype?.Id != "acolyte")
+        {
+            return;
+        }
+
+        unit.SpellSource = () => RunControllerNode.Necromancer?.Definition.Spells;
+        unit.WorldSource = () => RunControllerNode.GetNode("World");
+        unit.HoldLineSource = () => BattlefieldNode.HoldLineX;
+        unit.DirectorSource = () => this;
     }
 
     private void OnFriendlyDied(FriendlyUnit unit)

@@ -37,10 +37,66 @@ public partial class ProductionDirector : Node
     };
 
     private ProductionDefinition? _definition;
-    private double _depositTimer;
+    private readonly Dictionary<string, int> _minerCounts = [];
+    private readonly Dictionary<string, double> _depositTimers = [];
     private bool _initialized;
 
-    public int MinerCount { get; private set; }
+    public int MinerCount => _minerCounts.Values.Sum();
+    public int MinerCountOf(string tierId) => _minerCounts.GetValueOrDefault(tierId, 0);
+
+    private MinerTierDefinition? MinerTier(string tierId) =>
+        _definition?.MinerTiers.FirstOrDefault(tier => tier.Id == tierId);
+
+    // The higher miner tiers unlock through his class (the Skeletal
+    // Miner has no unlock entry and is never locked).
+    public bool IsMinerLocked(string tierId)
+    {
+        UpgradeTracker? upgrades = RunControllerNode.Upgrades;
+        if (upgrades is null)
+        {
+            return false;
+        }
+
+        foreach (UpgradeDefinition upgrade in upgrades.Catalog.Upgrades)
+        {
+            if (upgrade.Effect == "unlockMiner" && upgrade.EffectDetail == tierId)
+            {
+                return upgrades.CountOf(upgrade.Id) == 0;
+            }
+        }
+
+        return false;
+    }
+
+    public int MinerCostOf(string tierId)
+    {
+        MinerTierDefinition? tier = MinerTier(tierId);
+        if (tier is null)
+        {
+            return 0;
+        }
+
+        int reduction = RunControllerNode.Upgrades?.TotalEffectFor("workers", "minerCostReduction", tierId) ?? 0;
+        return Math.Max(0, tier.Cost - reduction);
+    }
+
+    private double DepositInterval(string tierId)
+    {
+        MinerTierDefinition? tier = MinerTier(tierId);
+        if (tier is null)
+        {
+            return 5d;
+        }
+
+        double interval = tier.DepositSeconds -
+            (RunControllerNode.Upgrades?.TotalEffectFor("workers", "depositIntervalReduction", tierId) ?? 0);
+        if (tierId == "mageMiner" && (RunControllerNode.Upgrades?.HasSpecial("workers", "endlessDelve") ?? false))
+        {
+            interval /= 2d;
+        }
+
+        return Math.Max(0.5d, interval);
+    }
     public IReadOnlyList<string> Queue => _tierQueues.Values.SelectMany(queue => queue).ToArray();
 
     public string? CurrentRaiseId
@@ -174,7 +230,7 @@ public partial class ProductionDirector : Node
         }
 
         _definition = result.Definition;
-        MinerCount = _definition!.StartingMiners;
+        _minerCounts["skeletalMiner"] = _definition!.StartingMiners;
         _initialized = true;
     }
 
@@ -185,11 +241,22 @@ public partial class ProductionDirector : Node
             return;
         }
 
-        _depositTimer += delta;
-        if (_depositTimer >= _definition!.MinerDepositSeconds)
+        foreach (MinerTierDefinition tier in _definition!.MinerTiers)
         {
-            _depositTimer = 0d;
-            DepositBones();
+            int count = MinerCountOf(tier.Id);
+            if (count <= 0)
+            {
+                continue;
+            }
+
+            _depositTimers[tier.Id] = _depositTimers.GetValueOrDefault(tier.Id) + delta;
+            if (_depositTimers[tier.Id] < DepositInterval(tier.Id))
+            {
+                continue;
+            }
+
+            _depositTimers[tier.Id] = 0d;
+            DepositBones(tier, count);
         }
 
         foreach (string tier in TierOrder)
@@ -287,19 +354,21 @@ public partial class ProductionDirector : Node
         return true;
     }
 
-    public bool BuyMiner()
+    public bool BuyMiner() => BuyMiner("skeletalMiner");
+
+    public bool BuyMiner(string tierId)
     {
-        if (!_initialized || RunControllerNode.Economy is null)
+        if (!_initialized || RunControllerNode.Economy is null || MinerTier(tierId) is null || IsMinerLocked(tierId))
         {
             return false;
         }
 
-        if (!RunControllerNode.Economy.TrySpend(_definition!.MinerCost, 0))
+        if (!RunControllerNode.Economy.TrySpend(MinerCostOf(tierId), 0))
         {
             return false;
         }
 
-        MinerCount++;
+        _minerCounts[tierId] = MinerCountOf(tierId) + 1;
         Changed?.Invoke();
         return true;
     }
@@ -309,11 +378,18 @@ public partial class ProductionDirector : Node
     // bones land in the count the moment his load is complete (Rahl's
     // ruling, 2026-12-04). Nothing is dumped on the ground; hauling is
     // for field bones only.
-    private void DepositBones()
+    private void DepositBones(MinerTierDefinition tier, int count)
     {
-        for (int index = 0; index < MinerCount; index++)
+        int perMiner = tier.DepositBones +
+            (RunControllerNode.Upgrades?.TotalEffectFor("workers", "depositBonus", tier.Id) ?? 0);
+        if (tier.Id == "golemMiner" && (RunControllerNode.Upgrades?.HasSpecial("workers", "doubleLoads") ?? false))
         {
-            RunControllerNode.Economy?.CreditCollectedBones(_definition!.MinerDepositBones);
+            perMiner *= 2;
+        }
+
+        for (int index = 0; index < count; index++)
+        {
+            RunControllerNode.Economy?.CreditCollectedBones(perMiner);
         }
     }
 }

@@ -70,9 +70,19 @@ public static class ProductionDefinitionLoader
             errors.Add("production.startingMiners cannot be negative.");
         }
 
-        if (definition.MinerCost < 0 || definition.MinerDepositBones <= 0 || definition.MinerDepositSeconds <= 0f)
+        if (definition.MinerTiers.Count == 0)
         {
-            errors.Add("production miner cost, deposit bones, and deposit seconds must be positive (cost may be zero).");
+            errors.Add("production.minerTiers must list at least one miner tier.");
+        }
+
+        HashSet<string> tierIds = [];
+        foreach (MinerTierDefinition tier in definition.MinerTiers)
+        {
+            if (string.IsNullOrWhiteSpace(tier.Id) || !tierIds.Add(tier.Id) ||
+                tier.Cost < 0 || tier.DepositBones <= 0 || tier.DepositSeconds <= 0f)
+            {
+                errors.Add($"production.minerTiers entry '{tier.Id}' is invalid (ids unique; cost may be zero; deposits positive).");
+            }
         }
 
         if (definition.RaiseSeconds.Count == 0)

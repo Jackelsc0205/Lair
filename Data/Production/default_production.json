@@ -5,8 +5,8 @@
   "minerDepositBones": 20,
   "minerDepositSeconds": 5,
   "raiseSeconds": {
-    "warriorSkeleton": 10,
-    "archerSkeleton": 10,
-    "spearguardSkeleton": 10
+    "warriorSkeleton": 5,
+    "archerSkeleton": 5,
+    "spearguardSkeleton": 5
   }
 }

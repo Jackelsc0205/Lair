@@ -46,6 +46,13 @@ public partial class RunHud : Control
 
     private readonly Dictionary<string, Button> _speedButtons = new(StringComparer.Ordinal);
     private Button? _restartButton;
+    private Label? _manaLabel;
+    private Button? _soulBlastButton;
+    private Button? _boneWallButton;
+    private Button? _undeadExplosionButton;
+    private Button? _graspsButton;
+    private Button? _surgeButton;
+    private Button? _luckSurgeButton;
     private readonly Dictionary<string, Button> _raiseButtons = new(StringComparer.Ordinal);
     private Button? _minerButton;
     private string _lastQueueText = string.Empty;
@@ -84,6 +91,7 @@ public partial class RunHud : Control
         if (_boundToController)
         {
             RefreshTimer(false);
+            RefreshSpellButtons();
             RefreshQueueLabel();
         }
     }
@@ -109,6 +117,11 @@ public partial class RunHud : Control
         if (_runController?.Production is not null)
         {
             _runController.Production.Changed -= OnProductionChanged;
+        }
+
+        if (_runController?.Necromancer is not null)
+        {
+            _runController.Necromancer.Changed -= OnNecromancerChanged;
         }
 
         _boundToController = false;
@@ -157,6 +170,7 @@ public partial class RunHud : Control
         BuildSpeedButtons(_runController.Settings.Speeds);
         BuildRaiseButtons();
         BuildRestartButton();
+        BuildSpellRow();
         PauseButtonNode.Pressed += OnPausePressed;
         _runController.StateChanged += OnStateChanged;
         _runController.SpeedChanged += OnSpeedChanged;
@@ -180,7 +194,13 @@ public partial class RunHud : Control
             _runController.Production.Changed += OnProductionChanged;
         }
 
+        if (_runController.Necromancer is not null)
+        {
+            _runController.Necromancer.Changed += OnNecromancerChanged;
+        }
+
         RefreshEconomy();
+        RefreshSpellButtons();
         _boundToController = true;
         RefreshState();
         RefreshSpeedButtons();
@@ -420,6 +440,86 @@ public partial class RunHud : Control
     private void OnRestartPressed()
     {
         _runController?.RestartRun();
+    }
+
+    private void BuildSpellRow()
+    {
+        Necromancer? necromancer = _runController?.Necromancer;
+        if (necromancer is null || RowsNode is null)
+        {
+            return;
+        }
+
+        NecromancerSpellsDefinition spells = necromancer.Definition.Spells;
+        _manaLabel = new Label();
+        HBoxContainer row = new() { Name = "SpellRow" };
+        row.AddThemeConstantOverride("separation", 6);
+        _soulBlastButton = MakeSpellButton($"Soul Blast · {spells.SoulBlast.ManaCost}", () => _runController?.CastSoulBlast());
+        _boneWallButton = MakeSpellButton($"Bone Wall · {spells.BoneWall.ManaCost}", () => _runController?.CastBoneWall());
+        _undeadExplosionButton = MakeSpellButton($"Undead Explosion · {spells.UndeadExplosion.ManaCost}", () => _runController?.CastUndeadExplosion());
+        _graspsButton = MakeSpellButton($"Grasps · {spells.GraspsOfTheAncient.ManaCost}", () => _runController?.CastGrasps());
+        _surgeButton = MakeSpellButton($"Surge · {spells.ReanimatedSurge.ManaCost}", () => _runController?.CastReanimatedSurge());
+        _luckSurgeButton = MakeSpellButton("Luck Surge", () => _runController?.SpendLuckSurge());
+        row.AddChild(_soulBlastButton);
+        row.AddChild(_boneWallButton);
+        row.AddChild(_undeadExplosionButton);
+        row.AddChild(_graspsButton);
+        row.AddChild(_surgeButton);
+        row.AddChild(_luckSurgeButton);
+        RowsNode.AddChild(_manaLabel);
+        RowsNode.AddChild(row);
+    }
+
+    private Button MakeSpellButton(string text, Action onPressed)
+    {
+        Button button = new() { Text = text };
+        button.Pressed += () => onPressed();
+        return button;
+    }
+
+    private void OnNecromancerChanged() => RefreshSpellButtons();
+
+    private void RefreshSpellButtons()
+    {
+        Necromancer? necromancer = _runController?.Necromancer;
+        if (necromancer is null || _manaLabel is null)
+        {
+            return;
+        }
+
+        NecromancerSpellsDefinition spells = necromancer.Definition.Spells;
+        _manaLabel.Text = $"MANA: {necromancer.Mana}/{necromancer.MaximumMana} · AP: {necromancer.Caster.CurrentActionPoints:0}/{necromancer.MaximumActionPoints} · LUCK SURGES: {necromancer.LuckSurgesRemaining}";
+        bool running = _runController!.CurrentState == RunState.Running;
+        float ap = necromancer.Caster.CurrentActionPoints;
+        if (_soulBlastButton is not null)
+        {
+            _soulBlastButton.Disabled = !running || necromancer.Mana < spells.SoulBlast.ManaCost || ap < spells.SoulBlast.ActionPointCost || !_runController.HasLivingEnemies;
+        }
+
+        if (_boneWallButton is not null)
+        {
+            _boneWallButton.Disabled = !running || necromancer.Mana < spells.BoneWall.ManaCost || ap < spells.BoneWall.ActionPointCost;
+        }
+
+        if (_undeadExplosionButton is not null)
+        {
+            _undeadExplosionButton.Disabled = !running || necromancer.Mana < spells.UndeadExplosion.ManaCost || ap < spells.UndeadExplosion.ActionPointCost || !_runController.HasLivingFriendlies;
+        }
+
+        if (_graspsButton is not null)
+        {
+            _graspsButton.Disabled = !running || necromancer.Mana < spells.GraspsOfTheAncient.ManaCost || ap < spells.GraspsOfTheAncient.ActionPointCost || !_runController.HasLivingEnemies;
+        }
+
+        if (_surgeButton is not null)
+        {
+            _surgeButton.Disabled = !running || necromancer.Mana < spells.ReanimatedSurge.ManaCost || ap < spells.ReanimatedSurge.ActionPointCost || _runController.FallenCount == 0;
+        }
+
+        if (_luckSurgeButton is not null)
+        {
+            _luckSurgeButton.Disabled = !running || necromancer.LuckSurgesRemaining <= 0 || !_runController.HasLivingFriendlies;
+        }
     }
 
     private void BuildRaiseButtons()

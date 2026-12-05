@@ -17,14 +17,17 @@ public sealed class EconomyTracker
     public int Experience { get; private set; }
     public int Level { get; private set; }
     public int TraitPoints { get; private set; }
-    public int Luck => _definition.NecromancerLuck;
+    // His Luck is the Necromancer's own (Box 09): the economy borrows it
+    // from his block, it is not an economy setting.
+    public int Luck { get; }
 
     public event Action? Changed;
     public event Action<int>? LeveledUp;
 
-    public EconomyTracker(EconomyDefinition definition, DiceRoller? dice = null)
+    public EconomyTracker(EconomyDefinition definition, int luck, DiceRoller? dice = null)
     {
         _definition = definition;
+        Luck = Math.Max(0, luck);
         _dice = dice ?? new DiceRoller();
     }
 

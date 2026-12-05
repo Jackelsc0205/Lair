@@ -33,6 +33,9 @@ public partial class EnemyUnit : CharacterBody2D
     public int Armor => _archetype?.Armor ?? 0;
     public int SoulDrop => _archetype?.SoulDrop ?? 0;
     public bool IsDead => MovementState == EnemyMovementState.Dead;
+
+    // Saves roll the named BLIGHT off this creature's own block.
+    public int GetSaveDice(string blight) => Archetype?.Blights.GetValue(blight) ?? 0;
     public Combatant Combat { get; private set; } = null!;
     public ICombatTarget? EngagedTarget { get; private set; }
     public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget as GodotObject) && !EngagedTarget.IsDead;

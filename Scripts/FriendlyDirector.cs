@@ -39,6 +39,16 @@ public partial class FriendlyDirector : Node
     public event Action<FriendlyUnit>? FriendlySpawned;
     public event Action<FriendlyUnit>? FriendlyDied;
 
+    // The fallen: where each destroyed skeleton fell, kept for
+    // Reanimated Surge — a destroyed skeleton's record is its corpse
+    // for spell purposes.
+    public sealed record FallenSkeleton(string ArchetypeId, Vector2 Position);
+
+    private readonly List<FallenSkeleton> _fallen = [];
+    public IReadOnlyList<FallenSkeleton> Fallen => _fallen;
+
+    public bool RemoveFallen(FallenSkeleton entry) => _fallen.Remove(entry);
+
     public override void _Ready()
     {
         _random.Randomize();
@@ -140,6 +150,36 @@ public partial class FriendlyDirector : Node
         throw new InvalidOperationException($"Unknown friendly archetype '{archetypeId}'.");
     }
 
+    // Reanimated Surge: raise a fallen skeleton where it fell, at a
+    // fraction of its health, with the full spawn bookkeeping (it counts
+    // for Soul Density and can die again like any other).
+    public FriendlyUnit Resurrect(string archetypeId, Vector2 position, float healthFraction)
+    {
+        if (!_initialized || _configuration is null)
+        {
+            throw new InvalidOperationException("FriendlyDirector is not initialized.");
+        }
+
+        foreach (FriendlyArchetypeDefinition archetype in _configuration.Friendlies)
+        {
+            if (archetype.Id == archetypeId)
+            {
+                FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
+                FriendlyContainerNode.AddChild(unit);
+                Vector2 rallyPoint = new(BattlefieldNode.HoldLineX, position.Y);
+                unit.Initialize(archetype, position, rallyPoint);
+                unit.SetHealthForRevival(Math.Max(1, (int)Math.Round(archetype.MaximumHealth * healthFraction)));
+                unit.Died += OnFriendlyDied;
+                _activeUnits.Add(unit);
+                RunControllerNode.SoulDensity.RegisterUndead();
+                FriendlySpawned?.Invoke(unit);
+                return unit;
+            }
+        }
+
+        throw new InvalidOperationException($"Unknown friendly archetype '{archetypeId}'.");
+    }
+
     private FriendlyUnit SpawnUnit(FriendlyArchetypeDefinition archetype)
     {
         Vector2 spawnPoint = BattlefieldNode.SkeletonSpawnPoint.GlobalPosition;
@@ -197,6 +237,10 @@ public partial class FriendlyDirector : Node
     {
         unit.Died -= OnFriendlyDied;
         _activeUnits.Remove(unit);
+        if (unit.Archetype is not null)
+        {
+            _fallen.Add(new FallenSkeleton(unit.Archetype.Id, unit.GlobalPosition));
+        }
         RunControllerNode.SoulDensity.UnregisterUndead();
         FriendlyDied?.Invoke(unit);
     }

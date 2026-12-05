@@ -33,6 +33,11 @@ public partial class RatDirector : Node
     public double SpawnIntervalSeconds { get; set; } = 30d;
     public int MaximumRats { get; set; } = 6;
     public IReadOnlyList<RatUnit> ActiveRats => _ratsView;
+
+    // Towers are solid to rats too (Rahl's ruling, 2026-12-04): a
+    // rat slips between legs, but never through a standing tower.
+    public IReadOnlyList<TowerUnit> BlockingTowers =>
+        RunControllerNode.Defense?.Towers ?? Array.Empty<TowerUnit>();
     public IReadOnlyList<BonePickup> ActivePickups => _pickupsView;
     public bool IsInitialized => _initialized;
 

@@ -27,6 +27,11 @@ public partial class DefenseDirector : Node
     private int _plotCursor;
     private bool _initialized;
 
+    // Free placement (Rahl's ruling, 2026-12-04): a tower is bought,
+    // then PLACED where the player puts it. Staging holds the paid
+    // tower until the click lands; cancelling refunds in full.
+    public TowerArchetypeDefinition? PendingPlacement { get; private set; }
+
     public TowerCatalogDefinition? Definition { get; private set; }
     public bool IsInitialized => _initialized;
     public IReadOnlyList<TowerUnit> Towers => _towers;
@@ -125,13 +130,46 @@ public partial class DefenseDirector : Node
 
     public bool BuyTower(string archetypeId)
     {
-        if (!_initialized || Definition is null || RunControllerNode.Economy is null)
+        // The Ballista mounts on the Wall: no staging, no placing.
+        if (archetypeId == "boneBallista")
+        {
+            if (!_initialized || Definition is null || RunControllerNode.Economy is null)
+            {
+                return false;
+            }
+
+            TowerArchetypeDefinition? ballista = Definition.Towers.FirstOrDefault(item => item.Id == archetypeId);
+            if (ballista is null || IsTowerLocked(archetypeId) || BuiltCount(archetypeId) >= ballista.MaximumCount ||
+                !RunControllerNode.Economy.TrySpend(ballista.CostBones, ballista.CostSouls))
+            {
+                return false;
+            }
+
+            SpawnTower(ballista, PlotFor(ballista));
+            return true;
+        }
+
+        if (!StageTower(archetypeId))
+        {
+            return false;
+        }
+
+        TowerArchetypeDefinition archetype = PendingPlacement!;
+        PendingPlacement = null;
+        SpawnTower(archetype, PlotFor(archetype));
+        return true;
+    }
+
+    public bool StageTower(string archetypeId)
+    {
+        if (!_initialized || Definition is null || RunControllerNode.Economy is null || PendingPlacement is not null)
         {
             return false;
         }
 
         TowerArchetypeDefinition? archetype = Definition.Towers.FirstOrDefault(item => item.Id == archetypeId);
-        if (archetype is null || IsTowerLocked(archetypeId) || BuiltCount(archetypeId) >= archetype.MaximumCount)
+        if (archetype is null || archetype.Id == "boneBallista" || IsTowerLocked(archetypeId) ||
+            BuiltCount(archetypeId) >= archetype.MaximumCount)
         {
             return false;
         }
@@ -141,15 +179,77 @@ public partial class DefenseDirector : Node
             return false;
         }
 
+        PendingPlacement = archetype;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public bool IsPlacementValid(Vector2 position)
+    {
+        if (PendingPlacement is null)
+        {
+            return false;
+        }
+
+        float radius = PendingPlacement.BodyRadius;
+        Vector2 wallPoint = BattlefieldNode.WallAnchor.GlobalPosition;
+        // Not inside the Wall's own band, and on the field.
+        if (Math.Abs(position.X - wallPoint.X) < radius + 18f)
+        {
+            return false;
+        }
+
+        if (position.X < radius + 8f || position.X > 3072f || position.Y < radius + 8f || position.Y > 712f - radius)
+        {
+            return false;
+        }
+
+        foreach (TowerUnit tower in _towers)
+        {
+            if (!tower.IsDead && position.DistanceTo(tower.GlobalPosition) < radius + tower.Archetype.BodyRadius + 2f)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public bool PlaceStagedTower(Vector2 position)
+    {
+        if (PendingPlacement is null || !IsPlacementValid(position))
+        {
+            return false;
+        }
+
+        TowerArchetypeDefinition archetype = PendingPlacement;
+        PendingPlacement = null;
+        SpawnTower(archetype, position);
+        return true;
+    }
+
+    public void CancelStagedTower()
+    {
+        if (PendingPlacement is null)
+        {
+            return;
+        }
+
+        RunControllerNode.Economy?.Refund(PendingPlacement.CostBones, PendingPlacement.CostSouls);
+        PendingPlacement = null;
+        Changed?.Invoke();
+    }
+
+    private void SpawnTower(TowerArchetypeDefinition archetype, Vector2 position)
+    {
         TowerUnit tower = new();
         TowerContainerNode.AddChild(tower);
-        tower.Initialize(archetype, PlotFor(archetype), RunControllerNode.Upgrades, RunControllerNode.Necromancer?.Guts ?? 0);
+        tower.Initialize(archetype, position, RunControllerNode.Upgrades, RunControllerNode.Necromancer?.Guts ?? 0);
         tower.EnemySource = () => EnemyDirectorNode.ActiveEnemies;
-        tower.SpawnFriendlyAt = (id, position) => RunControllerNode.GetNode<FriendlyDirector>("World/FriendlyDirector").SpawnArchetypeAt(id, position);
+        tower.SpawnFriendlyAt = (id, spawnPosition) => RunControllerNode.GetNode<FriendlyDirector>("World/FriendlyDirector").SpawnArchetypeAt(id, spawnPosition);
         tower.Died += OnTowerDied;
         _towers.Add(tower);
         Changed?.Invoke();
-        return true;
     }
 
     public bool BuyWallArcher()

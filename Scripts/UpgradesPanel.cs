@@ -337,8 +337,26 @@ public partial class UpgradesPanel : PanelContainer
                 ? "Locked — unlock it in the tower's own tree (Defenses tab)"
                 : $"Cost: {cost} · Built: {built}/{tower.MaximumCount}";
             string id = tower.Id;
-            AddRow(tower.DisplayName, detail, canBuy,
-                () => defense.BuyTower(id));
+            if (tower.Id == "boneBallista")
+            {
+                // The Ballista mounts on the Wall: bought and done.
+                AddRow(tower.DisplayName, detail, canBuy, () => defense.BuyTower(id));
+            }
+            else
+            {
+                // Everything else is placed by hand: buy it, then
+                // click where it stands.
+                string placeDetail = locked ? detail : $"Cost: {cost} · Built: {built} · you place it";
+                AddRow(tower.DisplayName, placeDetail, canBuy && defense.PendingPlacement is null,
+                    () =>
+                    {
+                        if (defense.StageTower(id))
+                        {
+                            Close();
+                            _game.BeginTowerPlacement();
+                        }
+                    });
+            }
         }
 
         bool canArcher = _game.Economy!.Bones >= DefenseDirector.WallArcherCostBones;

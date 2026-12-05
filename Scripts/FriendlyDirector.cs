@@ -166,7 +166,7 @@ public partial class FriendlyDirector : Node
             {
                 FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
                 FriendlyContainerNode.AddChild(unit);
-                Vector2 rallyPoint = new(BattlefieldNode.HoldLineX, position.Y);
+                Vector2 rallyPoint = FormationPoint(archetype, position.Y);
                 unit.Initialize(archetype, position, rallyPoint);
                 unit.SetHealthForRevival(Math.Max(1, (int)Math.Round(archetype.MaximumHealth * healthFraction)));
                 unit.Died += OnFriendlyDied;
@@ -186,7 +186,7 @@ public partial class FriendlyDirector : Node
         Vector2 jitter = new(_random.RandfRange(-16f, 16f), _random.RandfRange(-20f, 20f));
         FriendlyUnit unit = FriendlyUnitScene.Instantiate<FriendlyUnit>();
         FriendlyContainerNode.AddChild(unit);
-        Vector2 rallyPoint = new(BattlefieldNode.HoldLineX, spawnPoint.Y + jitter.Y);
+        Vector2 rallyPoint = FormationPoint(archetype, null);
         unit.Initialize(archetype, spawnPoint + jitter, rallyPoint);
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
@@ -195,13 +195,39 @@ public partial class FriendlyDirector : Node
         return unit;
     }
 
+    private int _formationCursor;
+
+    // Where a skeleton takes the line (Rahl's ruling from playtest,
+    // 2026-12-04): the hold line is a LINE, running south to north —
+    // skeletons spread along it instead of crowding one point — and
+    // each kind holds at its own depth: swords on the line, spears a
+    // step behind (their reach covers the gap), bows well behind both,
+    // so angels meet the front first.
+    private Vector2 FormationPoint(FriendlyArchetypeDefinition archetype, float? height)
+    {
+        float y = height.HasValue
+            ? Math.Clamp(height.Value, 216f, 536f)
+            : 216f + ((_formationCursor++ * 89) % 320);
+        return new Vector2(BattlefieldNode.HoldLineX - FormationOffset(archetype), y);
+    }
+
+    private static float FormationOffset(FriendlyArchetypeDefinition archetype)
+    {
+        if (archetype.Weapon.RangeFeet >= 50f)
+        {
+            return 210f;
+        }
+
+        return archetype.Weapon.ReachFeet >= 10f ? 35f : 0f;
+    }
+
     private void RetargetUnits()
     {
         _livingEnemies.RemoveAll(enemy => !IsInstanceValid(enemy) || enemy.IsDead);
         float holdLineX = BattlefieldNode.HoldLineX;
         foreach (FriendlyUnit unit in _activeUnits)
         {
-            unit.SetRallyPoint(new Vector2(holdLineX, unit.RallyPoint.Y));
+            unit.SetRallyPoint(new Vector2(holdLineX - FormationOffset(unit.Archetype!), unit.RallyPoint.Y));
             EnemyUnit? nearest = null;
             float nearestDistance = float.MaxValue;
             foreach (EnemyUnit enemy in _livingEnemies)

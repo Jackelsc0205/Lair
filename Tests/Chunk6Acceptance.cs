@@ -234,17 +234,28 @@ public partial class Chunk6Acceptance : Node
         director.SetProcess(false);
         pauseProbe.SetPhysicsProcess(false);
 
-        director._Process(1.5d);
-        Require(director.ActiveEnemies.Count == 1, "Second enemy spawned before the two-second interval.");
-        director._Process(0.6d);
-        Require(director.ActiveEnemies.Count == 2, "Second enemy did not spawn after the two-second interval.");
+        // Time the interval from a fresh spawn: pump in small steps
+        // until one lands, so the schedule's timer remainder is known
+        // to be near zero whatever ran before this section.
+        int beforeDrain = director.ActiveEnemies.Count;
+        int guardSteps = 0;
+        while (director.ActiveEnemies.Count == beforeDrain && guardSteps++ < 100)
+        {
+            director._Process(0.05d);
+        }
+
+        Require(director.ActiveEnemies.Count == beforeDrain + 1, "Could not reach a fresh spawn to time the interval from.");
+        director._Process(0.9d);
+        Require(director.ActiveEnemies.Count == beforeDrain + 1, "Second enemy spawned before the one-second interval.");
+        director._Process(0.2d);
+        Require(director.ActiveEnemies.Count == beforeDrain + 2, "Second enemy did not spawn after the one-second interval.");
 
         while (director.TrySpawnScheduledEnemy())
         {
         }
 
-        Require(director.ActiveEnemies.Count == 12, "EnemyDirector did not stabilize at the configured cap of 12.");
-        Require(spawnedEvents == 12, "EnemySpawned did not fire exactly once per enemy.");
+        Require(director.ActiveEnemies.Count == 24, "EnemyDirector did not stabilize at the configured cap of 24.");
+        Require(spawnedEvents == 24, "EnemySpawned did not fire exactly once per enemy.");
         Require(spawned.All(unit => unit.ArchetypeId == "basicAngel" && unit.SourceId == "skyDescent"),
             "Production schedule spawned a non-Basic-Angel or non-descent enemy.");
 
@@ -254,8 +265,8 @@ public partial class Chunk6Acceptance : Node
             "lane05", "lane06", "lane07", "lane08",
             "lane09", "lane10", "lane11", "lane12"
         ];
-        Require(spawned.Select(unit => unit.RouteId).SequenceEqual(expectedRoutes),
-            "Descent route order was not lane01 through lane12.");
+        Require(spawned.Select((unit, index) => unit.RouteId == expectedRoutes[index % expectedRoutes.Length]).All(matches => matches),
+            "Descent route order was not lane01 through lane12, cycling.");
         // Freeform: every angel makes for the point of the Wall nearest
         // where it came down — against the Wall plane, at its landing
         // height clamped to the Wall's span. Angels that come down beyond
@@ -270,7 +281,7 @@ public partial class Chunk6Acceptance : Node
         {
             RequireClose(spawned[index].Destination.X, 296f,
                 $"Enemy {index} did not make for the Wall itself.");
-            RequireClose(spawned[index].Destination.Y, expectedDestinationY[index],
+            RequireClose(spawned[index].Destination.Y, expectedDestinationY[index % expectedDestinationY.Length],
                 $"Enemy {index} did not make for the Wall point nearest its landing.");
         }
 
@@ -290,7 +301,7 @@ public partial class Chunk6Acceptance : Node
         Require(arrivalEvents == 1, "Wall arrival event did not fire exactly once.");
 
         director._Process(100d);
-        Require(director.ActiveEnemies.Count == 12, "EnemyDirector exceeded maxActive after a large scaled delta.");
+        Require(director.ActiveEnemies.Count == 24, "EnemyDirector exceeded maxActive after a large scaled delta.");
         await WaitFrames(1);
     }
 

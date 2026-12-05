@@ -56,6 +56,25 @@ public partial class EnemyUnit : CharacterBody2D
     // raises at his own rate, Reinforced Body on top.
     public int MaximumHealth => _maximumHealth > 0 ? _maximumHealth : _archetype?.MaximumHealth ?? 0;
     public int Armor => _archetype?.Armor ?? 0;
+    // God's machinery (Box 12): his phases bend this unit's motion
+    // and intake, and his Silence rides on orbiting Arbiters.
+    public bool MovementHalted { get; set; }
+    public float MovementSpeedMultiplier { get; set; } = 1f;
+    public int DamageTakenMultiplier { get; set; } = 1;
+    public EnemyUnit? OrbitCenter { get; set; }
+    public float OrbitRadius { get; set; } = 130f;
+    public double OrbitAngle { get; set; }
+    public bool CountsForSilence { get; set; }
+
+    private float EffectiveMovementSpeed =>
+        (_archetype?.MovementSpeed ?? 0f) * MovementSpeedMultiplier * (MovementHalted ? 0f : 1f);
+
+    public void GrowTo(int newMaximum)
+    {
+        _maximumHealth = Math.Max(_maximumHealth, newMaximum);
+        _currentHealth = _maximumHealth;
+    }
+
     private UpgradeTracker? _upgrades;
     private int _attackDice;
     private int _attackBonus;
@@ -198,6 +217,17 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         Combat.Regenerate(delta);
+        if (OrbitCenter is not null && IsInstanceValid(OrbitCenter) && !OrbitCenter.IsDead)
+        {
+            // An Arbiter of the Silence: he circles his master and
+            // does nothing else. The circling IS the work.
+            OrbitAngle += delta * 0.5d;
+            GlobalPosition = OrbitCenter.GlobalPosition +
+                new Vector2(MathF.Cos((float)OrbitAngle), MathF.Sin((float)OrbitAngle)) * OrbitRadius;
+            Velocity = Vector2.Zero;
+            return;
+        }
+
         if (MovementState != EnemyMovementState.Descending)
         {
             ICombatTarget? blocker = FindBlocker();
@@ -258,7 +288,7 @@ public partial class EnemyUnit : CharacterBody2D
             return;
         }
 
-        float stepDistance = _archetype.MovementSpeed * (float)delta;
+        float stepDistance = EffectiveMovementSpeed * (float)delta;
         if (distance <= _arrivalThreshold + stepDistance)
         {
             // Final approach: step straight onto the destination ring rather
@@ -277,7 +307,7 @@ public partial class EnemyUnit : CharacterBody2D
             direction = offset / distance;
         }
 
-        NavigationAgentNode.Velocity = direction * _archetype.MovementSpeed;
+        NavigationAgentNode.Velocity = direction * EffectiveMovementSpeed;
         VisualRootNode.Rotation = direction.Angle();
     }
 
@@ -370,14 +400,14 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         float physicsDelta = (float)GetPhysicsProcessDeltaTime();
-        if (physicsDelta > 0f && distance <= (_archetype!.MovementSpeed * physicsDelta) + _arrivalThreshold)
+        if (physicsDelta > 0f && distance <= (EffectiveMovementSpeed * physicsDelta) + _arrivalThreshold)
         {
             Land();
             return;
         }
 
         Vector2 direction = offset / distance;
-        Velocity = direction * _archetype!.MovementSpeed;
+        Velocity = direction * EffectiveMovementSpeed;
         VisualRootNode.Rotation = direction.Angle();
         MoveAndSlide();
 
@@ -434,7 +464,7 @@ public partial class EnemyUnit : CharacterBody2D
             return 0;
         }
 
-        int applied = Math.Min(amount, _currentHealth);
+        int applied = Math.Min(amount * DamageTakenMultiplier, _currentHealth);
         _currentHealth -= applied;
         if (_currentHealth <= 0)
         {

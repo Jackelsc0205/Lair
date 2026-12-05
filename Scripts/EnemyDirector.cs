@@ -39,6 +39,49 @@ public partial class EnemyDirector : Node
     public EnemyCatalogDefinition? Catalog { get; private set; }
     public EnemySpawnPlanDefinition? SpawnPlan { get; private set; }
     public IReadOnlyList<EnemyUnit> ActiveEnemies => _activeEnemiesView;
+
+    // The Silence: while any Arbiter of a silence set lives — God's
+    // orbiting court, or the ones pouring through his Last Word
+    // portals — no spells can be cast anywhere on the field.
+    public bool SilenceActive => _activeEnemies.Any(unit => !unit.IsDead && unit.CountsForSilence);
+
+    // Spawns one unit at an exact spot on the field, marching for
+    // the Wall from there. God's portals and summoners use this.
+    public EnemyUnit? SpawnAtPosition(string archetypeId, Vector2 position, string sourceId = "portal")
+    {
+        if (!_initialized || BattlefieldNode.Definition is null ||
+            !_archetypes.TryGetValue(archetypeId, out EnemyArchetypeDefinition? archetype))
+        {
+            return null;
+        }
+
+        PointDefinition targetPoint = EnemySpawnGeometry.WallDestination(
+            BattlefieldNode.Definition,
+            archetype.BodyRadius,
+            position.Y);
+        Vector2 destination = new(targetPoint.X, targetPoint.Y);
+        EnemyUnit unit = EnemyUnitScene.Instantiate<EnemyUnit>();
+        unit.Name = $"{archetype.Id}_{_nextEnemyNumber:D4}";
+        _nextEnemyNumber++;
+        try
+        {
+            unit.Initialize(archetype, sourceId, "portal", position, destination, null, Upgrades);
+        }
+        catch (Exception exception)
+        {
+            unit.Free();
+            DisableAfterRuntimeError($"{GetPath()}: could not initialize enemy: {exception.Message}");
+            return null;
+        }
+
+        _activeEnemies.Add(unit);
+        unit.ReachedWall += OnEnemyReachedWall;
+        unit.Died += OnEnemyDied;
+        unit.TreeExiting += () => OnEnemyTreeExiting(unit);
+        EnemyContainerNode.AddChild(unit);
+        EnemySpawned?.Invoke(unit);
+        return unit;
+    }
     public Node2D EnemyContainer => EnemyContainerNode;
     public bool IsInitialized => _initialized;
 

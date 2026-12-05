@@ -45,6 +45,8 @@ public partial class GameRunController : Node
     public Necromancer? Necromancer { get; private set; }
 
     private Battlefield? _battlefield;
+    public GodDirector? GodDirector { get; private set; }
+
     public ProductionDirector? Production { get; private set; }
     public DefenseDirector? Defense { get; private set; }
     public UpgradeCatalogDefinition? UpgradeCatalog { get; private set; }
@@ -167,6 +169,14 @@ public partial class GameRunController : Node
         else
         {
             ReportErrors(economyResult.Errors);
+        }
+
+        if (_enemyDirector is not null && _friendlyDirector is not null && Defense is not null &&
+            Production is not null && Necromancer is not null)
+        {
+            GodDirector = new GodDirector();
+            AddChild(GodDirector);
+            GodDirector.Bind(_enemyDirector, _friendlyDirector, Defense, Production, Necromancer, Upgrades);
         }
 
         ApplyCurrentStateToEngine();

@@ -397,8 +397,16 @@ public sealed class Necromancer
         }
     }
 
+    // The Silence (Box 12): while it holds, no spell can be cast.
+    public bool Silenced { get; set; }
+
     private bool TrySpend(SpellDefinition spell, string spellId)
     {
+        if (Silenced)
+        {
+            return false;
+        }
+
         // His spell trees bend the costs: Mana down toward free, AP
         // down toward the floor of 1 — never below either.
         int manaCost = Math.Max(0, spell.ManaCost + SpellEffect(spellId, "spellManaCost"));

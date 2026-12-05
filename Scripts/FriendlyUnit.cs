@@ -242,6 +242,12 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
     }
 
     private int AcolyteIntellect => EffectiveBlight("intellect");
+
+    // The Silence (Box 12): set from outside while it holds.
+    public bool SpellSilenced { get; set; }
+
+    public int GetSaveDice(string blight) =>
+        EffectiveBlight(blight) + (_upgrades?.TotalSaveDice(_archetype?.Id ?? string.Empty, blight) ?? 0);
     private int AcolytePotency => Math.Max(1, AcolyteIntellect / 2);
 
     // His own spell trees: he unlocks a spell with his first
@@ -483,21 +489,24 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             }
         }
 
-        _acolyteReanimateTimer += delta;
-        if (_acolyteReanimateTimer >= 5d)
+        if (!SpellSilenced)
         {
-            _acolyteReanimateTimer = 0d;
-            AcolyteReanimate();
-        }
+            _acolyteReanimateTimer += delta;
+            if (_acolyteReanimateTimer >= 5d)
+            {
+                _acolyteReanimateTimer = 0d;
+                AcolyteReanimate();
+            }
 
-        _acolyteThinkTimer += delta;
-        if (_acolyteThinkTimer < 0.5d || SpellSource?.Invoke() is null || EnemySource is null)
-        {
-            return;
-        }
+            _acolyteThinkTimer += delta;
+            if (_acolyteThinkTimer < 0.5d || SpellSource?.Invoke() is null || EnemySource is null)
+            {
+                return;
+            }
 
-        _acolyteThinkTimer = 0d;
-        AcolyteThink();
+            _acolyteThinkTimer = 0d;
+            AcolyteThink();
+        }
     }
 
     private void AcolyteReanimate()

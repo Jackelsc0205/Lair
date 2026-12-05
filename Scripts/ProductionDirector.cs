@@ -38,6 +38,9 @@ public partial class ProductionDirector : Node
 
     private ProductionDefinition? _definition;
     private readonly Dictionary<string, int> _minerCounts = [];
+    // God's Last Step: the Bone Mine stops generating.
+    public bool GenerationHalted { get; set; }
+
     private readonly Dictionary<string, double> _depositTimers = [];
     private bool _initialized;
 
@@ -249,7 +252,10 @@ public partial class ProductionDirector : Node
                 continue;
             }
 
-            _depositTimers[tier.Id] = _depositTimers.GetValueOrDefault(tier.Id) + delta;
+            if (!GenerationHalted)
+            {
+                _depositTimers[tier.Id] = _depositTimers.GetValueOrDefault(tier.Id) + delta;
+            }
             if (_depositTimers[tier.Id] < DepositInterval(tier.Id))
             {
                 continue;

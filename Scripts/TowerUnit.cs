@@ -38,6 +38,8 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
     private double _healAccumulator;
 
     public int CurrentHealth => _currentHealth;
+
+    public int GetSaveDice(string blight) => Archetype?.Blights.GetValue(blight) ?? 0;
     public int MaximumHealth => _maximumHealth;
 
     // The tower's own tree, bought off its block in the panel.

@@ -47,6 +47,8 @@ public partial class GameRunController : Node
     private Battlefield? _battlefield;
     public GodDirector? GodDirector { get; private set; }
 
+    public AngelDirector? AngelDirector { get; private set; }
+
     public ProductionDirector? Production { get; private set; }
     public DefenseDirector? Defense { get; private set; }
     public UpgradeCatalogDefinition? UpgradeCatalog { get; private set; }
@@ -177,6 +179,9 @@ public partial class GameRunController : Node
             GodDirector = new GodDirector();
             AddChild(GodDirector);
             GodDirector.Bind(_enemyDirector, _friendlyDirector, Defense, Production, Necromancer, Upgrades);
+            AngelDirector = new AngelDirector();
+            AddChild(AngelDirector);
+            AngelDirector.Bind(_enemyDirector, _friendlyDirector, Upgrades);
         }
 
         ApplyCurrentStateToEngine();

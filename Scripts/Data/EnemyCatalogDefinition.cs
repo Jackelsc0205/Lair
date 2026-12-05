@@ -20,6 +20,16 @@ public sealed class EnemyArchetypeDefinition
     // Health gained per point of Hardiness above the printed block:
     // the angel's own rate, so Hardiness raises grow him honestly.
     public int HealthPerHardiness { get; set; }
+
+    // Flying: only ranged attacks, spells, and towers can hit him.
+    public bool Flying { get; set; }
+
+    // Whose upgrade ledger folds into this block. The seven named
+    // Archangels share the Archangel's (the Court Assembles law).
+    public string UpgradeOwner { get; set; } = string.Empty;
+
+    // On death, become this archetype instead (Omnivox's crowns).
+    public string TransformsInto { get; set; } = string.Empty;
     public float MaximumActionPoints { get; set; }
     public int Shield { get; set; }
     public int DamageReduction { get; set; }

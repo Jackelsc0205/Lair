@@ -252,6 +252,14 @@ public partial class FriendlyDirector : Node
                     continue;
                 }
 
+                // Only ranged attacks, spells, and towers can hit a
+                // flying angel; grounded melee never wastes its
+                // stand on one.
+                if (enemy.Flying && !unit.CanHitFlying)
+                {
+                    continue;
+                }
+
                 float distance = unit.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
                 if (distance < nearestDistance)
                 {

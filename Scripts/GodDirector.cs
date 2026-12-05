@@ -78,6 +78,16 @@ public partial class GodDirector : Node
             // feed the beam's Potency and damage bonus directly).
             unit.GrowTo(unit.MaximumHealth + 500 * tiers);
         }
+
+        // The Court Assembles: one named Archangel rides with him,
+        // plus one more for every Seat the player has bought.
+        string[] court = ["aetherion", "voxAeterna", "luxAxiom", "harmoniax", "malistrum", "caelumach", "omnivox"];
+        int seats = 1 + (_upgrades?.TotalEffect("court", "courtSeats") ?? 0);
+        List<string> picks = court.OrderBy(_ => unit.Combat.Dice.Roll(1000)).Take(Math.Min(seats, court.Length)).ToList();
+        foreach (string pick in picks)
+        {
+            _enemies.SpawnArchetype(pick, "skyDescent");
+        }
     }
 
     public override void _Process(double delta)

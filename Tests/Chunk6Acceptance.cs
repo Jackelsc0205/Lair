@@ -124,7 +124,7 @@ public partial class Chunk6Acceptance : Node
         EnemySpawnPlanDefinition plan = planResult.Plan!;
         BattlefieldDefinition battlefieldDefinition = battlefieldResult.Definition!;
         DerivedBattlefieldGeometry battlefieldGeometry = battlefieldResult.Geometry!;
-        Require(catalog.Archetypes.Length == 13 &&
+        Require(catalog.Archetypes.Length == 22 &&
                 catalog.Archetypes.Any(archetype => archetype.Id == "basicAngel") &&
                 catalog.Archetypes.Any(archetype => archetype.Id == "god") &&
                 catalog.Archetypes.Any(archetype => archetype.Id == "cultist") &&

@@ -81,6 +81,14 @@ public sealed class EconomyTracker
         Changed?.Invoke();
     }
 
+    // A refund for a purchase that never landed (a cancelled tower
+    // placement): the Pile gets back exactly what it paid.
+    public void Refund(int bones, int souls)
+    {
+        Bones += Math.Max(0, bones);
+        Souls += Math.Max(0, souls);
+    }
+
     public bool TrySpend(int bones, int souls)
     {
         if (bones < 0 || souls < 0 || Bones < bones || Souls < souls)

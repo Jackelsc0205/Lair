@@ -103,12 +103,52 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
         {
             GlobalPosition += offset / Math.Max(distance, 0.001f) * Math.Max(distance - arriveDistance, 0f);
             Velocity = Vector2.Zero;
-            OnArrive();
+            PushOutOfTowers(goal, step);
+            if (goal.DistanceTo(GlobalPosition) <= arriveDistance + ArriveTolerance)
+            {
+                OnArrive();
+            }
+
             return;
         }
 
         Velocity = offset / distance * _archetype.MovementSpeed * HaulSpeedFactor;
         MoveAndSlide();
+        PushOutOfTowers(goal, step);
+    }
+
+    // Rats have no physics mask (they slip between legs), so tower
+    // solidity is enforced by hand: never end a step inside a
+    // tower's ground. The next step's goal-seeking slides the rat
+    // around the circle and on its way.
+    private void PushOutOfTowers(Vector2 goal, float step)
+    {
+        foreach (TowerUnit tower in _director.BlockingTowers)
+        {
+            if (tower.IsDead)
+            {
+                continue;
+            }
+
+            float limit = tower.Archetype.BodyRadius + _archetype.BodyRadius;
+            Vector2 away = GlobalPosition - tower.GlobalPosition;
+            float distance = away.Length();
+            if (distance < limit)
+            {
+                Vector2 radial = distance > 0.01f ? away / distance : Vector2.Right;
+                GlobalPosition = tower.GlobalPosition + radial * limit;
+                // A head-on push has no way around by itself: creep
+                // along the tower's edge toward whichever side the
+                // goal is on, like anything walking around a post.
+                Vector2 tangent = new(-radial.Y, radial.X);
+                if (tangent.Dot(goal - GlobalPosition) < 0f)
+                {
+                    tangent = -tangent;
+                }
+
+                GlobalPosition += tangent * step;
+            }
+        }
     }
 
     private void OnArrive()

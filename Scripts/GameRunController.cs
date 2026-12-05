@@ -261,8 +261,58 @@ public partial class GameRunController : Node
         }
     }
 
+    private TowerPlacementGhost? _placementGhost;
+
+    // Free placement: the panel stages a bought tower, then the
+    // player puts it where they want it. The ghost follows the
+    // mouse; a click (or a tap) drops it; right-click or Escape
+    // cancels and refunds.
+    public bool PlacementActive => Defense?.PendingPlacement is not null;
+
+    public bool BeginTowerPlacement()
+    {
+        if (Defense?.PendingPlacement is null || _placementGhost is not null)
+        {
+            return false;
+        }
+
+        _placementGhost = new TowerPlacementGhost();
+        GetNode("World").AddChild(_placementGhost);
+        _placementGhost.Configure(Defense.PendingPlacement, Upgrades, position => Defense.IsPlacementValid(position));
+        return true;
+    }
+
+    private void EndTowerPlacement()
+    {
+        _placementGhost?.QueueFree();
+        _placementGhost = null;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (PlacementActive && Defense is not null)
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } && _placementGhost is not null)
+            {
+                if (Defense.PlaceStagedTower(_placementGhost.GlobalPosition))
+                {
+                    EndTowerPlacement();
+                }
+
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } ||
+                @event is InputEventKey { Keycode: Key.Escape, Pressed: true })
+            {
+                Defense.CancelStagedTower();
+                EndTowerPlacement();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
         if (!_inputEnabled || @event is InputEventKey { Echo: true } || Settings is null)
         {
             return;
@@ -689,6 +739,9 @@ public partial class GameRunController : Node
 
     public void RestartRun()
     {
+        Defense?.CancelStagedTower();
+        EndTowerPlacement();
+
         NormalizeGlobalState();
         Error error = GetTree().ReloadCurrentScene();
         if (error != Error.Ok)

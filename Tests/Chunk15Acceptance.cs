@@ -116,10 +116,12 @@ public partial class Chunk15Acceptance : Node
         Step = "soul dart";
         // --- Soul Dart: its own block, a real shot through the pipeline. ---
         Require(defense.BuyTower("soulDart"), "Buying the Soul Dart failed with a funded Pile.");
-        Require(!defense.BuyTower("soulDart"), "A second Soul Dart was sold past its maximum of one.");
-        Require(economy.Bones == bonesAfterFunding - 120 && economy.Souls == soulsAfterFunding - 25,
-            "The Soul Dart must cost 120 bones and 25 souls.");
-        TowerUnit soulDart = defense.Towers.Single(tower => tower.Archetype.Id == "soulDart");
+        Require(defense.BuyTower("soulDart"),
+            "A second Soul Dart must sell: lines of towers are a strategy now (free placement, 2026-12-04).");
+        defense.Towers.Last(tower => tower.Archetype.Id == "soulDart").SetPhysicsProcess(false);
+        Require(economy.Bones == bonesAfterFunding - 240 && economy.Souls == soulsAfterFunding - 50,
+            "Each Soul Dart must cost 120 bones and 25 souls.");
+        TowerUnit soulDart = defense.Towers.First(tower => tower.Archetype.Id == "soulDart");
         Require(soulDart.MaximumHealth == 400 && soulDart.Combat.Armor == 10,
             $"The Soul Dart must stand on its block (400 Health, AC 10); it has {soulDart.MaximumHealth} and AC {soulDart.Combat.Armor}.");
 

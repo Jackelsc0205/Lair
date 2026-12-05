@@ -23,12 +23,26 @@ public partial class WallIntegrityController : Node
 
     public WallDefinition? Definition { get; private set; }
     public int CurrentIntegrity { get; private set; }
-    public int MaximumIntegrity => Definition?.MaximumIntegrity ?? 0;
-    public bool IsDestroyed => Definition is not null && CurrentIntegrity == 0;
+
+    // The Wall stands on the Necromancer: its health is 50 x his
+    // Hardiness and its Armor is 6 + his Hardiness (Box 10). Until he is
+    // bound in, the Wall has no health at all.
+    public int MaximumIntegrity { get; private set; }
+    public Combatant? Combat { get; private set; }
+    public bool IsDestroyed => Definition is not null && MaximumIntegrity > 0 && CurrentIntegrity == 0;
     public bool IsInitialized => Definition is not null;
 
     public event Action<WallDamageEvent>? Damaged;
     public event Action? Destroyed;
+    public event Action? Bound;
+
+    public void BindNecromancer(Necromancer necromancer)
+    {
+        MaximumIntegrity = 50 * necromancer.Hardiness;
+        CurrentIntegrity = MaximumIntegrity;
+        Combat = new Combatant(6 + necromancer.Hardiness, 0f, 0, 0, []);
+        Bound?.Invoke();
+    }
 
     public override void _Ready()
     {
@@ -49,7 +63,7 @@ public partial class WallIntegrityController : Node
         }
 
         Definition = result.Definition!;
-        CurrentIntegrity = Definition.MaximumIntegrity;
+        CurrentIntegrity = 0;
         BattlefieldNode.WallAnchor.Modulate = Colors.White;
         SetProcess(true);
     }
@@ -78,7 +92,7 @@ public partial class WallIntegrityController : Node
 
     public bool TryApplyDamage(int requestedDamage, string sourceArchetypeId)
     {
-        if (Definition is null || IsDestroyed || requestedDamage <= 0 || string.IsNullOrWhiteSpace(sourceArchetypeId))
+        if (Definition is null || MaximumIntegrity <= 0 || IsDestroyed || requestedDamage <= 0 || string.IsNullOrWhiteSpace(sourceArchetypeId))
         {
             return false;
         }

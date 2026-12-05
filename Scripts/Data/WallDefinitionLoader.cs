@@ -63,8 +63,6 @@ public static class WallDefinitionLoader
                 Add(errors, sourcePath, "id", "must be a well-formed nonempty ID.");
             if (string.IsNullOrWhiteSpace(definition.DisplayName))
                 Add(errors, sourcePath, "displayName", "must not be empty.");
-            if (definition.MaximumIntegrity <= 0)
-                Add(errors, sourcePath, "maximumIntegrity", "must be positive.");
             if (definition.Presentation is null)
             {
                 Add(errors, sourcePath, "presentation", "must not be null.");

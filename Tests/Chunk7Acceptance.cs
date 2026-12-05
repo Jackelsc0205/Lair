@@ -17,6 +17,20 @@ public partial class Chunk7Acceptance : Node
     private const string PassMarker = "CHUNK_7_ACCEPTANCE_PASS";
     private const float Tolerance = 0.01f;
     private static int _phase;
+    private sealed class ScriptedDice : DiceRoller
+    {
+        private readonly System.Collections.Generic.Queue<int> _rolls = new();
+        public void Script(params int[] rolls)
+        {
+            foreach (int roll in rolls)
+            {
+                _rolls.Enqueue(roll);
+            }
+        }
+
+        public override int Roll(int sides) => _rolls.Dequeue();
+    }
+
     private int _frames;
     private bool _finished;
 
@@ -52,10 +66,10 @@ public partial class Chunk7Acceptance : Node
         RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
         enemies.SetProcess(false);
 
-        Require(wall.IsInitialized && wall.CurrentIntegrity == 1000 && wall.MaximumIntegrity == 1000,
-            "Wall did not initialize at 1000 integrity.");
+        Require(wall.IsInitialized && wall.CurrentIntegrity == 150 && wall.MaximumIntegrity == 150,
+            "Wall did not initialize at 150 integrity (50 x the Necromancer's Hardiness 3).");
         Require(attacks.IsInitialized && attacks.ActiveAttackerCount == 0, "Wall attack director did not initialize cleanly.");
-        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/StatusRow/WallLabel").Text == "WALL: 1000/1000",
+        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/StatusRow/WallLabel").Text == "WALL: 150/150",
             "HUD did not show initial Wall integrity.");
 
         int damageEvents = 0;
@@ -65,9 +79,11 @@ public partial class Chunk7Acceptance : Node
         wall.Destroyed += () => destroyedEvents++;
         attacks.WallAttackResolved += _ => attackEvents++;
 
+        ScriptedDice dice = new();
         Require(enemies.TrySpawnScheduledEnemy(), "Could not create the first attack probe.");
         EnemyUnit first = enemies.ActiveEnemies.Single();
         first.SetPhysicsProcess(false);
+        first.Combat.Dice = dice;
         first.Position = first.EntryWaypoint!.Value;
         first._PhysicsProcess(0.016d);
         first.Position = first.Destination;
@@ -76,28 +92,32 @@ public partial class Chunk7Acceptance : Node
 
         attacks.SetProcess(false);
         attacks._Process(0.99d);
-        Require(wall.CurrentIntegrity == 1000, "Angel attacked before its complete wind-up.");
+        Require(wall.CurrentIntegrity == 150, "Angel attacked before its complete wind-up.");
+        dice.Script(10, 3);
         attacks._Process(0.02d);
-        Require(wall.CurrentIntegrity == 995 && damageEvents == 1 && attackEvents == 1,
-            "First configured Angel attack did not deal exactly five damage.");
+        Require(wall.CurrentIntegrity == 145 && damageEvents == 1 && attackEvents == 1,
+            "First Angel attack did not resolve for exactly five damage (10 + 2 beats the Wall's 9; 3 + 2 damage).");
+        Require(first.CurrentHealth == 59, "The Wall's spikes did not bite the attacker for the Necromancer's Brawn (1).");
         Require(wall.BattlefieldWallColorChanged(), "Wall did not display its hit flash.");
         wall._Process(0.13d);
         Require(!wall.BattlefieldWallColorChanged(), "Wall hit flash did not restore after its configured duration.");
 
         game.TogglePause();
         attacks._Process(5d);
-        Require(wall.CurrentIntegrity == 995, "Paused combat advanced attack cooldowns.");
+        Require(wall.CurrentIntegrity == 145, "Paused combat advanced attack cooldowns.");
         game.TogglePause();
 
         Require(enemies.TrySpawnScheduledEnemy(), "Could not create the second attack probe.");
         EnemyUnit second = enemies.ActiveEnemies.Last();
         second.SetPhysicsProcess(false);
+        second.Combat.Dice = dice;
         second.Position = second.EntryWaypoint!.Value;
         second._PhysicsProcess(0.016d);
         second.Position = second.Destination;
         second._PhysicsProcess(0.016d);
+        dice.Script(10, 3, 10, 3);
         attacks._Process(1.01d);
-        Require(wall.CurrentIntegrity == 985 && attacks.ActiveAttackerCount == 2,
+        Require(wall.CurrentIntegrity == 135 && attacks.ActiveAttackerCount == 2,
             "Multiple arrived Angels did not resolve independent attacks.");
 
         List<string> lethalOrder = [];
@@ -110,7 +130,7 @@ public partial class Chunk7Acceptance : Node
             "Lethal damage events occurred out of order.");
         Require(destroyedEvents == 1 && game.CurrentState == RunState.GameOver && GetTree().Paused,
             "Wall destruction did not enter Game Over exactly once.");
-        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/StatusRow/WallLabel").Text == "WALL: 0/1000",
+        Require(hud.GetNode<Label>("RunPanel/Margin/Rows/StatusRow/WallLabel").Text == "WALL: 0/150",
             "HUD did not immediately show destroyed Wall integrity.");
         Require(!wall.TryApplyDamage(5, "acceptance") && destroyedEvents == 1,
             "Destroyed Wall accepted further damage or duplicated destruction.");
@@ -128,7 +148,7 @@ public partial class Chunk7Acceptance : Node
         WallIntegrityController wall = game.GetNode<WallIntegrityController>("World/WallIntegrityController");
         EnemyWallAttackDirector attacks = game.GetNode<EnemyWallAttackDirector>("World/EnemyWallAttackDirector");
         Require(game.CurrentState == RunState.Running && !GetTree().Paused, "Restart did not restore Running.");
-        Require(wall.CurrentIntegrity == 1000 && !wall.IsDestroyed, "Restart did not restore full Wall integrity.");
+        Require(wall.CurrentIntegrity == 150 && !wall.IsDestroyed, "Restart did not restore full Wall integrity.");
         Require(attacks.ActiveAttackerCount == 0, "Restart retained Wall attackers.");
         _phase = 0;
         _finished = true;
@@ -158,7 +178,7 @@ public partial class Chunk7Acceptance : Node
         RequireInvalidCatalog(catalogJson.Replace("\"damage\": 5", "\"damage\": 0", StringComparison.Ordinal), "wallAttack.damage");
         RequireInvalidCatalog(catalogJson.Replace("\"intervalSeconds\": 1.0", "\"intervalSeconds\": 0", StringComparison.Ordinal), "wallAttack.intervalSeconds");
         string wallJson = Read(WallPath);
-        RequireInvalidWall(wallJson.Replace("\"maximumIntegrity\": 1000", "\"maximumIntegrity\": 0", StringComparison.Ordinal), "maximumIntegrity");
+        RequireInvalidWall(wallJson.Replace("\"hitFlashDurationSeconds\": 0.12", "\"hitFlashDurationSeconds\": -1", StringComparison.Ordinal), "hitFlashDurationSeconds");
         RequireInvalidWall(wallJson.Replace("\"hitFlashColor\": \"#FFF1A8\"", "\"hitFlashColor\": \"bad\"", StringComparison.Ordinal), "hitFlashColor");
         RequireInvalidWall(wallJson.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
         string stressJson = Read(StressDataPath);

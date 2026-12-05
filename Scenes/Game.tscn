@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/FriendlyDirector.tscn" id="7_friendly"]
 [ext_resource type="Script" path="res://Scripts/RatDirector.cs" id="8_rat"]
 [ext_resource type="Script" path="res://Scripts/ProductionDirector.cs" id="9_production"]
+[ext_resource type="Script" path="res://Scripts/DefenseDirector.cs" id="10_defense"]
 
 [node name="Game" type="Node"]
 process_mode = 3
@@ -61,6 +62,16 @@ BattlefieldNode = NodePath("../Battlefield")
 FriendlyDirectorNode = NodePath("../FriendlyDirector")
 RatDirectorNode = NodePath("../RatDirector")
 RunControllerNode = NodePath("../..")
+
+[node name="Towers" type="Node2D" parent="World"]
+
+[node name="DefenseDirector" type="Node" parent="World" node_paths=PackedStringArray("BattlefieldNode", "EnemyDirectorNode", "RunControllerNode", "TowerContainerNode")]
+script = ExtResource("10_defense")
+DefinitionPath = "res://Data/Defenses/default_towers.json"
+BattlefieldNode = NodePath("../Battlefield")
+EnemyDirectorNode = NodePath("../EnemyDirector")
+RunControllerNode = NodePath("../..")
+TowerContainerNode = NodePath("../Towers")
 
 [node name="EnemyWallAttackDirector" type="Node" parent="World" node_paths=PackedStringArray("EnemyDirectorNode", "WallControllerNode", "RunControllerNode")]
 script = ExtResource("6_attack")

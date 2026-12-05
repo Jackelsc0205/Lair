@@ -86,16 +86,11 @@ public partial class EnemyWallAttackDirector : Node
             double remaining = _cooldowns[unit] - delta;
             while (remaining <= 0d && !WallControllerNode.IsDestroyed)
             {
-                int previousIntegrity = WallControllerNode.CurrentIntegrity;
-                if (!WallControllerNode.TryApplyDamage(attack.Damage, unit.ArchetypeId))
+                if (!ResolveWallAttack(unit))
                 {
                     break;
                 }
 
-                WallAttackResolved?.Invoke(new WallAttackEvent(
-                    unit,
-                    attack.Damage,
-                    previousIntegrity - WallControllerNode.CurrentIntegrity));
                 remaining += attack.IntervalSeconds;
             }
 
@@ -105,6 +100,49 @@ public partial class EnemyWallAttackDirector : Node
                 break;
             }
         }
+    }
+
+    // A Wall attack is a real attack: the angel's own attack profile
+    // against the Wall's Armor (6 + the Necromancer's Hardiness),
+    // through Shield and Damage Reduction like any other hit. An
+    // attacker that hits the Wall takes its spikes — damage equal to
+    // the Necromancer's Brawn.
+    private bool ResolveWallAttack(EnemyUnit unit)
+    {
+        EnemyAttackDefinition? attackProfile = unit.Archetype?.Attack;
+        if (WallControllerNode.Combat is null || attackProfile is null || attackProfile.DamageDice <= 0)
+        {
+            return false;
+        }
+
+        AttackProfile profile = new(
+            attackProfile.AttackBonus,
+            attackProfile.DamageDice,
+            attackProfile.DamageBonus,
+            attackProfile.CritDice,
+            CombatResolver.DefaultCritThreshold,
+            attackProfile.DamageType);
+        int previousIntegrity = WallControllerNode.CurrentIntegrity;
+        AttackResult result = unit.Combat.PerformAttack(profile, WallControllerNode.Combat);
+        if (result.Hit && !result.ShieldBlocked && result.DamageDealt > 0)
+        {
+            WallControllerNode.TryApplyDamage(result.DamageDealt, unit.ArchetypeId);
+        }
+
+        if (result.Hit && !result.ShieldBlocked)
+        {
+            int spikes = RunControllerNode.Necromancer?.Brawn ?? 0;
+            if (spikes > 0)
+            {
+                unit.TakeDamage(spikes);
+            }
+        }
+
+        WallAttackResolved?.Invoke(new WallAttackEvent(
+            unit,
+            result.DamageDealt,
+            previousIntegrity - WallControllerNode.CurrentIntegrity));
+        return true;
     }
 
     private void OnEnemyReachedWall(EnemyUnit unit)

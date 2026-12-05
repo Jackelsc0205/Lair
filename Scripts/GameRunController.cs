@@ -41,6 +41,7 @@ public partial class GameRunController : Node
 
     private Battlefield? _battlefield;
     public ProductionDirector? Production { get; private set; }
+    public DefenseDirector? Defense { get; private set; }
 
     // Lets tests (and later debug tooling) shorten a run without touching the
     // shipped settings; null means the settings file's duration rules.
@@ -101,6 +102,7 @@ public partial class GameRunController : Node
 
         _ratDirector = GetNodeOrNull<RatDirector>("World/RatDirector");
         Production = GetNodeOrNull<ProductionDirector>("World/ProductionDirector");
+        Defense = GetNodeOrNull<DefenseDirector>("World/DefenseDirector");
 
         _battlefield = GetNodeOrNull<Battlefield>("World/Battlefield");
 
@@ -111,6 +113,7 @@ public partial class GameRunController : Node
             Necromancer = new Necromancer(necromancerResult.Definition!);
             Necromancer.BindWorld(GetNode("World"));
             necromancerLuck = Necromancer.Luck;
+            GetNodeOrNull<WallIntegrityController>("World/WallIntegrityController")?.BindNecromancer(Necromancer);
         }
         else
         {

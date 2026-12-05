@@ -2,7 +2,6 @@
   "schemaVersion": 1,
   "id": "lairWall",
   "displayName": "Wall",
-  "maximumIntegrity": 1000,
   "presentation": {
     "hitFlashColor": "#FFF1A8",
     "hitFlashDurationSeconds": 0.12

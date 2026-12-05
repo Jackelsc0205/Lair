@@ -358,6 +358,17 @@ public partial class FriendlyDirector : Node
         // already WEST of the line is a breach, and anyone may
         // answer a breach. Ranged kinds keep a long leash:
         // their reach plus a step-out allowance.
+        //
+        // The engagement envelope (Rahl, 2026-12-05): a scan
+        // only looks WITHIN the unit's own reach plus a short
+        // march (420px — a few seconds at walking pace). Past
+        // that, the scan's question is only "is there something
+        // worth moving toward and attacking," and the answer is
+        // no: the unit holds its post and waits for the war to
+        // come to it. A breach is always considered, wherever
+        // the unit stands.
+        float envelope = WorldScale.FeetToPixels(unit.EffectiveRangeFeet) + 420f;
+        float envelopeSquared = envelope * envelope;
         EnemyUnit? nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (EnemyUnit enemy in _livingEnemies)
@@ -367,7 +378,8 @@ public partial class FriendlyDirector : Node
                 continue;
             }
 
-            if (enemy.GlobalPosition.X >= holdLineX &&
+            bool breach = enemy.GlobalPosition.X < holdLineX;
+            if (!breach &&
                 enemy.GlobalPosition.DistanceSquaredTo(post) > leash * leash)
             {
                 continue;
@@ -382,6 +394,11 @@ public partial class FriendlyDirector : Node
             }
 
             float distance = unit.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
+            if (!breach && distance > envelopeSquared)
+            {
+                continue;
+            }
+
             if (distance < nearestDistance)
             {
                 nearestDistance = distance;

@@ -65,8 +65,20 @@ public partial class GameRunController : Node
     public event Action<RunSpeedDefinition, RunSpeedDefinition>? SpeedChanged;
     public event Action? GodArrived;
 
+    // Box 13: the save file is only live when the game itself is
+    // the running scene — a test scene hosting the game must never
+    // read or write a real save.
+    private bool _persistenceEnabled;
+    private double _saveTickSeconds;
+
     public override void _Ready()
     {
+        _persistenceEnabled = GetTree().CurrentScene == this;
+        if (_persistenceEnabled)
+        {
+            SaveStore.LoadIfNeeded();
+        }
+
         SoulDensity.ScaleChanged += OnSoulDensityScaleChanged;
         NormalizeGlobalState();
         CurrentState = RunState.Running;
@@ -192,6 +204,26 @@ public partial class GameRunController : Node
 
     public override void _Process(double delta)
     {
+        // The save file follows the economy: souls and experience
+        // drift in constantly, so every five seconds the snapshot
+        // is refreshed and written when anything actually changed.
+        if (_persistenceEnabled && Economy is not null && double.IsFinite(delta) && delta > 0d)
+        {
+            _saveTickSeconds += delta;
+            if (_saveTickSeconds >= 5d)
+            {
+                _saveTickSeconds = 0d;
+                if (!SessionProgress.HasEconomySnapshot ||
+                    SessionProgress.Souls != Economy.Souls ||
+                    SessionProgress.Experience != Economy.Experience ||
+                    SessionProgress.Level != Economy.Level ||
+                    SessionProgress.TraitPoints != Economy.TraitPoints)
+                {
+                    PersistNow();
+                }
+            }
+        }
+
         if (Settings is not null && CurrentState == RunState.Running && double.IsFinite(delta) && delta > 0d)
         {
             ElapsedRunTimeSeconds += delta;
@@ -441,7 +473,26 @@ public partial class GameRunController : Node
             Necromancer.GrowMaximumMana(upgrade.Amount);
         }
 
+        // A purchase is the most precious thing in the game: it is
+        // written to the save file the moment it lands.
+        PersistNow();
         return true;
+    }
+
+    // Snapshot the economy into SessionProgress and, when the save
+    // file is live, write it. Bones ride along in the snapshot but
+    // are never restored — RestoreEconomy starts them at zero.
+    private void PersistNow()
+    {
+        if (Economy is not null)
+        {
+            SessionProgress.SaveEconomy(Economy);
+        }
+
+        if (_persistenceEnabled)
+        {
+            SaveStore.SaveNow();
+        }
     }
 
     // The same checks BuyUpgrade makes, without buying — the panel
@@ -550,6 +601,7 @@ public partial class GameRunController : Node
         }
 
         Upgrades.RecordBlightRaise("necromancer", blight);
+        PersistNow();
         return true;
     }
 
@@ -584,6 +636,7 @@ public partial class GameRunController : Node
         }
 
         Upgrades.RecordBlightRaise(owner, blight);
+        PersistNow();
         return true;
     }
 
@@ -635,6 +688,11 @@ public partial class GameRunController : Node
         if (Economy is not null)
         {
             SessionProgress.SaveEconomy(Economy);
+        }
+
+        if (_persistenceEnabled)
+        {
+            SaveStore.SaveNow();
         }
 
         SoulDensity.ScaleChanged -= OnSoulDensityScaleChanged;

@@ -47,6 +47,24 @@ public static class SessionProgress
         Level = 0;
         TraitPoints = 0;
     }
+
+    // The save file's way in (Box 13): everything he keeps, restored
+    // whole. Bones are not part of it — they were never his to keep.
+    public static void Import(IDictionary<string, int> purchases, bool hasEconomy,
+        int souls, int experience, int level, int traitPoints)
+    {
+        Purchases.Clear();
+        foreach (KeyValuePair<string, int> purchase in purchases)
+        {
+            Purchases[purchase.Key] = purchase.Value;
+        }
+
+        HasEconomySnapshot = hasEconomy;
+        Souls = souls;
+        Experience = experience;
+        Level = level;
+        TraitPoints = traitPoints;
+    }
 }
 
 // The upgrade ledger (Box 11): what has been bought, what the next

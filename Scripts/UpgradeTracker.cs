@@ -68,7 +68,7 @@ public static class SessionProgress
 }
 
 // The upgrade ledger (Box 11): what has been bought, what the next
-// purchase costs (repeat purchases climb at 2.5x), what gate it must
+// purchase costs (repeat purchases climb at the 1.5x tuning), what gate it must
 // clear (a repeatable entry's BLIGHT gate multiplies with each
 // purchase — the sequential purchases law), and the accumulated
 // effect totals every system reads.
@@ -108,8 +108,14 @@ public sealed class UpgradeTracker
 
     public void RecordBlightRaise(string owner, string blight) => RecordPurchase(RaiseId(owner, blight));
 
+    // The climb on repeat costs (Rahl's tuning, playtest round
+    // 6): purchases and ladder steps grow at 1.5x — gentler than
+    // the Sheet's 2.5x, so upgrades come easier while he tests
+    // how it treats the game.
+    public const double CostClimb = 1.5d;
+
     // The ladder cost of the NEXT raise of a BLIGHT currently at the
-    // given value: the Sheet's table, extrapolated at 2.5x beyond it.
+    // given value: the ladder table, extrapolated at the climb.
     public (int Bones, int Souls) BlightRaiseCost(int currentValue)
     {
         IReadOnlyList<int> bones = _catalog.BlightLadderBones;
@@ -119,7 +125,7 @@ public sealed class UpgradeTracker
             return (bones[currentValue], souls[currentValue]);
         }
 
-        double climb = Math.Pow(2.5d, currentValue - bones.Count + 1);
+        double climb = Math.Pow(CostClimb, currentValue - bones.Count + 1);
         return ((int)Math.Round(bones[^1] * climb, MidpointRounding.AwayFromZero),
             (int)Math.Round(souls[^1] * climb, MidpointRounding.AwayFromZero));
     }
@@ -137,7 +143,7 @@ public sealed class UpgradeTracker
             return (0, souls[currentValue]);
         }
 
-        double climb = Math.Pow(2.5d, currentValue - souls.Count + 1);
+        double climb = Math.Pow(CostClimb, currentValue - souls.Count + 1);
         return (0, (int)Math.Round(souls[^1] * climb, MidpointRounding.AwayFromZero));
     }
 
@@ -176,11 +182,11 @@ public sealed class UpgradeTracker
             : upgrade.GateValue;
     }
 
-    // The cost of the NEXT purchase: resource costs climb at 2.5x per
-    // purchase already owned; trait point costs stay flat.
+    // The cost of the NEXT purchase: resource costs climb at the
+    // climb per purchase already owned; trait point costs stay flat.
     public (int Bones, int Souls, int TraitPoints) NextCost(UpgradeDefinition upgrade)
     {
-        double climb = Math.Pow(2.5d, CountOf(upgrade.Id));
+        double climb = Math.Pow(CostClimb, CountOf(upgrade.Id));
         return ((int)Math.Round(upgrade.CostBones * climb, MidpointRounding.AwayFromZero),
             (int)Math.Round(upgrade.CostSouls * climb, MidpointRounding.AwayFromZero),
             upgrade.CostTraitPoints);

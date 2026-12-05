@@ -10,7 +10,7 @@ namespace Lair.Tests;
 // Acceptance for Box 11a + the first content: the Upgrades panel (tabs,
 // sub-tabs, buy rows; opening it pauses the run), the Raise dropdown,
 // the upgrade engine (gates on the owner's own BLIGHTs, the sequential
-// purchases law multiplying gates, costs climbing at 2.5x, the BLIGHT
+// purchases law multiplying gates, costs climbing at 1.5x, the BLIGHT
 // raise ladder), the Warrior tree's effect on real attacks, the Mana
 // tree (pool growth, Mana on Kill, regeneration), and permanence —
 // purchases, his levels, and his souls survive a restart; the bones do not.
@@ -99,8 +99,8 @@ public partial class Chunk16Acceptance : Node
             // --- The catalog: the three Lesser trees and the Mana tree. ---
             Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 552,
                 $"The catalog must carry 358 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
-            Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 313,
-                "The BLIGHT raise ladder must match the Sheet (50, 125, 313...).");
+            Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 113,
+                "The BLIGHT raise ladder climbs at 1.5x (50, 75, 113...).");
 
             // --- The panel: opens, pauses, shows his trees; closes, resumes. ---
             RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
@@ -145,8 +145,8 @@ public partial class Chunk16Acceptance : Node
             bonesBefore = economy.Bones;
             soulsBefore = economy.Souls;
             Require(game.BuyBlightRaise("warriorSkeleton", "brawn"), "The first Brawn raise must sell.");
-            Require(economy.Bones == bonesBefore - 781 && economy.Souls == soulsBefore - 313,
-                "Raising Brawn from 3 must cost the ladder's 781 bones and 313 souls.");
+            Require(economy.Bones == bonesBefore - 170 && economy.Souls == soulsBefore - 68,
+                "Raising Brawn from 3 must cost the ladder's 170 bones and 68 souls.");
             Require(game.BuyBlightRaise("warriorSkeleton", "brawn") && game.BuyBlightRaise("warriorSkeleton", "brawn"),
                 "Two more Brawn raises must sell.");
             Require(game.BlightValueOf("warriorSkeleton", "brawn") == 6,
@@ -155,8 +155,8 @@ public partial class Chunk16Acceptance : Node
             bonesBefore = economy.Bones;
             soulsBefore = economy.Souls;
             Require(game.BuyUpgrade("warrior.damage"), "At Brawn 6 the second Increased Damage must sell.");
-            Require(economy.Bones == bonesBefore - 250 && economy.Souls == soulsBefore - 100,
-                "The second purchase must climb to 250 bones and 100 souls (2.5x).");
+            Require(economy.Bones == bonesBefore - 150 && economy.Souls == soulsBefore - 60,
+                "The second purchase must climb to 150 bones and 60 souls (1.5x).");
             Require(tracker.CountOf("warrior.damage") == 2, "Two damage purchases must be recorded.");
 
             // --- The effect on a real attack: 4 damage dice, bonus 6. ---

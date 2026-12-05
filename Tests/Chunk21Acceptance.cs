@@ -85,9 +85,9 @@ public partial class Chunk21Acceptance : Node
                 "Bulwark of Heaven (Hardiness 10) must refuse a Crusader at Hardiness 5.");
             int soulsBeforeRaises = economy.Souls;
             // The ladder is indexed by current value, like the
-            // horde's: from Hardiness 5 the steps run 3,906 then
-            // extrapolate at 2.5x — 9,765 / 24,413 / 61,031 / 152,578.
-            int[] ladder = [3906, 9765, 24413, 61031, 152578];
+            // horde's: from Hardiness 5 the steps run 305 then
+            // extrapolate at the 1.5x climb — 458 / 686 / 1,029 / 1,544.
+            int[] ladder = [305, 458, 686, 1029, 1544];
             for (int step = 0; step < 5; step++)
             {
                 Require(game.BuyBlightRaise("crusader", "hardiness"), $"Crusader Hardiness raise {step + 1} must sell.");

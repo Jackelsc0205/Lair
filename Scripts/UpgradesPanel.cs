@@ -1,0 +1,331 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Lair.Data;
+
+namespace Lair;
+
+// The Upgrades panel (Box 11a): one button opens it, opening it pauses
+// the run, and everything purchasable lives inside — tabs down the
+// side for whose upgrades they are (the Necromancer, the Undead, the
+// Defenses, the Mine, Heaven), sub-tabs for each tree or creature,
+// and a buy row for every entry with its gate, its cost, and how many
+// are owned. The main screen keeps only the fight.
+public partial class UpgradesPanel : PanelContainer
+{
+    private static readonly string[] Blights =
+        ["brawn", "luck", "intellect", "guts", "hardiness", "tact", "speed"];
+
+    private GameRunController? _game;
+    private VBoxContainer _groups = null!;
+    private VBoxContainer _entries = null!;
+    private Label _resources = null!;
+    private string _category = "necromancer";
+    private string _group = string.Empty;
+    private bool _wasPaused;
+
+    public void Bind(GameRunController game)
+    {
+        _game = game;
+        Build();
+        if (game.Economy is not null)
+        {
+            game.Economy.Changed += OnSomethingChanged;
+        }
+
+        if (game.Upgrades is not null)
+        {
+            game.Upgrades.Changed += OnSomethingChanged;
+        }
+
+        if (game.Defense is not null)
+        {
+            game.Defense.Changed += OnSomethingChanged;
+        }
+
+        if (game.Production is not null)
+        {
+            game.Production.Changed += OnSomethingChanged;
+        }
+    }
+
+    public void Open()
+    {
+        _wasPaused = GetTree().Paused;
+        GetTree().Paused = true;
+        Visible = true;
+        Refresh();
+    }
+
+    public void Close()
+    {
+        Visible = false;
+        GetTree().Paused = _wasPaused;
+    }
+
+    private void OnSomethingChanged()
+    {
+        if (Visible)
+        {
+            Refresh();
+        }
+    }
+
+    private void Build()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        Visible = false;
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        OffsetLeft = 24;
+        OffsetTop = 24;
+        OffsetRight = -24;
+        OffsetBottom = -24;
+
+        MarginContainer margin = new() { };
+        margin.AddThemeConstantOverride("margin_left", 12);
+        margin.AddThemeConstantOverride("margin_right", 12);
+        margin.AddThemeConstantOverride("margin_top", 10);
+        margin.AddThemeConstantOverride("margin_bottom", 10);
+        AddChild(margin);
+
+        VBoxContainer root = new();
+        root.AddThemeConstantOverride("separation", 8);
+        margin.AddChild(root);
+
+        HBoxContainer header = new();
+        header.AddThemeConstantOverride("separation", 10);
+        header.AddChild(new Label { Text = "UPGRADES" });
+        _resources = new Label();
+        header.AddChild(_resources);
+        Control spacer = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        header.AddChild(spacer);
+        Button close = new() { Text = "CLOSE" };
+        close.Pressed += Close;
+        header.AddChild(close);
+        root.AddChild(header);
+
+        HBoxContainer body = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 10);
+        root.AddChild(body);
+
+        VBoxContainer categories = new();
+        categories.AddThemeConstantOverride("separation", 4);
+        foreach ((string id, string label) in new[]
+        {
+            ("necromancer", "Necromancer"), ("undead", "Undead"), ("defenses", "Defenses"),
+            ("mine", "The Mine"), ("heaven", "Heaven")
+        })
+        {
+            Button button = new() { Text = label };
+            string captured = id;
+            button.Pressed += () =>
+            {
+                _category = captured;
+                _group = string.Empty;
+                Refresh();
+            };
+            categories.AddChild(button);
+        }
+
+        body.AddChild(categories);
+
+        _groups = new VBoxContainer();
+        _groups.AddThemeConstantOverride("separation", 4);
+        body.AddChild(_groups);
+
+        ScrollContainer scroll = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _entries = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _entries.AddThemeConstantOverride("separation", 4);
+        scroll.AddChild(_entries);
+        body.AddChild(scroll);
+    }
+
+    private void Refresh()
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        EconomyTracker economy = _game.Economy!;
+        _resources.Text = $"BONES: {economy.Bones} · SOULS: {economy.Souls} · TRAIT POINTS: {economy.TraitPoints}";
+
+        List<string> groups = GroupsFor(_category);
+        if (string.IsNullOrEmpty(_group) || !groups.Contains(_group))
+        {
+            _group = groups.FirstOrDefault() ?? string.Empty;
+        }
+
+        foreach (Node child in _groups.GetChildren())
+        {
+            child.QueueFree();
+        }
+
+        foreach (string group in groups)
+        {
+            Button button = new() { Text = group };
+            string captured = group;
+            button.Pressed += () =>
+            {
+                _group = captured;
+                Refresh();
+            };
+            _groups.AddChild(button);
+        }
+
+        foreach (Node child in _entries.GetChildren())
+        {
+            child.QueueFree();
+        }
+
+        switch (_category)
+        {
+            case "necromancer":
+            case "undead":
+                BuildCatalogEntries();
+                break;
+            case "defenses":
+                BuildDefenseEntries();
+                break;
+            case "mine":
+                BuildMineEntries();
+                break;
+            default:
+                _entries.AddChild(new Label { Text = "Heaven's upgrades arrive with the angels." });
+                break;
+        }
+    }
+
+    private List<string> GroupsFor(string category)
+    {
+        if (_game?.UpgradeCatalog is null)
+        {
+            return [];
+        }
+
+        return category switch
+        {
+            "necromancer" => _game.UpgradeCatalog.Upgrades
+                .Where(item => item.Owner == "necromancer").Select(item => item.Tree).Distinct().ToList(),
+            "undead" => _game.UpgradeCatalog.Upgrades
+                .Where(item => item.Owner != "necromancer").Select(item => item.Tree).Distinct().ToList(),
+            "defenses" => ["Towers"],
+            "mine" => ["The Bone Mine"],
+            _ => ["Heaven"]
+        };
+    }
+
+    private void BuildCatalogEntries()
+    {
+        UpgradeTracker tracker = _game!.Upgrades!;
+        List<UpgradeDefinition> entries = _game.UpgradeCatalog!.Upgrades
+            .Where(item => item.Tree == _group && (_category == "necromancer" ? item.Owner == "necromancer" : item.Owner != "necromancer"))
+            .ToList();
+
+        if (_category == "undead" && entries.Count > 0)
+        {
+            string owner = entries[0].Owner;
+            _entries.AddChild(new Label { Text = "BLIGHT raises — the ladder, per step:" });
+            foreach (string blight in Blights)
+            {
+                int current = _game.BlightValueOf(owner, blight);
+                (int bones, int souls) = tracker.BlightRaiseCost(current);
+                AddRow(
+                    $"Raise {Capitalize(blight)} — now {current}",
+                    $"Cost: {bones} bones, {souls} souls",
+                    _game.Economy!.Bones >= bones && _game.Economy.Souls >= souls,
+                    () => _game.BuyBlightRaise(owner, blight));
+            }
+
+            _entries.AddChild(new HSeparator());
+        }
+
+        foreach (UpgradeDefinition upgrade in entries)
+        {
+            int owned = tracker.CountOf(upgrade.Id);
+            int gate = tracker.EffectiveGate(upgrade);
+            (int bones, int souls, int traitPoints) = tracker.NextCost(upgrade);
+            List<string> detail = [];
+            if (gate > 0)
+            {
+                detail.Add($"Gate: {Capitalize(upgrade.GateBlight)} {gate}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(upgrade.RequiresUpgrade))
+            {
+                string required = _game.UpgradeCatalog.Upgrades
+                    .FirstOrDefault(item => item.Id == upgrade.RequiresUpgrade)?.Name ?? upgrade.RequiresUpgrade;
+                detail.Add($"Requires: {required}");
+            }
+
+            detail.Add(traitPoints > 0
+                ? $"Cost: {traitPoints} trait point{(traitPoints == 1 ? "" : "s")}"
+                : $"Cost: {bones} bones, {souls} souls");
+            detail.Add(upgrade.MaxPurchases >= 999 ? $"Owned: {owned}" : $"Owned: {owned}/{upgrade.MaxPurchases}");
+
+            bool canBuy = _game.BuyUpgradePreview(upgrade, out string reason);
+            if (!canBuy && !string.IsNullOrEmpty(reason))
+            {
+                detail.Add(reason);
+            }
+
+            string id = upgrade.Id;
+            AddRow(upgrade.Name, string.Join(" · ", detail), canBuy, () => _game.BuyUpgrade(id));
+        }
+    }
+
+    private void BuildDefenseEntries()
+    {
+        DefenseDirector defense = _game!.Defense!;
+        if (defense.Definition is null)
+        {
+            return;
+        }
+
+        foreach (TowerArchetypeDefinition tower in defense.Definition.Towers)
+        {
+            int built = defense.BuiltCount(tower.Id);
+            string cost = tower.CostSouls > 0
+                ? $"{tower.CostBones} bones, {tower.CostSouls} souls"
+                : $"{tower.CostBones} bones";
+            bool canBuy = built < tower.MaximumCount &&
+                _game.Economy!.Bones >= tower.CostBones && _game.Economy.Souls >= tower.CostSouls;
+            string id = tower.Id;
+            AddRow(tower.DisplayName, $"Cost: {cost} · Built: {built}/{tower.MaximumCount}", canBuy,
+                () => defense.BuyTower(id));
+        }
+
+        bool canArcher = _game.Economy!.Bones >= DefenseDirector.WallArcherCostBones;
+        AddRow("Wall Archer", $"Cost: {DefenseDirector.WallArcherCostBones} bones · Mounted: {defense.ArcherCount}",
+            canArcher, () => defense.BuyWallArcher());
+    }
+
+    private void BuildMineEntries()
+    {
+        ProductionDirector production = _game!.Production!;
+        AddRow("Skeletal Miner", $"Miners working: {production.MinerCount} · each deposits 20 bones every 5 seconds",
+            _game.Economy!.Bones >= (production.Definition?.MinerCost ?? 150), () => production.BuyMiner());
+    }
+
+    private void AddRow(string name, string detail, bool canBuy, Action onBuy)
+    {
+        HBoxContainer row = new();
+        row.AddThemeConstantOverride("separation", 8);
+        VBoxContainer text = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        text.AddChild(new Label { Text = name });
+        text.AddChild(new Label { Text = detail });
+        row.AddChild(text);
+        Button buy = new() { Text = "BUY", Disabled = !canBuy };
+        buy.Pressed += () =>
+        {
+            onBuy();
+            Refresh();
+        };
+        row.AddChild(buy);
+        _entries.AddChild(row);
+    }
+
+    private static string Capitalize(string text) =>
+        string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text[1..];
+}

@@ -30,7 +30,50 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
     {
         CurrentHealth = Math.Clamp(health, 1, MaximumHealth);
     }
-    public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
+    public int MaximumHealth
+    {
+        get
+        {
+            if (_archetype is null)
+            {
+                return 0;
+            }
+
+            int health = _archetype.HealthBase + _archetype.HealthPerHardiness * EffectiveBlight("hardiness");
+            return health + (_upgrades?.TotalEffect(_archetype.Id, "health") ?? 0);
+        }
+    }
+
+    private UpgradeTracker? _upgrades;
+
+    public System.Func<System.Collections.Generic.IReadOnlyList<EnemyUnit>>? EnemySource { get; set; }
+
+    // A creature's working BLIGHT: its printed value plus every raise
+    // bought for its kind.
+    public int EffectiveBlight(string blight)
+    {
+        if (_archetype is null)
+        {
+            return 0;
+        }
+
+        return _archetype.Blights.GetValue(blight) + (_upgrades?.BlightRaiseCount(_archetype.Id, blight) ?? 0);
+    }
+
+    public float EffectiveRangeFeet
+    {
+        get
+        {
+            if (_archetype is null)
+            {
+                return 0f;
+            }
+
+            float reach = _archetype.Weapon.ReachFeet + (_upgrades?.TotalEffect(_archetype.Id, "reachFeet") ?? 0);
+            float range = _archetype.Weapon.RangeFeet + (_upgrades?.TotalEffect(_archetype.Id, "rangeFeet") ?? 0);
+            return Math.Max(reach, range);
+        }
+    }
     public bool IsDead => MovementState == FriendlyMovementState.Dead;
     public Vector2 RallyPoint { get; private set; }
     public float BodyRadius => _archetype?.BodyRadius ?? 0f;
@@ -39,7 +82,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
     public event Action<FriendlyUnit>? Died;
 
-    public void Initialize(FriendlyArchetypeDefinition archetype, Vector2 origin, Vector2 rallyPoint)
+    public void Initialize(FriendlyArchetypeDefinition archetype, Vector2 origin, Vector2 rallyPoint, UpgradeTracker? upgrades = null)
     {
         ArgumentNullException.ThrowIfNull(archetype);
         if (_initialized)
@@ -48,13 +91,14 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         }
 
         _archetype = archetype;
+        _upgrades = upgrades;
         _initialized = true;
-        CurrentHealth = archetype.MaximumHealth;
+        CurrentHealth = MaximumHealth;
         Combat = new Combatant(
-            archetype.ArmorClass,
-            archetype.MaximumActionPoints,
-            archetype.Shield,
-            archetype.DamageReduction,
+            archetype.ArmorClass + (upgrades?.TotalEffect(archetype.Id, "armor") ?? 0),
+            archetype.MaximumActionPoints + (upgrades?.TotalEffect(archetype.Id, "actionPoints") ?? 0),
+            archetype.Shield + (upgrades?.TotalEffect(archetype.Id, "shield") ?? 0),
+            archetype.DamageReduction + (upgrades?.TotalEffect(archetype.Id, "damageReduction") ?? 0),
             archetype.Resistances);
         RallyPoint = rallyPoint;
         Position = origin;
@@ -115,7 +159,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         Vector2 goal = target?.GlobalPosition ?? RallyPoint;
         float stoppingDistance = target is not null
             ? _archetype.BodyRadius + (target.Archetype?.BodyRadius ?? 0f) +
-              WorldScale.FeetToPixels(_archetype.Weapon.EffectiveRangeFeet) - 12f
+              WorldScale.FeetToPixels(EffectiveRangeFeet) - 12f
             : Math.Max(_archetype.ArrivalTolerance, _archetype.Navigation.TargetDesiredDistance + 1f);
         Vector2 offset = goal - GlobalPosition;
         float distance = offset.Length();
@@ -172,25 +216,46 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         VisualRootNode.Rotation = direction.Angle();
     }
 
-    private void TryAttack(EnemyUnit target)
+    private void TryAttack(EnemyUnit target) => PerformWeaponAttack(target);
+
+    // The unit's weapon attack with every bought upgrade folded in:
+    // raises lift the governing BLIGHT, tree buys add dice, accuracy,
+    // crit, and cheaper swings. Cleave (the Warrior's capstone) carries
+    // a landed hit to everything standing beside the target.
+    public void PerformWeaponAttack(EnemyUnit target, bool ignoreActionPointCost = false)
     {
         FriendlyWeaponDefinition weapon = _archetype!.Weapon;
-        if (!Combat.TrySpendActionPoints(weapon.ActionPointCost))
+        string governing = weapon.GoverningBlight;
+        int apCost = Math.Max(1, (int)weapon.ActionPointCost + (_upgrades?.TotalEffect(_archetype.Id, "attackApCost") ?? 0));
+        if (!ignoreActionPointCost && !Combat.TrySpendActionPoints(apCost))
         {
             return;
         }
 
         AttackProfile profile = new(
-            _archetype.Blights.GetValue(weapon.GoverningBlight),
-            weapon.DamageDice,
-            weapon.DamageBonus,
-            weapon.CritDice,
+            EffectiveBlight(governing) + (_upgrades?.TotalEffect(_archetype.Id, "accuracy") ?? 0),
+            weapon.DamageDice + (_upgrades?.TotalEffect(_archetype.Id, "damageDice") ?? 0),
+            weapon.DamageBonus + (_upgrades?.BlightRaiseCount(_archetype.Id, governing) ?? 0),
+            weapon.CritDice + (_upgrades?.TotalEffect(_archetype.Id, "critDice") ?? 0),
             CombatResolver.DefaultCritThreshold,
             weapon.DamageType);
         AttackResult result = Combat.PerformAttack(profile, target.Combat);
-        if (result.DamageDealt > 0)
+        if (result.DamageDealt <= 0)
         {
-            target.TakeDamage(result.DamageDealt);
+            return;
+        }
+
+        target.TakeDamage(result.DamageDealt);
+        if (result.Hit && EnemySource is not null && (_upgrades?.HasSpecial(_archetype.Id, "cleave") ?? false))
+        {
+            foreach (EnemyUnit other in EnemySource())
+            {
+                if (!other.IsDead && !ReferenceEquals(other, target) &&
+                    other.GlobalPosition.DistanceTo(target.GlobalPosition) <= WorldScale.FeetToPixels(5f))
+                {
+                    other.TakeDamage(result.DamageDealt);
+                }
+            }
         }
     }
 

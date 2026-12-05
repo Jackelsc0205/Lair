@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using Lair.Data;
+
+namespace Lair;
+
+// Progress that survives a restart (Box 11): purchases are permanent
+// and the Pile carries over — you farm runs to afford the big buys.
+// Within a session this static store carries it across the scene
+// reload a restart performs; the save file (Box 13) will persist it
+// for real.
+public static class SessionProgress
+{
+    public static Dictionary<string, int> Purchases { get; } = new(StringComparer.Ordinal);
+    public static bool HasEconomySnapshot { get; private set; }
+    public static int Bones { get; private set; }
+    public static int Souls { get; private set; }
+    public static int Experience { get; private set; }
+    public static int Level { get; private set; }
+    public static int TraitPoints { get; private set; }
+
+    public static void SaveEconomy(EconomyTracker economy)
+    {
+        Bones = economy.Bones;
+        Souls = economy.Souls;
+        Experience = economy.Experience;
+        Level = economy.Level;
+        TraitPoints = economy.TraitPoints;
+        HasEconomySnapshot = true;
+    }
+
+    public static void RestoreEconomy(EconomyTracker economy)
+    {
+        if (HasEconomySnapshot)
+        {
+            economy.RestoreState(Bones, Souls, Experience, Level, TraitPoints);
+        }
+    }
+
+    public static void Reset()
+    {
+        Purchases.Clear();
+        HasEconomySnapshot = false;
+        Bones = 0;
+        Souls = 0;
+        Experience = 0;
+        Level = 0;
+        TraitPoints = 0;
+    }
+}
+
+// The upgrade ledger (Box 11): what has been bought, what the next
+// purchase costs (repeat purchases climb at 2.5x), what gate it must
+// clear (a repeatable entry's BLIGHT gate multiplies with each
+// purchase — the sequential purchases law), and the accumulated
+// effect totals every system reads.
+public sealed class UpgradeTracker
+{
+    private readonly UpgradeCatalogDefinition _catalog;
+    private readonly Dictionary<string, int> _counts;
+
+    public UpgradeTracker(UpgradeCatalogDefinition catalog)
+        : this(catalog, SessionProgress.Purchases)
+    {
+    }
+
+    public UpgradeTracker(UpgradeCatalogDefinition catalog, Dictionary<string, int> counts)
+    {
+        _catalog = catalog;
+        _counts = counts;
+    }
+
+    public event Action? Changed;
+
+    public int CountOf(string upgradeId) =>
+        _counts.TryGetValue(upgradeId, out int count) ? count : 0;
+
+    public void RecordPurchase(string upgradeId)
+    {
+        _counts[upgradeId] = CountOf(upgradeId) + 1;
+        Changed?.Invoke();
+    }
+
+    // BLIGHT raises live in the same ledger under synthetic ids.
+    public static string RaiseId(string owner, string blight) => $"raise:{owner}:{blight}";
+
+    public int BlightRaiseCount(string owner, string blight) => CountOf(RaiseId(owner, blight));
+
+    public void RecordBlightRaise(string owner, string blight) => RecordPurchase(RaiseId(owner, blight));
+
+    // The ladder cost of the NEXT raise of a BLIGHT currently at the
+    // given value: the Sheet's table, extrapolated at 2.5x beyond it.
+    public (int Bones, int Souls) BlightRaiseCost(int currentValue)
+    {
+        IReadOnlyList<int> bones = _catalog.BlightLadderBones;
+        IReadOnlyList<int> souls = _catalog.BlightLadderSouls;
+        if (currentValue < bones.Count)
+        {
+            return (bones[currentValue], souls[currentValue]);
+        }
+
+        double climb = Math.Pow(2.5d, currentValue - bones.Count + 1);
+        return ((int)Math.Round(bones[^1] * climb, MidpointRounding.AwayFromZero),
+            (int)Math.Round(souls[^1] * climb, MidpointRounding.AwayFromZero));
+    }
+
+    // The gate the NEXT purchase of an entry must clear: a repeatable
+    // BLIGHT-gated entry multiplies its base gate with each purchase.
+    public int EffectiveGate(UpgradeDefinition upgrade)
+    {
+        if (string.IsNullOrWhiteSpace(upgrade.GateBlight) || upgrade.GateValue <= 0)
+        {
+            return 0;
+        }
+
+        return upgrade.IsRepeatable
+            ? upgrade.GateValue * (CountOf(upgrade.Id) + 1)
+            : upgrade.GateValue;
+    }
+
+    // The cost of the NEXT purchase: resource costs climb at 2.5x per
+    // purchase already owned; trait point costs stay flat.
+    public (int Bones, int Souls, int TraitPoints) NextCost(UpgradeDefinition upgrade)
+    {
+        double climb = Math.Pow(2.5d, CountOf(upgrade.Id));
+        return ((int)Math.Round(upgrade.CostBones * climb, MidpointRounding.AwayFromZero),
+            (int)Math.Round(upgrade.CostSouls * climb, MidpointRounding.AwayFromZero),
+            upgrade.CostTraitPoints);
+    }
+
+    public int TotalEffect(string owner, string effect)
+    {
+        int total = 0;
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Owner == owner && upgrade.Effect == effect)
+            {
+                total += upgrade.Amount * CountOf(upgrade.Id);
+            }
+        }
+
+        return total;
+    }
+
+    public int TotalSaveDice(string owner, string blight)
+    {
+        int total = 0;
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Owner == owner && upgrade.Effect == "saveDice" && upgrade.EffectBlight == blight)
+            {
+                total += upgrade.Amount * CountOf(upgrade.Id);
+            }
+        }
+
+        return total;
+    }
+
+    public bool HasSpecial(string owner, string detail)
+    {
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Owner == owner && upgrade.Effect == "special" && upgrade.EffectDetail == detail)
+            {
+                return CountOf(upgrade.Id) > 0;
+            }
+        }
+
+        return false;
+    }
+}

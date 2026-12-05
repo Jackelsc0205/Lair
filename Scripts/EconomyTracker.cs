@@ -58,6 +58,29 @@ public sealed class EconomyTracker
         Changed?.Invoke();
     }
 
+    public bool TrySpendTraitPoints(int points)
+    {
+        if (points < 0 || TraitPoints < points)
+        {
+            return false;
+        }
+
+        TraitPoints -= points;
+        Changed?.Invoke();
+        return true;
+    }
+
+    // Session restore (Box 11): progress carries across restarts.
+    public void RestoreState(int bones, int souls, int experience, int level, int traitPoints)
+    {
+        Bones = bones;
+        Souls = souls;
+        Experience = experience;
+        Level = level;
+        TraitPoints = traitPoints;
+        Changed?.Invoke();
+    }
+
     public bool TrySpend(int bones, int souls)
     {
         if (bones < 0 || souls < 0 || Bones < bones || Souls < souls)

@@ -194,15 +194,27 @@ public partial class Chunk15Acceptance : Node
             $"The Wall Archer must hit for 1d12 (6) + 3 = 9; the angel is at {fifth.CurrentHealth}.");
 
         Step = "hud";
-        // --- The HUD carries the defenses. ---
+        // --- The defenses live in the Upgrades panel (Box 11a): the main
+        // screen carries the UPGRADES button and the Raise dropdown. ---
         RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
         List<Button> buttons = [];
         List<Label> labels = [];
         CollectControls(hud, buttons, labels);
-        Require(buttons.Any(button => button.Text.StartsWith("Soul Dart", StringComparison.Ordinal)),
-            "The HUD has no Soul Dart button.");
-        Require(buttons.Any(button => button.Text.StartsWith("Wall Archer", StringComparison.Ordinal)),
-            "The HUD has no Wall Archer button.");
+        Require(buttons.Any(button => button.Text == "UPGRADES"),
+            "The HUD has no UPGRADES button.");
+        Require(buttons.Any(button => button.Text.StartsWith("Raise", StringComparison.Ordinal)),
+            "The HUD raise control is not a dropdown.");
+        hud.OpenUpgradesPanel();
+        buttons.Clear();
+        CollectControls(hud, buttons, labels);
+        Button defensesTab = buttons.First(button => button.Text == "Defenses");
+        defensesTab.EmitSignal(Button.SignalName.Pressed);
+        labels.Clear();
+        CollectControls(hud, buttons, labels);
+        Require(labels.Any(label => label.Text.StartsWith("Soul Dart", StringComparison.Ordinal)),
+            "The upgrades panel has no Soul Dart row.");
+        Require(labels.Any(label => label.Text.StartsWith("Wall Archer", StringComparison.Ordinal)),
+            "The upgrades panel has no Wall Archer row.");
 
         _finished = true;
         GD.Print(PassMarker);

@@ -36,7 +36,7 @@ public static class UpgradeConfigurationLoader
         "spellManaCost", "spellApCost", "spellDamageDice", "spellRadiusFeet",
         "spellDifficulty", "spellWallHealthPerIntellect", "spellDurationSeconds",
         "spellSurgePercent", "unlockTower", "extraShots", "poisonTicks", "splashFeet",
-        "courtSeats", "godTier", "difficulty",
+        "courtSeats", "godTier", "difficulty", "spawnRate",
         "cycleApCost", "wallSpikes", "constructHealth", "constructSturdy",
         "unlockMiner", "depositBonus", "depositIntervalReduction", "minerCostReduction",
         "constructDamage", "constructArmor", "constructDt", "wallRate"

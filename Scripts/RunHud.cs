@@ -57,6 +57,11 @@ public partial class RunHud : Control
     private readonly System.Collections.Generic.List<Button> _raiseButtons = [];
     private UpgradesPanel? _upgradesPanel;
     private DebugPanel? _debugPanel;
+    private HBoxContainer? _spellHome;
+    private HBoxContainer? _raiseHome;
+    private VBoxContainer? _menuStack;
+    private ProgressBar? _xpBar;
+    private Label? _xpLevelLabel;
 
     // The debug spawner, reachable by tests and removable with the
     // panel itself.
@@ -174,6 +179,7 @@ public partial class RunHud : Control
             return;
         }
 
+        ArrangeChrome();
         BuildSpeedButtons(_runController.Settings.Speeds);
         BuildRaiseButtons();
         BuildRestartButton();
@@ -279,10 +285,151 @@ public partial class RunHud : Control
             "fill",
             CreateStyleBox(presentation.ScourgeAccent, presentation.ScourgeAccent, 0, 4));
 
-        PauseButtonNode.CustomMinimumSize = ToVector(layout.ButtonMinimumSize);
+        PauseButtonNode.CustomMinimumSize = new Vector2(64f, 48f);
         ApplyButtonStyle(PauseButtonNode, false);
         RunPanelNode.Visible = true;
         StateBannerNode.Visible = false;
+    }
+
+
+    // The chrome, arranged to Rahl's drawings (2026-12-05):
+    // resources stacked in a box at the top-left; the XP bar
+    // running across the top; the five time buttons big at the
+    // top-right with the menu buttons under them; the Lair itself
+    // clickable at the left edge to open the menu; spells and the
+    // raise buttons in a bar along the bottom. Nothing overlaps
+    // anything — every piece owns its own ground.
+    private void ArrangeChrome()
+    {
+        // The left panel becomes the resource box: Bones, Souls
+        // and XP stacked, as drawn.
+        RunPanelNode.CustomMinimumSize = new Vector2(216f, 0f);
+        VBoxContainer stack = new() { Name = "ResourcesStack" };
+        stack.AddThemeConstantOverride("separation", 2);
+        int index = ResourcesRowNode.GetIndex();
+        RowsNode.AddChild(stack);
+        RowsNode.MoveChild(stack, index);
+        foreach (Label label in new[] { BonesLabelNode, SoulsLabelNode, ExperienceLabelNode })
+        {
+            ResourcesRowNode.RemoveChild(label);
+            label.HorizontalAlignment = HorizontalAlignment.Left;
+            stack.AddChild(label);
+        }
+
+        ResourcesRowNode.Visible = false;
+
+        // The Wall and the Scourge get their own line under the
+        // state line, so no single row outgrows the box.
+        HBoxContainer wallRow = new() { Name = "WallRow" };
+        wallRow.AddThemeConstantOverride("separation", 8);
+        int statusIndex = StatusRowNode.GetIndex();
+        RowsNode.AddChild(wallRow);
+        RowsNode.MoveChild(wallRow, statusIndex + 1);
+        StatusRowNode.RemoveChild(WallLabelNode);
+        wallRow.AddChild(WallLabelNode);
+        StatusRowNode.RemoveChild(ScourgeLabelNode);
+        wallRow.AddChild(ScourgeLabelNode);
+
+        // The time buttons get the top-right corner, big enough
+        // to hit without aiming.
+        HBoxContainer cluster = new() { Name = "SpeedCluster" };
+        cluster.SetAnchorsPreset(LayoutPreset.TopRight);
+        cluster.OffsetLeft = -452;
+        cluster.OffsetTop = 8;
+        cluster.OffsetRight = -8;
+        cluster.OffsetBottom = 60;
+        cluster.AddThemeConstantOverride("separation", 6);
+        AddChild(cluster);
+        ControlsRowNode.RemoveChild(PauseButtonNode);
+        cluster.AddChild(PauseButtonNode);
+        ControlsRowNode.RemoveChild(SpeedButtonsNode);
+        cluster.AddChild(SpeedButtonsNode);
+        ControlsRowNode.Visible = false;
+
+        // The menu buttons live under the time buttons.
+        _menuStack = new VBoxContainer { Name = "MenuStack" };
+        _menuStack.SetAnchorsPreset(LayoutPreset.TopRight);
+        _menuStack.OffsetLeft = -168;
+        _menuStack.OffsetTop = 66;
+        _menuStack.OffsetRight = -8;
+        _menuStack.OffsetBottom = 140;
+        _menuStack.AddThemeConstantOverride("separation", 6);
+        AddChild(_menuStack);
+
+        // The XP bar runs across the top between the resource box
+        // and the time buttons.
+        PanelContainer xpPanel = new() { Name = "XpPanel" };
+        xpPanel.AnchorLeft = 0.29f;
+        xpPanel.AnchorRight = 0.63f;
+        xpPanel.OffsetTop = 10;
+        xpPanel.OffsetBottom = 46;
+        xpPanel.AddThemeStyleboxOverride("panel", RunPanelNode.GetThemeStylebox("panel"));
+        HBoxContainer xpRow = new() { Name = "XpRow" };
+        xpRow.AddThemeConstantOverride("separation", 8);
+        _xpLevelLabel = new Label { Text = "LV 0" };
+        _xpBar = new ProgressBar
+        {
+            Name = "XpBar",
+            MinValue = 0,
+            ShowPercentage = false,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0f, 14f)
+        };
+        _xpBar.AddThemeStyleboxOverride("background", ScourgeBarNode.GetThemeStylebox("background"));
+        _xpBar.AddThemeStyleboxOverride("fill", ScourgeBarNode.GetThemeStylebox("fill"));
+        xpRow.AddChild(_xpLevelLabel);
+        xpRow.AddChild(_xpBar);
+        xpPanel.AddChild(xpRow);
+        AddChild(xpPanel);
+
+        // The bottom bar: his mana and queue on the first line,
+        // his spells on the second, the big raise buttons last.
+        PanelContainer bottom = new() { Name = "BottomBar" };
+        bottom.SetAnchorsPreset(LayoutPreset.BottomWide);
+        bottom.OffsetLeft = 6;
+        bottom.OffsetRight = -6;
+        bottom.OffsetTop = -148;
+        bottom.OffsetBottom = -6;
+        bottom.AddThemeStyleboxOverride("panel", RunPanelNode.GetThemeStylebox("panel"));
+        AddChild(bottom);
+        MarginContainer bottomMargin = new() { Name = "BottomMargin" };
+        bottomMargin.AddThemeConstantOverride("margin_left", 8);
+        bottomMargin.AddThemeConstantOverride("margin_right", 8);
+        bottomMargin.AddThemeConstantOverride("margin_top", 6);
+        bottomMargin.AddThemeConstantOverride("margin_bottom", 6);
+        bottom.AddChild(bottomMargin);
+        VBoxContainer bottomRows = new() { Name = "BottomRows" };
+        bottomRows.AddThemeConstantOverride("separation", 6);
+        bottomMargin.AddChild(bottomRows);
+        _spellHome = new HBoxContainer { Name = "SpellHome" };
+        _spellHome.AddThemeConstantOverride("separation", 6);
+        bottomRows.AddChild(_spellHome);
+        HBoxContainer raiseHome = new() { Name = "RaiseGrid" };
+        raiseHome.AddThemeConstantOverride("separation", 6);
+        bottomRows.AddChild(raiseHome);
+        _raiseHome = raiseHome;
+
+        // The queue label rides at the end of the spell line; the
+        // scene's old raise row goes dark.
+        Node raiseRow = QueueLabelNode.GetParent();
+        raiseRow.RemoveChild(QueueLabelNode);
+        _spellHome.AddChild(QueueLabelNode);
+        if (raiseRow is Control raiseRowControl)
+        {
+            raiseRowControl.Visible = false;
+        }
+
+        // Clicking the Lair opens the menu, as drawn.
+        Button lair = new() { Name = "LairButton", Text = "LAIR" };
+        lair.SetAnchorsPreset(LayoutPreset.CenterLeft);
+        lair.OffsetLeft = 8;
+        lair.OffsetTop = -36;
+        lair.OffsetRight = 92;
+        lair.OffsetBottom = 36;
+        lair.CustomMinimumSize = new Vector2(84f, 72f);
+        lair.Pressed += () => _upgradesPanel?.Open();
+        ApplyButtonStyle(lair, false);
+        AddChild(lair);
     }
 
     private void BuildSpeedButtons(RunSpeedDefinition[] speeds)
@@ -302,7 +449,7 @@ public partial class RunHud : Control
                 Name = new StringName($"Speed_{speedId}"),
                 Text = speed.DisplayName,
                 ToggleMode = true,
-                CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+                CustomMinimumSize = new Vector2(76f, 48f),
                 MouseFilter = MouseFilterEnum.Stop
             };
             button.Pressed += () => _runController!.TrySetRunSpeed(speedId);
@@ -424,6 +571,12 @@ public partial class RunHud : Control
             .Replace(LevelToken, (economy?.Level ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace(CurrentExperienceToken, (economy?.Experience ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace(NextExperienceToken, (economy?.ExperienceCostForNextLevel() ?? 0).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        if (_xpBar is not null && economy is not null)
+        {
+            _xpBar.MaxValue = economy.ExperienceCostForNextLevel();
+            _xpBar.Value = economy.Experience;
+            _xpLevelLabel!.Text = $"LV {economy.Level}";
+        }
     }
 
     private void OnEconomyChanged()
@@ -481,8 +634,16 @@ public partial class RunHud : Control
         row.AddChild(_graspsButton);
         row.AddChild(_surgeButton);
         row.AddChild(_luckSurgeButton);
-        RowsNode.AddChild(_manaLabel);
-        RowsNode.AddChild(row);
+        if (_spellHome is not null)
+        {
+            _spellHome.AddChild(_manaLabel);
+            _spellHome.AddChild(row);
+        }
+        else
+        {
+            RowsNode.AddChild(_manaLabel);
+            RowsNode.AddChild(row);
+        }
     }
 
     private Button MakeSpellButton(string text, Action onPressed)
@@ -548,31 +709,18 @@ public partial class RunHud : Control
     }
 
     // The raise controls are BUTTONS (Rahl's ruling, playtest
-    // round 6 — the dropdown "is ass"): one button per kind of
-    // dead, in a grid under the top bar, each with its cost on its
-    // face. The UPGRADES button beside them opens the panel where
-    // everything purchasable lives.
+    // round 6 — the dropdown "is ass"), and in his drawing they
+    // are a bottom bar of BIG squares: the name on one line, the
+    // cost under it, easy to click. The UPGRADES button lives in
+    // the menu stack under the time buttons; the debug spawner's
+    // button sits under it, in debug builds only.
     private void BuildRaiseButtons()
     {
         ProductionDirector? production = _runController?.Production;
-        if (production?.Definition is null || RaiseButtonsNode is null)
+        if (production?.Definition is null || _raiseHome is null)
         {
             return;
         }
-
-        GridContainer raiseGrid = new()
-        {
-            Name = "RaiseGrid",
-            Columns = 6,
-            MouseFilter = MouseFilterEnum.Stop
-        };
-        // Bottom-left corner (Rahl's call, playtest round 6): the
-        // raise grid stays off the top bar's UI entirely.
-        raiseGrid.SetAnchorsPreset(LayoutPreset.BottomLeft);
-        raiseGrid.Position = new Vector2(8, -72);
-        raiseGrid.AddThemeConstantOverride("h_separation", 4);
-        raiseGrid.AddThemeConstantOverride("v_separation", 4);
-        AddChild(raiseGrid);
 
         foreach (string archetypeId in production.Definition.RaiseSeconds.Keys)
         {
@@ -581,38 +729,40 @@ public partial class RunHud : Control
             Button button = new()
             {
                 Name = $"Raise_{id}",
-                Text = $"{production.RaiseDisplayName(id)} · {production.RaiseCost(id)}",
-                CustomMinimumSize = new Vector2(150, 30),
+                Text = $"{production.RaiseDisplayName(id)}\n{production.RaiseCost(id)}",
+                CustomMinimumSize = new Vector2(104f, 54f),
                 MouseFilter = MouseFilterEnum.Stop
             };
+            button.AddThemeFontSizeOverride("font_size", 16);
             button.Pressed += () => _runController?.Production?.QueueRaise(id);
             ApplyButtonStyle(button, false);
             _raiseButtons.Add(button);
-            raiseGrid.AddChild(button);
+            _raiseHome.AddChild(button);
         }
 
         Button minerButton = new()
         {
             Name = "RaiseMiner",
-            Text = $"Miner · {production.MinerCostOf("skeletalMiner")}",
-            CustomMinimumSize = new Vector2(150, 30),
+            Text = $"Miner\n{production.MinerCostOf("skeletalMiner")}",
+            CustomMinimumSize = new Vector2(104f, 54f),
             MouseFilter = MouseFilterEnum.Stop
         };
+        minerButton.AddThemeFontSizeOverride("font_size", 16);
         minerButton.Pressed += () => _runController?.Production?.BuyMiner();
         ApplyButtonStyle(minerButton, false);
         _raiseButtons.Add(minerButton);
-        raiseGrid.AddChild(minerButton);
+        _raiseHome.AddChild(minerButton);
 
         Button upgradesButton = new()
         {
             Name = "UpgradesButton",
             Text = "UPGRADES",
-            CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+            CustomMinimumSize = new Vector2(160f, 32f),
             MouseFilter = MouseFilterEnum.Stop
         };
         upgradesButton.Pressed += () => _upgradesPanel?.Open();
         ApplyButtonStyle(upgradesButton, false);
-        RaiseButtonsNode.AddChild(upgradesButton);
+        _menuStack?.AddChild(upgradesButton);
 
         // The debug spawner's button only exists in debug builds —
         // a release build never shows it (Rahl's ruling: it is a
@@ -623,12 +773,12 @@ public partial class RunHud : Control
             {
                 Name = "DebugButton",
                 Text = "DEBUG",
-                CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+                CustomMinimumSize = new Vector2(160f, 32f),
                 MouseFilter = MouseFilterEnum.Stop
             };
             debugButton.Pressed += () => _debugPanel?.Open();
             ApplyButtonStyle(debugButton, false);
-            RaiseButtonsNode.AddChild(debugButton);
+            _menuStack?.AddChild(debugButton);
         }
 
         RefreshRaiseButtons();

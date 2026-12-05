@@ -72,7 +72,7 @@ public partial class Chunk27Acceptance : Node
             // Raise controls: buttons in a grid, never a dropdown.
             Require(hud.GetNodeOrNull("RaiseMenu") is null && hud.GetNodeOrNull<MenuButton>("RaiseMenu") is null,
                 "The raise dropdown must be gone.");
-            GridContainer grid = hud.GetNode<GridContainer>("RaiseGrid");
+            HBoxContainer grid = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/RaiseGrid");
             Button[] raiseButtons = grid.GetChildren().OfType<Button>().ToArray();
             Require(raiseButtons.Length >= 11, "Every kind of dead — and the Miner — gets its own raise button.");
             Require(raiseButtons.Any(button => button.Name.ToString().Contains("warriorSkeleton")),
@@ -80,7 +80,7 @@ public partial class Chunk27Acceptance : Node
             await Frames(2);
             Rect2 gridRect = grid.GetGlobalRect();
             Require(gridRect.Position.X < 200f && gridRect.Position.Y > 500f,
-                $"The raise grid must live in the bottom-left corner (got {gridRect}).");
+                $"The raise buttons must live in the bottom bar (got {gridRect}).");
 
             // Panels: solid backing, and the debug panel fully on screen.
             UpgradesPanel upgrades = hud.GetNode<UpgradesPanel>("UpgradesPanel");

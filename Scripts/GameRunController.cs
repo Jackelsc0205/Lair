@@ -641,6 +641,43 @@ public partial class GameRunController : Node
         return true;
     }
 
+    // A unit's name and printed block, for the panel's stat-block
+    // pages (the menu looks like the block it edits).
+    public string OwnerDisplayName(string owner)
+    {
+        FriendlyArchetypeDefinition? friendly = _friendlyDirector?.Configuration?.Friendlies
+            .FirstOrDefault(item => item.Id == owner);
+        if (friendly is not null)
+        {
+            return friendly.DisplayName;
+        }
+
+        EnemyArchetypeDefinition? foe = _enemyDirector?.Catalog?.Archetypes
+            .FirstOrDefault(item => item.Id == owner || item.UpgradeOwner == owner);
+        return foe?.DisplayName ?? owner;
+    }
+
+    public (int Health, int Armor, int Shield, int DamageReduction, int DamageDice, float ActionPoints)? OwnerPrintedBlock(string owner)
+    {
+        FriendlyArchetypeDefinition? friendly = _friendlyDirector?.Configuration?.Friendlies
+            .FirstOrDefault(item => item.Id == owner);
+        if (friendly is not null)
+        {
+            return (friendly.MaximumHealth, friendly.ArmorClass, friendly.Shield,
+                friendly.DamageReduction, friendly.Weapon.DamageDice, friendly.MaximumActionPoints);
+        }
+
+        EnemyArchetypeDefinition? foe = _enemyDirector?.Catalog?.Archetypes
+            .FirstOrDefault(item => item.Id == owner);
+        if (foe is not null)
+        {
+            return (foe.MaximumHealth, foe.Armor, foe.Shield,
+                foe.DamageReduction, foe.Attack.DamageDice, foe.MaximumActionPoints);
+        }
+
+        return null;
+    }
+
     // The working BLIGHT of an owner: his own for his trees, the
     // creature's printed value plus its raises for creature trees.
     public int BlightValueOf(string owner, string blight)

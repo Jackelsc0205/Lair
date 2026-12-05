@@ -9,8 +9,8 @@
   "field": {
     "westEdge": {
       "x": 280,
-      "topY": 216,
-      "bottomY": 536
+      "topY": 96,
+      "bottomY": 656
     },
     "eastEdge": {
       "x": 3088,

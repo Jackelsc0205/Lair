@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Lair.Tests;
+
+// Acceptance for Rahl's HUD drawings (2026-12-05): resources
+// stacked top-left, the XP bar across the top, five BIG time
+// buttons top-right, the raise buttons as big two-line squares in
+// a bottom bar, the Lair clickable for the menu — and NO piece of
+// HUD overlapping another. The upgrade menu is a stat block you
+// edit: the BLIGHT letters are the buttons, the frame stats are
+// boxes you buy from, and buying never snaps the scroll back.
+// The debug list holds Heaven only, in order of power.
+public partial class Chunk29Acceptance : Node
+{
+    private const string GameScenePath = "res://Scenes/Game.tscn";
+    private const string PassMarker = "CHUNK_29_ACCEPTANCE_PASS";
+
+    private bool _finished;
+    private bool _failed;
+
+    public override void _Ready()
+    {
+        _ = Run();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_finished && !_failed)
+        {
+            GetTree().Quit();
+        }
+    }
+
+    private async Task Frames(int count)
+    {
+        for (int frame = 0; frame < count; frame++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+    }
+
+    private async Task Run()
+    {
+        try
+        {
+            PackedScene scene = GD.Load<PackedScene>(GameScenePath);
+            GameRunController game = scene.Instantiate<GameRunController>();
+            AddChild(game);
+            await Frames(3);
+
+            RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
+            game.SetProcess(false);
+
+            // --- The chrome exists, each piece on its own ground. ---
+            Control runPanel = hud.GetNode<Control>("RunPanel");
+            Control xpPanel = hud.GetNode<Control>("XpPanel");
+            Control speedCluster = hud.GetNode<Control>("SpeedCluster");
+            Control menuStack = hud.GetNode<Control>("MenuStack");
+            Control bottomBar = hud.GetNode<Control>("BottomBar");
+            Control lairButton = hud.GetNode<Control>("LairButton");
+            await Frames(2);
+            Control[] pieces = [runPanel, xpPanel, speedCluster, menuStack, bottomBar, lairButton];
+            for (int a = 0; a < pieces.Length; a++)
+            {
+                for (int b = a + 1; b < pieces.Length; b++)
+                {
+                    Rect2 ra = pieces[a].GetGlobalRect();
+                    Rect2 rb = pieces[b].GetGlobalRect();
+                    Require(!ra.Intersects(rb),
+                        $"HUD pieces must never overlap: {pieces[a].Name} {ra} vs {pieces[b].Name} {rb}.");
+                }
+            }
+
+            // --- The XP bar tracks the climb to the next level. ---
+            ProgressBar xpBar = hud.GetNode<ProgressBar>("XpPanel/XpRow/XpBar");
+            Require(Math.Abs(xpBar.MaxValue - 1000d) < 0.01d,
+                "The XP bar's first level costs 1000.");
+            Require(Math.Abs(xpBar.Value) < 0.01d, "A fresh run starts with an empty XP bar.");
+            game.Economy!.DebugGrant(0, 0, 250);
+            await Frames(2);
+            Require(Math.Abs(xpBar.Value - 250d) < 0.01d,
+                "The XP bar fills with the Necromancer's experience.");
+
+            // --- The time buttons are big, and they work. ---
+            Button pause = hud.GetNode<Button>("SpeedCluster/PauseButton");
+            Require(pause.CustomMinimumSize.X >= 56f && pause.CustomMinimumSize.Y >= 44f,
+                "The pause button is a big button.");
+            HBoxContainer speeds = hud.GetNode<HBoxContainer>("SpeedCluster/SpeedButtons");
+            Button[] speedButtons = speeds.GetChildren().OfType<Button>().ToArray();
+            Require(speedButtons.Length == 4, "Slow, Normal, Fast and Faster ride beside Pause.");
+            Require(speedButtons.All(button => button.CustomMinimumSize.X >= 64f && button.CustomMinimumSize.Y >= 44f),
+                "Every time button is big enough to hit without aiming.");
+            Button fast = speeds.GetNode<Button>("Speed_fast");
+            fast.EmitSignal(Button.SignalName.Pressed);
+            Require(game.SelectedSpeed?.Id == "fast", "The Fast button sets the run speed.");
+
+            // --- The raise buttons: big squares, name over cost. ---
+            HBoxContainer raiseGrid = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/RaiseGrid");
+            Button[] raiseButtons = raiseGrid.GetChildren().OfType<Button>().ToArray();
+            Require(raiseButtons.Length >= 11, "Every kind of dead — and the Miner — gets a raise button.");
+            Require(raiseButtons.All(button => button.CustomMinimumSize.X >= 100f && button.CustomMinimumSize.Y >= 50f),
+                "Raise buttons are big squares, easy to click.");
+            Require(raiseButtons.All(button => button.Text.Contains('\n')),
+                "A raise button shows the name on one line and the cost under it.");
+
+            // --- The menu is a stat block you edit. ---
+            hud.OpenUpgradesPanel();
+            UpgradesPanel panel = hud.GetNode<UpgradesPanel>("UpgradesPanel");
+            Require(panel.Visible, "Clicking the Lair (or UPGRADES) opens the menu.");
+            await Frames(2);
+            ClickButtonWithText(panel, "Undead");
+            await Frames(2);
+            ClickButtonWithText(panel, "Warrior Skeleton");
+            await Frames(2);
+            List<Button> panelButtons = [];
+            CollectButtons(panel, panelButtons);
+            Require(panelButtons.Any(button => button.Text.StartsWith("B\n")),
+                "The Brawn box IS the button — click B to level Brawn.");
+            Require(panelButtons.Any(button => button.Text.StartsWith("Health\n")),
+                "Health is a box on the block, bought from the block.");
+            List<Label> panelLabels = [];
+            CollectLabels(panel, panelLabels);
+            Require(panelLabels.Any(label => label.Text == "ABILITIES") &&
+                    panelLabels.Any(label => label.Text == "PASSIVES"),
+                "The block's powers sit under it in two columns: Abilities and Passives.");
+
+            // Buying must not snap the scroll back to the top.
+            ScrollContainer scroll = FindScroll(panel);
+            scroll.ScrollVertical = 100000;
+            await Frames(2);
+            int settled = scroll.ScrollVertical;
+            Require(settled > 0, "The Warrior's page is long enough to scroll.");
+            game.Economy!.DebugGrant(100000, 100000, 0);
+            Require(game.BuyUpgrade("warrior.damage"), "The Warrior's damage buy goes through.");
+            await Frames(4);
+            Require(Math.Abs(scroll.ScrollVertical - settled) <= 2,
+                $"Buying must hold your place: scroll was {settled}, now {scroll.ScrollVertical}.");
+            panel.Close();
+
+            // --- The debug list: Heaven only, in order of power. ---
+            DebugPanel debug = hud.DebugPanel!;
+            OptionButton enemyChoice = FindByName<OptionButton>(debug, "EnemyChoice");
+            List<string> items = [];
+            for (int i = 0; i < enemyChoice.ItemCount; i++)
+            {
+                items.Add(enemyChoice.GetItemText(i));
+            }
+
+            Require(!items.Contains("Basic Angel"),
+                "The basic angel is a test fixture, not one of Heaven's own.");
+            Require(items.Count >= 20, "Heaven's whole roster is spawnable.");
+            Require(items[0] == "Cultist", "The weakest angel leads the list.");
+            Require(items[^1] == "God", "God closes the list — the top of Heaven's power.");
+
+            GD.Print(PassMarker);
+            _finished = true;
+        }
+        catch (Exception exception)
+        {
+            _failed = true;
+            GD.PushError($"CHUNK_29_ACCEPTANCE_FAIL: {exception.Message}\n{exception.StackTrace}");
+        }
+    }
+
+    private static void ClickButtonWithText(Node root, string text)
+    {
+        List<Button> buttons = [];
+        CollectButtons(root, buttons);
+        Button? hit = buttons.FirstOrDefault(button => button.Text == text);
+        if (hit is null)
+        {
+            throw new InvalidOperationException($"No button reading '{text}'.");
+        }
+
+        hit.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    // The entries scroll is the wide one — the category and tree
+    // rails ride in narrow scrolls of their own.
+    private static ScrollContainer FindScroll(Node root)
+    {
+        List<ScrollContainer> scrolls = [];
+        CollectScrolls(root, scrolls);
+        if (scrolls.Count == 0)
+        {
+            throw new InvalidOperationException("No scroll container found.");
+        }
+
+        return scrolls.MaxBy(scroll => scroll.GetGlobalRect().Size.X)!;
+    }
+
+    private static void CollectScrolls(Node node, List<ScrollContainer> into)
+    {
+        if (node is ScrollContainer scroll)
+        {
+            into.Add(scroll);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectScrolls(child, into);
+        }
+    }
+
+    private static T FindByName<T>(Node node, string name) where T : Node
+    {
+        if (node is T typed && node.Name == name)
+        {
+            return typed;
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            try
+            {
+                return FindByName<T>(child, name);
+            }
+            catch (InvalidOperationException)
+            {
+                // Keep looking.
+            }
+        }
+
+        throw new InvalidOperationException($"No {typeof(T).Name} named '{name}'.");
+    }
+
+    private static void CollectButtons(Node node, List<Button> into)
+    {
+        if (node is Button button)
+        {
+            into.Add(button);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectButtons(child, into);
+        }
+    }
+
+    private static void CollectLabels(Node node, List<Label> into)
+    {
+        if (node is Label label)
+        {
+            into.Add(label);
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectLabels(child, into);
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+}

@@ -14,12 +14,12 @@
     },
     {
       "id": "fast",
-      "displayName": "Fast Forward",
+      "displayName": "Fast",
       "multiplier": 2.0
     },
     {
       "id": "doubleFast",
-      "displayName": "Double Fast Forward",
+      "displayName": "Faster",
       "multiplier": 4.0
     }
   ],

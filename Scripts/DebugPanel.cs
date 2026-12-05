@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Collections.Generic;
 using Godot;
 using Lair.Data;
@@ -70,6 +72,19 @@ public partial class DebugPanel : PanelContainer
         }
     }
 
+    // Heaven's order of power: the tier roster, then the named
+    // court, then God.
+    private static readonly string[] HeavenPowerOrder =
+    [
+        "cultist", "inquisitor", "crusader",
+        "cherubicRam", "seraphEngine", "seraphVanguard",
+        "virtueLightbow", "dominionPriest", "ophanim",
+        "throneArbiter", "archangel",
+        "aetherion", "voxAeterna", "luxAxiom", "harmoniax",
+        "malistrum", "caelumach", "omnivox", "omnivoxWinds", "omnivoxDominion",
+        "god"
+    ];
+
     private void Build()
     {
         // Fully inside the window, with room to spare (playtest
@@ -122,7 +137,14 @@ public partial class DebugPanel : PanelContainer
         EnemyDirector enemies = _game.GetNode<EnemyDirector>("World/EnemyDirector");
         if (enemies.Catalog is not null)
         {
-            foreach (EnemyArchetypeDefinition archetype in enemies.Catalog.Archetypes)
+            // Heaven in order of power, weakest first — and the
+            // basic angel is a test fixture, not one of Heaven's
+            // own, so it never appears here (Rahl, 2026-12-05).
+            foreach (EnemyArchetypeDefinition archetype in enemies.Catalog.Archetypes
+                .Where(item => item.Id != "basicAngel")
+                .OrderBy(item => Array.IndexOf(HeavenPowerOrder, item.Id) < 0
+                    ? int.MaxValue
+                    : Array.IndexOf(HeavenPowerOrder, item.Id)))
             {
                 _enemyIds.Add(archetype.Id);
                 _enemyChoice.AddItem(archetype.DisplayName);

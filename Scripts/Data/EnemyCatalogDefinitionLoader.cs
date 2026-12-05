@@ -152,9 +152,34 @@ public static class EnemyCatalogDefinitionLoader
                 AddError(errors, sourcePath, $"{path}.collisionMask", "must contain at least one physics mask bit.");
             }
 
+            ValidateBlights(archetype.Blights, sourcePath, $"{path}.blights", errors);
             ValidateNavigation(archetype.Navigation, sourcePath, $"{path}.navigation", errors);
             ValidateWallAttack(archetype.WallAttack, sourcePath, $"{path}.wallAttack", errors);
             ValidatePresentation(archetype.Presentation, sourcePath, $"{path}.presentation", errors);
+        }
+    }
+
+
+    private static void ValidateBlights(BlightsDefinition? blights, string sourcePath, string path, List<string> errors)
+    {
+        if (blights is null)
+        {
+            AddError(errors, sourcePath, path, "must not be null.");
+            return;
+        }
+
+        (string Name, int Value)[] values =
+        [
+            ("brawn", blights.Brawn), ("luck", blights.Luck), ("intellect", blights.Intellect),
+            ("guts", blights.Guts), ("hardiness", blights.Hardiness), ("tact", blights.Tact),
+            ("speed", blights.Speed)
+        ];
+        foreach ((string name, int value) in values)
+        {
+            if (value < 0)
+            {
+                AddError(errors, sourcePath, $"{path}.{name}", "must not be negative.");
+            }
         }
     }
 

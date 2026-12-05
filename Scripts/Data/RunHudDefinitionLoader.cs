@@ -147,6 +147,7 @@ public static class RunHudDefinitionLoader
         }
         ValidateTextValue(text.WallUnavailable, sourcePath, "text.wallUnavailable", errors);
         ValidateTextValue(text.PauseButton, sourcePath, "text.pauseButton", errors);
+        ValidateTextValue(text.RestartButton, sourcePath, "text.restartButton", errors);
         ValidateTextValue(text.ResumeButton, sourcePath, "text.resumeButton", errors);
         ValidateTextValue(text.UnavailableState, sourcePath, "text.unavailableState", errors);
         ValidateTextValue(text.RunningState, sourcePath, "text.runningState", errors);

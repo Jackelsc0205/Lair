@@ -21,6 +21,7 @@ public sealed class EnemyArchetypeDefinition
     public int DamageReduction { get; set; }
     public string[] Resistances { get; set; } = [];
     public EnemyAttackDefinition Attack { get; set; } = new();
+    public BlightsDefinition Blights { get; set; } = new();
     public int Armor { get; set; }
     public int SoulDrop { get; set; }
     public int BoneDrop { get; set; }

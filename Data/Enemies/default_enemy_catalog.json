@@ -50,7 +50,16 @@
         "actionPointCost": 5
       },
       "boneDrop": 5,
-      "xpDrop": 10
+      "xpDrop": 10,
+      "blights": {
+        "brawn": 2,
+        "luck": 1,
+        "intellect": 1,
+        "guts": 2,
+        "hardiness": 2,
+        "tact": 1,
+        "speed": 2
+      }
     },
     {
       "id": "god",
@@ -101,7 +110,16 @@
         "actionPointCost": 8
       },
       "boneDrop": 0,
-      "xpDrop": 0
+      "xpDrop": 0,
+      "blights": {
+        "brawn": 24,
+        "luck": 20,
+        "intellect": 23,
+        "guts": 25,
+        "hardiness": 25,
+        "tact": 22,
+        "speed": 20
+      }
     }
   ]
 }

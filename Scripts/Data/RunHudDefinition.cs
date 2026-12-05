@@ -37,6 +37,7 @@ public sealed class RunHudTextDefinition
     public string WallUnavailable { get; set; } = string.Empty;
     public string PauseButton { get; set; } = string.Empty;
     public string ResumeButton { get; set; } = string.Empty;
+    public string RestartButton { get; set; } = string.Empty;
     public string UnavailableState { get; set; } = string.Empty;
     public string RunningState { get; set; } = string.Empty;
     public string PausedState { get; set; } = string.Empty;

@@ -40,6 +40,10 @@ public sealed class Combatant
     public int DamageReduction { get; }
     public DiceRoller Dice { get; set; }
 
+    // Set by the Necromancer's Luck Surge: this creature's next attack is
+    // made with advantage (roll the to-hit die twice, take the higher).
+    public bool AdvantageOnNextAttack { get; set; }
+
     public DefenseProfile Defense => new(Armor, ShieldPoints, DamageReduction, _resistances);
 
     public void Regenerate(double delta)
@@ -82,9 +86,16 @@ public sealed class Combatant
         return true;
     }
 
+    public void DrainActionPoints(float amount)
+    {
+        CurrentActionPoints = Math.Max(0f, CurrentActionPoints - Math.Max(0f, amount));
+    }
+
     public AttackResult PerformAttack(AttackProfile profile, Combatant defender)
     {
-        AttackResult result = CombatResolver.ResolveAttack(Dice, profile, defender.Defense);
+        bool advantage = AdvantageOnNextAttack;
+        AdvantageOnNextAttack = false;
+        AttackResult result = CombatResolver.ResolveAttack(Dice, profile, defender.Defense, advantage);
         if (result.ShieldBlocked)
         {
             defender.SpendShield();

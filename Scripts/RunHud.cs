@@ -45,6 +45,7 @@ public partial class RunHud : Control
     [Export] private Label BannerLabelNode = null!;
 
     private readonly Dictionary<string, Button> _speedButtons = new(StringComparer.Ordinal);
+    private Button? _restartButton;
     private readonly Dictionary<string, Button> _raiseButtons = new(StringComparer.Ordinal);
     private Button? _minerButton;
     private string _lastQueueText = string.Empty;
@@ -155,6 +156,7 @@ public partial class RunHud : Control
 
         BuildSpeedButtons(_runController.Settings.Speeds);
         BuildRaiseButtons();
+        BuildRestartButton();
         PauseButtonNode.Pressed += OnPausePressed;
         _runController.StateChanged += OnStateChanged;
         _runController.SpeedChanged += OnSpeedChanged;
@@ -299,6 +301,13 @@ public partial class RunHud : Control
             : text.PauseButton;
 
         bool terminal = _runController.CurrentState is RunState.GameOver or RunState.Victory;
+        if (_restartButton is not null)
+        {
+            // Death (or victory) on a phone has no keyboard: the run must
+            // be restartable by touch, from the end banner itself.
+            _restartButton.Visible = terminal;
+        }
+
         PauseButtonNode.Disabled = terminal;
         foreach (Button button in _speedButtons.Values)
         {
@@ -391,6 +400,26 @@ public partial class RunHud : Control
     private void OnProductionChanged()
     {
         RefreshRaiseButtons();
+    }
+
+    private void BuildRestartButton()
+    {
+        _restartButton = new Button
+        {
+            Text = Definition!.Text.RestartButton,
+            Visible = false,
+            CustomMinimumSize = new Vector2(220f, 56f),
+            Size = new Vector2(220f, 56f)
+        };
+        _restartButton.SetAnchorsPreset(LayoutPreset.Center);
+        _restartButton.Position = new Vector2(-110f, 76f);
+        _restartButton.Pressed += OnRestartPressed;
+        AddChild(_restartButton);
+    }
+
+    private void OnRestartPressed()
+    {
+        _runController?.RestartRun();
     }
 
     private void BuildRaiseButtons()

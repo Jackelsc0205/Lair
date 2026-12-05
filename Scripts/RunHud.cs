@@ -604,7 +604,10 @@ public partial class RunHud : Control
 
         for (int index = 0; index < _raiseIds.Count; index++)
         {
-            _raisePopup.SetItemDisabled(index, economy.Bones < production.RaiseCost(_raiseIds[index]));
+            string id = _raiseIds[index];
+            bool locked = !production.IsRaiseUnlocked(id);
+            bool unaffordable = economy.Bones < production.RaiseCost(id) || economy.Souls < production.RaiseSoulCost(id);
+            _raisePopup.SetItemDisabled(index, locked || unaffordable);
         }
 
         _raisePopup.SetItemDisabled(_raiseIds.Count, economy.Bones < production.Definition.MinerCost);

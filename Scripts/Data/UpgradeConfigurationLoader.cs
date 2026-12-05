@@ -27,7 +27,12 @@ public static class UpgradeConfigurationLoader
     {
         "damageDice", "accuracy", "health", "armor", "shield", "damageReduction",
         "actionPoints", "critDice", "rangeFeet", "reachFeet", "attackApCost",
-        "saveDice", "manaMax", "manaRegen", "manaOnKill", "deathTithe", "special"
+        "saveDice", "manaMax", "manaRegen", "manaOnKill", "deathTithe", "special",
+        "unlockRaise", "acolyteFieldLimit", "hordeAccuracy", "hordeHealth",
+        "hordeRaiseSpeedPercent", "hordeGroupRaising", "carryCapacity", "pickupBonus",
+        "screamDifficulty", "screamRadiusFeet", "screamApDrain", "auraRadiusFeet",
+        "auraHealth", "auraDamage", "maulSeconds", "extraAttacks", "acolyteManaMax",
+        "acolyteManaRegen", "acolyteManaOnKill", "reanimateRadiusFeet"
     };
 
     private static readonly JsonSerializerOptions SerializerOptions = new()

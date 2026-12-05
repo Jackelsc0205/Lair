@@ -98,6 +98,10 @@ public partial class Chunk13Acceptance : Node
         Require(friendlyDirector.ActiveCount == initialCount + 1,
             $"The raised Warrior did not join the horde; it holds {friendlyDirector.ActiveCount}.");
 
+        // The Archer is locked until his tree unlocks her (Box 11b).
+        economy.CreditSoulsAndExperience(0, 1000);
+        Require(game.BuyUpgrade("necro.unlockArcher"), "Unlock Archer must sell.");
+        Require(game.BuyUpgrade("necro.unlockSpearguard"), "Unlock Spearguard must sell.");
         Require(production.QueueRaise("archerSkeleton"), "Queueing an Archer raise failed.");
         production._Process(10d);
         FriendlyUnit archer = friendlyDirector.ActiveUnits[friendlyDirector.ActiveCount - 1];

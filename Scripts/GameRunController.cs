@@ -130,7 +130,8 @@ public partial class GameRunController : Node
         int necromancerLuck = 0;
         if (necromancerResult.IsValid)
         {
-            Necromancer = new Necromancer(necromancerResult.Definition!);
+            _authoredBlights = necromancerResult.Definition!.Blights;
+            Necromancer = new Necromancer(EffectiveNecromancerDefinition(necromancerResult.Definition!));
             Necromancer.BindWorld(GetNode("World"));
             // Bought Mana is permanent: re-apply the pool growth to the
             // fresh Necromancer every run.
@@ -373,6 +374,85 @@ public partial class GameRunController : Node
         }
 
         return true;
+    }
+
+    private BlightsDefinition? _authoredBlights;
+
+    private static readonly System.Text.Json.JsonSerializerOptions DefinitionCloneOptions = new()
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+    };
+
+    // His own BLIGHT raises are bought with trait points (2 each, the
+    // book's leveling rule) and take hold from the NEXT run — he wakes
+    // up changed. The Necromancer is therefore built each run from the
+    // authored block plus every raise on the ledger.
+    private NecromancerDefinition EffectiveNecromancerDefinition(NecromancerDefinition authored)
+    {
+        if (Upgrades is null)
+        {
+            return authored;
+        }
+
+        string[] blights = ["brawn", "luck", "intellect", "guts", "hardiness", "tact", "speed"];
+        int total = 0;
+        foreach (string blight in blights)
+        {
+            total += Upgrades.BlightRaiseCount("necromancer", blight);
+        }
+
+        if (total == 0)
+        {
+            return authored;
+        }
+
+        string json = System.Text.Json.JsonSerializer.Serialize(authored, DefinitionCloneOptions);
+        NecromancerDefinition copy = System.Text.Json.JsonSerializer.Deserialize<NecromancerDefinition>(json, DefinitionCloneOptions)!;
+        foreach (string blight in blights)
+        {
+            int raises = Upgrades.BlightRaiseCount("necromancer", blight);
+            if (raises == 0)
+            {
+                continue;
+            }
+
+            switch (blight)
+            {
+                case "brawn": copy.Blights.Brawn += raises; break;
+                case "luck": copy.Blights.Luck += raises; break;
+                case "intellect": copy.Blights.Intellect += raises; break;
+                case "guts": copy.Blights.Guts += raises; break;
+                case "hardiness": copy.Blights.Hardiness += raises; break;
+                case "tact": copy.Blights.Tact += raises; break;
+                case "speed": copy.Blights.Speed += raises; break;
+            }
+        }
+
+        return copy;
+    }
+
+    public bool BuyNecromancerBlightRaise(string blight)
+    {
+        if (Upgrades is null || Economy is null || !Economy.TrySpendTraitPoints(2))
+        {
+            return false;
+        }
+
+        Upgrades.RecordBlightRaise("necromancer", blight);
+        return true;
+    }
+
+    // Raises bought this run that have not yet taken hold (they apply
+    // when he next wakes).
+    public int PendingNecromancerRaises(string blight)
+    {
+        if (Upgrades is null || Necromancer is null || _authoredBlights is null)
+        {
+            return 0;
+        }
+
+        int applied = Necromancer.Blights.GetValue(blight) - _authoredBlights.GetValue(blight);
+        return Math.Max(0, Upgrades.BlightRaiseCount("necromancer", blight) - applied);
     }
 
     public bool BuyBlightRaise(string owner, string blight)

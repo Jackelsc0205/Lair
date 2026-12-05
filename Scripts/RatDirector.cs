@@ -147,6 +147,13 @@ public partial class RatDirector : Node
         RatUnit rat = new();
         rat.Name = $"scavengerRat_{_rats.Count + 1:D2}";
         rat.Initialize(_ratArchetype!, BattlefieldNode.SkeletonSpawnPoint.GlobalPosition, this);
+        UpgradeTracker? upgrades = RunControllerNode.Upgrades;
+        if (upgrades is not null)
+        {
+            rat.CarryBonus = upgrades.TotalEffect(_ratArchetype!.Id, "carryCapacity");
+            rat.DragMoreOwned = upgrades.HasSpecial(_ratArchetype.Id, "dragMore");
+            rat.DigUpBonus = upgrades.TotalEffect(_ratArchetype.Id, "pickupBonus");
+        }
         rat.Died += OnRatDied;
         _rats.Add(rat);
         RatContainerNode.AddChild(rat);
@@ -154,6 +161,14 @@ public partial class RatDirector : Node
 
     private void OnRatDied(RatUnit rat)
     {
+        // One Last Haul: a rat with the capstone delivers his load to
+        // the Pile before he dies, instead of dropping it.
+        if (rat.CarriedAmount > 0 && (RunControllerNode.Upgrades?.HasSpecial(_ratArchetype!.Id, "oneLastHaul") ?? false))
+        {
+            DeliverBones(rat.CarriedAmount);
+            rat.CarriedAmount = 0;
+        }
+
         rat.Died -= OnRatDied;
         _rats.Remove(rat);
         if (rat.CarriedAmount > 0)

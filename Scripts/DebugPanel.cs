@@ -158,7 +158,7 @@ public partial class DebugPanel : PanelContainer
         HBoxContainer row = new();
         row.AddThemeConstantOverride("separation", 6);
         row.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(48, 0) });
-        foreach (int amount in new[] { 1000, 10000 })
+        foreach (int amount in new[] { 1000, 10000, 100000 })
         {
             int captured = amount;
             Button button = new() { Text = $"+{captured:N0}" };

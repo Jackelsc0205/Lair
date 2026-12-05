@@ -25,6 +25,20 @@ public partial class FriendlyDirector : Node
     private readonly List<EnemyUnit> _livingEnemies = [];
     private readonly RandomNumberGenerator _random = new();
 
+    // The slow tick (Rahl's ruling, 2026-12-05): a full target
+    // scan is expensive — every skeleton against every angel —
+    // so each unit re-picks only on its OWN staggered tick of
+    // about three seconds, and KEEPS its target until then.
+    // Early re-picks happen only when the rules demand: the
+    // target died, the target slipped its post's leash, or a
+    // breach west of the line needs idle hands.
+    private const double RetargetScanSeconds = 3d;
+    private readonly Dictionary<FriendlyUnit, double> _nextScanAt = [];
+    private readonly Dictionary<FriendlyUnit, double> _scanIntervals = [];
+    private readonly HashSet<FriendlyUnit> _hadTarget = [];
+    private double _directorElapsed;
+    private int _scanPhaseCounter;
+
     private FriendlyConfigurationDefinition? _configuration;
     private FriendlyArchetypeDefinition? _spawnArchetype;
     private double _spawnTimer;
@@ -46,6 +60,24 @@ public partial class FriendlyDirector : Node
         {
             unit.RebindUpgrades(upgrades);
         }
+    }
+
+    // A unit's place on the slow tick: its first scan comes at
+    // the director's next pass (nextScanAt 0), and its personal
+    // interval spreads across 2.25–3.75 seconds by golden-ratio
+    // phases, so the horde never re-scans all on one frame.
+    private void RegisterScan(FriendlyUnit unit)
+    {
+        double phase = (_scanPhaseCounter++ * 0.6180339887498949d) % 1d;
+        _scanIntervals[unit] = RetargetScanSeconds * (0.75d + 0.5d * phase);
+        _nextScanAt[unit] = 0d;
+    }
+
+    private void UnregisterScan(FriendlyUnit unit)
+    {
+        _scanIntervals.Remove(unit);
+        _nextScanAt.Remove(unit);
+        _hadTarget.Remove(unit);
     }
     public int ActiveCount => _activeUnits.Count;
 
@@ -115,6 +147,7 @@ public partial class FriendlyDirector : Node
             return;
         }
 
+        _directorElapsed += delta;
         _retargetTimer += delta;
         if (_retargetTimer >= RetargetIntervalSeconds)
         {
@@ -187,6 +220,7 @@ public partial class FriendlyDirector : Node
                 unit.SetHealthForRevival(Math.Max(1, (int)Math.Round(archetype.MaximumHealth * healthFraction)));
                 unit.Died += OnFriendlyDied;
                 _activeUnits.Add(unit);
+                RegisterScan(unit);
                 RunControllerNode.SoulDensity.RegisterUndead();
                 FriendlySpawned?.Invoke(unit);
                 return unit;
@@ -218,6 +252,7 @@ public partial class FriendlyDirector : Node
         WireAcolyte(unit);
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
+        RegisterScan(unit);
         RunControllerNode.SoulDensity.RegisterUndead();
         FriendlySpawned?.Invoke(unit);
         return unit;
@@ -253,53 +288,108 @@ public partial class FriendlyDirector : Node
     {
         _livingEnemies.RemoveAll(enemy => !IsInstanceValid(enemy) || enemy.IsDead);
         float holdLineX = BattlefieldNode.HoldLineX;
+
+        // A breach — an angel already WEST of the line — is
+        // everyone's problem (PR #38): a skeleton standing idle
+        // re-picks at once rather than waiting out its slow tick.
+        bool breach = false;
+        foreach (EnemyUnit enemy in _livingEnemies)
+        {
+            if (enemy.GlobalPosition.X < holdLineX)
+            {
+                breach = true;
+                break;
+            }
+        }
+
         foreach (FriendlyUnit unit in _activeUnits)
         {
             unit.AuraScale = AuraScale;
             unit.SetRallyPoint(new Vector2(holdLineX - FormationOffset(unit.Archetype!), unit.RallyPoint.Y));
-            // Hold-the-line discipline (Rahl's playtest, 2026-12-05):
-            // a skeleton answers only for its own stretch of the
-            // line — an enemy within its leash of its post. One
-            // angel at the top of the field no longer pulls the
-            // whole horde north and opens the bottom. An angel
-            // already WEST of the line is a breach, and anyone may
-            // answer a breach. Ranged kinds keep a long leash:
-            // their reach plus a step-out allowance.
             Vector2 post = unit.RallyPoint;
             float leash = MathF.Max(300f, WorldScale.FeetToPixels(unit.EffectiveRangeFeet) + 120f);
-            EnemyUnit? nearest = null;
-            float nearestDistance = float.MaxValue;
-            foreach (EnemyUnit enemy in _livingEnemies)
+            EnemyUnit? current = unit.CurrentTarget;
+
+            // The slow tick: the unit KEEPS its target until the
+            // target dies. It re-picks on its own staggered tick,
+            // or early only when the rules demand — its target
+            // is gone, its target slipped the post's leash, or
+            // a breach needs its idle hands.
+            bool scanDue = _directorElapsed >= _nextScanAt.GetValueOrDefault(unit, 0d);
+            bool targetGone = current is null && _hadTarget.Contains(unit);
+            bool leashBroken = current is not null &&
+                current.GlobalPosition.X >= holdLineX &&
+                current.GlobalPosition.DistanceSquaredTo(post) > leash * leash;
+            bool idleHands = current is null && breach;
+            if (scanDue || targetGone || leashBroken || idleHands)
             {
-                if (enemy.GlobalPosition.X > holdLineX + EngageMarginPixels)
-                {
-                    continue;
-                }
-
-                if (enemy.GlobalPosition.X >= holdLineX &&
-                    enemy.GlobalPosition.DistanceSquaredTo(post) > leash * leash)
-                {
-                    continue;
-                }
-
-                // Only ranged attacks, spells, and towers can hit a
-                // flying angel; grounded melee never wastes its
-                // stand on one.
-                if (enemy.Flying && !unit.CanHitFlying)
-                {
-                    continue;
-                }
-
-                float distance = unit.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
-                if (distance < nearestDistance)
-                {
-                    nearestDistance = distance;
-                    nearest = enemy;
-                }
+                ScanForTarget(unit, post, leash, holdLineX);
+                // A unit standing idle with no target looks
+                // again at a walking pace (twice a second), so
+                // an angel arriving at its post is met promptly;
+                // the slow tick governs re-picks from a HELD
+                // target, and a held target is kept.
+                _nextScanAt[unit] = _directorElapsed + (unit.CurrentTarget is not null
+                    ? _scanIntervals.GetValueOrDefault(unit, RetargetScanSeconds)
+                    : 0.5d);
             }
 
-            unit.SetTarget(nearest);
+            if (unit.CurrentTarget is not null)
+            {
+                _hadTarget.Add(unit);
+            }
+            else
+            {
+                _hadTarget.Remove(unit);
+            }
         }
+    }
+
+    // One unit's full scan — the PR #38 rules, exactly as they
+    // ran when every unit scanned four times a second. The
+    // slow tick changes WHEN this runs, never WHAT it picks.
+    private void ScanForTarget(FriendlyUnit unit, Vector2 post, float leash, float holdLineX)
+    {
+        // Hold-the-line discipline (Rahl's playtest, 2026-12-05):
+        // a skeleton answers only for its own stretch of the
+        // line — an enemy within its leash of its post. One
+        // angel at the top of the field no longer pulls the
+        // whole horde north and opens the bottom. An angel
+        // already WEST of the line is a breach, and anyone may
+        // answer a breach. Ranged kinds keep a long leash:
+        // their reach plus a step-out allowance.
+        EnemyUnit? nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (EnemyUnit enemy in _livingEnemies)
+        {
+            if (enemy.GlobalPosition.X > holdLineX + EngageMarginPixels)
+            {
+                continue;
+            }
+
+            if (enemy.GlobalPosition.X >= holdLineX &&
+                enemy.GlobalPosition.DistanceSquaredTo(post) > leash * leash)
+            {
+                continue;
+            }
+
+            // Only ranged attacks, spells, and towers can hit a
+            // flying angel; grounded melee never wastes its
+            // stand on one.
+            if (enemy.Flying && !unit.CanHitFlying)
+            {
+                continue;
+            }
+
+            float distance = unit.GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = enemy;
+            }
+        }
+
+        unit.SetTarget(nearest);
     }
 
     private void OnEnemySpawned(EnemyUnit unit)
@@ -370,6 +460,7 @@ public partial class FriendlyDirector : Node
 
         unit.Died -= OnFriendlyDied;
         _activeUnits.Remove(unit);
+        UnregisterScan(unit);
         if (unit.Archetype is not null)
         {
             _fallen.Add(new FallenSkeleton(unit.Archetype.Id, unit.GlobalPosition));

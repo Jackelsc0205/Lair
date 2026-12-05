@@ -148,6 +148,15 @@ public partial class EnemyUnit : CharacterBody2D
         _upgrades = upgrades;
         ApplyArchetype(archetype);
         _currentHealth = _maximumHealth;
+        // This angel's place on the slow tick (see
+        // RefreshFocusTarget): its interval spreads across
+        // 2.25–3.75 seconds by golden-ratio phases, and the
+        // timer starts full, so its first frame on the field
+        // picks a focus at once.
+        double scanPhase = (_targetScanPhaseCounter++ * 0.6180339887498949d) % 1d;
+        _targetScanInterval = 3d * (0.75d + 0.5d * scanPhase);
+        _targetScanTimer = _targetScanInterval;
+        _focusTarget = null;
         SourceId = sourceId;
         RouteId = routeId;
         Position = origin;
@@ -242,7 +251,8 @@ public partial class EnemyUnit : CharacterBody2D
 
         if (MovementState != EnemyMovementState.Descending)
         {
-            ICombatTarget? blocker = FindBlocker();
+            RefreshFocusTarget(delta);
+            ICombatTarget? blocker = FocusBlocker();
             EngagedTarget = blocker;
             if (blocker is not null)
             {
@@ -289,7 +299,7 @@ public partial class EnemyUnit : CharacterBody2D
         // a warrior marching to meet them, a rat crossing their path — is
         // worth leaving the road for. The Wall is the goal, but they fight
         // what they meet on the way.
-        ICombatTarget? aggroTarget = FindAggroTarget();
+        ICombatTarget? aggroTarget = FocusAggroTarget();
         Vector2 goal = aggroTarget?.GlobalPosition ?? Destination;
         NavigationAgentNode.TargetPosition = goal;
         Vector2 offset = goal - Position;
@@ -323,15 +333,63 @@ public partial class EnemyUnit : CharacterBody2D
         VisualRootNode.Rotation = direction.Angle();
     }
 
-    private ICombatTarget? FindBlocker()
+    // Targeting runs on a slow tick (Rahl's ruling, 2026-12-05,
+    // the phone-lag fix): the old code re-scanned the whole
+    // friendly group TWICE every physics frame for every angel
+    // — the cost grew with both armies, sixty times a second.
+    // Now an angel picks ONE focus on its own staggered tick of
+    // about three seconds and KEEPS it until it dies; the death
+    // of the focus re-picks at once. Between picks, the focus
+    // is only measured, never re-gambled: the blocker and aggro
+    // reads below apply the old scans' exact ranges to it.
+    private ICombatTarget? _focusTarget;
+    private double _targetScanTimer;
+    private double _targetScanInterval = 3d;
+    private static int _targetScanPhaseCounter;
+
+    private void RefreshFocusTarget(double delta)
     {
         // The Ram, the Vanguard, and the Sky Tyrant never stop to
         // fight on the ground: the Lair is their only target.
         if (_archetype!.Id is "cherubicRam" or "seraphVanguard" or "caelumach")
         {
-            return null;
+            return;
         }
 
+        _targetScanTimer += delta;
+        if (_focusTarget is not null && !FocusValid())
+        {
+            // The focus died or left the world: re-pick at once.
+            _focusTarget = null;
+            _targetScanTimer = _targetScanInterval;
+        }
+
+        // An angel with NO focus is still marching into the
+        // horde: it looks around at a walking pace (twice a
+        // second), so a tower or a skeleton it passes is never
+        // walked by unseen. The slow tick governs RE-picks —
+        // a focus, once held, is kept.
+        double interval = _focusTarget is null ? 0.5d : _targetScanInterval;
+        if (_targetScanTimer < interval)
+        {
+            return;
+        }
+
+        _targetScanTimer = 0d;
+        _focusTarget = ScanFocusTarget();
+    }
+
+    private bool FocusValid() =>
+        _focusTarget is not null && !_focusTarget.IsDead &&
+        (_focusTarget is not GodotObject godotObject || IsInstanceValid(godotObject));
+
+    // One pass over the horde, the union of the old blocker and
+    // aggro scans: the nearest friendly within whichever reach
+    // is longer for each candidate — the weapon's reach or the
+    // aggro band. The nearest overall is who both old scans
+    // would have picked at this moment, for both of their uses.
+    private ICombatTarget? ScanFocusTarget()
+    {
         EnemyAttackDefinition attack = _archetype!.Attack;
         float reach = attack is not null ? WorldScale.FeetToPixels(attack.ReachFeet) : 0f;
         ICombatTarget? nearest = null;
@@ -349,7 +407,8 @@ public partial class EnemyUnit : CharacterBody2D
                 continue;
             }
 
-            float limit = _archetype.BodyRadius + target.BodyRadius + reach - 12f;
+            float limit = MathF.Max(AggroRangePixels,
+                _archetype.BodyRadius + target.BodyRadius + reach - 12f);
             float distance = GlobalPosition.DistanceTo(target.GlobalPosition);
             if (distance <= limit && distance < nearestDistance)
             {
@@ -361,39 +420,36 @@ public partial class EnemyUnit : CharacterBody2D
         return nearest;
     }
 
-    private const float AggroRangePixels = 100f;
-
-    private ICombatTarget? FindAggroTarget()
+    // The focus, engaged: it stands within the weapon's reach,
+    // by the old blocker scan's exact measure.
+    private ICombatTarget? FocusBlocker()
     {
-        if (_archetype!.Id is "cherubicRam" or "seraphVanguard" or "caelumach")
+        if (!FocusValid())
         {
             return null;
         }
 
-        ICombatTarget? nearest = null;
-        float nearestDistance = float.MaxValue;
-        foreach (Node node in GetTree().GetNodesInGroup("friendly_units"))
+        EnemyAttackDefinition attack = _archetype!.Attack;
+        float reach = attack is not null ? WorldScale.FeetToPixels(attack.ReachFeet) : 0f;
+        float limit = _archetype.BodyRadius + _focusTarget!.BodyRadius + reach - 12f;
+        return GlobalPosition.DistanceTo(_focusTarget.GlobalPosition) <= limit ? _focusTarget : null;
+    }
+
+    // The focus, hunted: it stands within the aggro band, by
+    // the old aggro scan's exact measure.
+    private ICombatTarget? FocusAggroTarget()
+    {
+        if (!FocusValid())
         {
-            if (node is not ICombatTarget target || target.IsDead || !IsInstanceValid(node))
-            {
-                continue;
-            }
-
-            if (target is FriendlyUnit friendly && friendly.Flying && _archetype.Attack is not null && _archetype.Attack.ReachFeet <= 10f)
-            {
-                continue;
-            }
-
-            float distance = GlobalPosition.DistanceTo(target.GlobalPosition);
-            if (distance <= AggroRangePixels && distance < nearestDistance)
-            {
-                nearestDistance = distance;
-                nearest = target;
-            }
+            return null;
         }
 
-        return nearest;
+        return GlobalPosition.DistanceTo(_focusTarget!.GlobalPosition) <= AggroRangePixels
+            ? _focusTarget
+            : null;
     }
+
+    private const float AggroRangePixels = 100f;
 
     private void TryAttackBlocker(ICombatTarget blocker)
     {

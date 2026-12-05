@@ -51,6 +51,26 @@ public static class EnemyConfigurationValidator
             }
         }
 
+        EnemySpawnTrackDefinition[] tracks = plan.Schedule.Tracks ?? [];
+        for (int index = 0; index < tracks.Length; index++)
+        {
+            EnemySpawnTrackDefinition track = tracks[index];
+            string path = $"schedule.tracks[{index}]";
+            if (!archetypes.TryGetValue(track.ArchetypeId, out EnemyArchetypeDefinition? archetype))
+            {
+                AddError(errors, sourceDescription, $"{path}.archetypeId", $"does not identify archetype '{track.ArchetypeId}'.");
+            }
+            else
+            {
+                largestScheduledRadius = Math.Max(largestScheduledRadius, archetype.BodyRadius);
+            }
+
+            if (!sources.ContainsKey(track.SourceId))
+            {
+                AddError(errors, sourceDescription, $"{path}.sourceId", $"does not identify entry source '{track.SourceId}'.");
+            }
+        }
+
         for (int sourceIndex = 0; sourceIndex < plan.EntrySources.Length; sourceIndex++)
         {
             EnemyEntrySourceDefinition source = plan.EntrySources[sourceIndex];

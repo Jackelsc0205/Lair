@@ -72,15 +72,23 @@ public partial class DebugPanel : PanelContainer
 
     private void Build()
     {
+        // Fully inside the window, with room to spare (playtest
+        // round 6: the first version hung off the screen and its
+        // buttons could not be clicked). The content scrolls
+        // inside a fixed, solid panel instead of spilling.
+        AddThemeStyleboxOverride("panel", UpgradesPanel.SolidPanelStyle());
         SetAnchorsPreset(LayoutPreset.TopRight);
-        OffsetLeft = -340;
-        OffsetTop = 64;
+        OffsetLeft = -352;
+        OffsetTop = 120;
         OffsetRight = -12;
-        OffsetBottom = 64;
+        OffsetBottom = 620;
 
+        ScrollContainer scroll = new() { Name = "DebugScroll" };
+        AddChild(scroll);
         VBoxContainer box = new() { Name = "DebugBox" };
         box.AddThemeConstantOverride("separation", 6);
-        AddChild(box);
+        box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(box);
 
         box.AddChild(new Label { Text = "DEBUG — testing only" });
 

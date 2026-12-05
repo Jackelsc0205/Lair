@@ -13,15 +13,22 @@ public sealed class EnemySpawnScheduleDefinition
     public float IntervalSeconds { get; set; }
     public int MaxActive { get; set; }
     public EnemySpawnScheduleEntryDefinition[] Sequence { get; set; } = [];
-    public EnemySpawnPhaseDefinition[] Phases { get; set; } = [];
+    public EnemySpawnTrackDefinition[] Tracks { get; set; } = [];
 }
 
-public sealed class EnemySpawnPhaseDefinition
+// One kind's own clock (Rahl's spawn model, playtest round 6):
+// the kind joins at StartSeconds, spawns every
+// InitialIntervalSeconds at first, and the interval halves every
+// HalvingSeconds until it reaches MinimumIntervalSeconds. Kinds
+// accumulate — nothing ever replaces anything.
+public sealed class EnemySpawnTrackDefinition
 {
+    public string ArchetypeId { get; set; } = string.Empty;
+    public string SourceId { get; set; } = string.Empty;
     public float StartSeconds { get; set; }
-    public float IntervalSeconds { get; set; }
-    public int MaxActive { get; set; }
-    public EnemySpawnScheduleEntryDefinition[] Sequence { get; set; } = [];
+    public float InitialIntervalSeconds { get; set; }
+    public float MinimumIntervalSeconds { get; set; }
+    public float HalvingSeconds { get; set; }
 }
 
 public sealed class EnemySpawnScheduleEntryDefinition

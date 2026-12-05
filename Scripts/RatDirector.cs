@@ -79,10 +79,16 @@ public partial class RatDirector : Node
         }
 
         _spawnCountdown -= delta;
-        if (_spawnCountdown <= 0d && _rats.Count < MaximumRats)
+        // More Rats can be bought (Rahl's ruling, playtest round
+        // 6): the cap and the pace are purchases in the Rat's own
+        // tree, not just its strength.
+        int cap = MaximumRats + (RunControllerNode.Upgrades?.TotalEffect(RatArchetypeId, "ratCap") ?? 0);
+        double interval = Math.Max(1d, SpawnIntervalSeconds -
+            5d * (RunControllerNode.Upgrades?.TotalEffect(RatArchetypeId, "ratInterval") ?? 0));
+        if (_spawnCountdown <= 0d && _rats.Count < cap)
         {
             SpawnRat();
-            _spawnCountdown = SpawnIntervalSeconds;
+            _spawnCountdown = interval;
         }
     }
 

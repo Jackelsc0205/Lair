@@ -97,7 +97,7 @@ public partial class Chunk16Acceptance : Node
             game.GetNode<RatDirector>("World/RatDirector").SetProcess(false);
 
             // --- The catalog: the three Lesser trees and the Mana tree. ---
-            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 550,
+            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 552,
                 $"The catalog must carry 358 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
             Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 313,
                 "The BLIGHT raise ladder must match the Sheet (50, 125, 313...).");
@@ -120,14 +120,15 @@ public partial class Chunk16Acceptance : Node
             closeButton.EmitSignal(Button.SignalName.Pressed);
             Require(!GetTree().Paused, "Closing the panel must resume the run.");
 
-            // --- The Raise dropdown. ---
+            // --- The Raise buttons (playtest round 6: buttons,
+            // not a dropdown). ---
             buttons.Clear();
             labels.Clear();
             CollectControls(hud, buttons, labels);
-            MenuButton raiseMenu = buttons.OfType<MenuButton>().First();
-            Require(raiseMenu.GetPopup().ItemCount >= 4 &&
-                    raiseMenu.GetPopup().GetItemText(0).StartsWith("Warrior", StringComparison.Ordinal),
-                "The raise control must be a dropdown whose first item is the Warrior.");
+            Require(!buttons.OfType<MenuButton>().Any(), "The raise dropdown must be gone.");
+            Button warriorRaise = buttons.First(button => button.Name.ToString() == "Raise_warriorSkeleton");
+            Require(warriorRaise.Text.StartsWith("Warrior", StringComparison.Ordinal),
+                "The Warrior must have his own raise button.");
 
             // --- Buying the Warrior's damage: gate, cost, effect. ---
             economy.CreditCollectedBones(200000);

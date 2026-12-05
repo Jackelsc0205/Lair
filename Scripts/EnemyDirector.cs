@@ -31,6 +31,9 @@ public partial class EnemyDirector : Node
     private readonly Dictionary<string, int> _routeCursors = new(StringComparer.Ordinal);
 
     private int _scheduleCursor;
+    private double[] _trackCountdowns = [];
+    private bool[] _trackPrimed = [];
+    private readonly Random _entryRandom = new(20261204);
     private int _nextEnemyNumber = 1;
     private double _spawnCountdown;
     private double _directorElapsedSeconds;
@@ -124,46 +127,82 @@ public partial class EnemyDirector : Node
         }
 
         _directorElapsedSeconds += delta;
-        int maxActive = EffectiveMaxActive();
+        int maxActive = SpawnPlan.Schedule.MaxActive;
         if (_activeEnemies.Count >= maxActive)
         {
             _spawnCountdown = 0d;
             return;
         }
 
-        _spawnCountdown -= delta;
-        while (_spawnCountdown <= 0d && _activeEnemies.Count < maxActive)
+        EnemySpawnTrackDefinition[] tracks = SpawnPlan.Schedule.Tracks ?? [];
+        if (tracks.Length == 0)
         {
-            if (!TrySpawnScheduledEnemy())
+            // Legacy single-sequence plans (test fixtures) keep the
+            // old single clock.
+            _spawnCountdown -= delta;
+            while (_spawnCountdown <= 0d && _activeEnemies.Count < maxActive)
             {
-                _spawnCountdown = 0d;
-                return;
+                if (!TrySpawnScheduledEnemy())
+                {
+                    _spawnCountdown = 0d;
+                    return;
+                }
+
+                _spawnCountdown += SpawnPlan.Schedule.IntervalSeconds;
             }
 
-            _spawnCountdown += EffectiveIntervalSeconds();
+            return;
+        }
+
+        // Rahl's spawn model (playtest round 6): every kind has its
+        // OWN clock. A kind joins at its start time, spawns slowly
+        // at first, and its interval halves on its own schedule
+        // forever. Kinds accumulate — nothing replaces anything.
+        for (int index = 0; index < tracks.Length; index++)
+        {
+            EnemySpawnTrackDefinition track = tracks[index];
+            if (_directorElapsedSeconds < track.StartSeconds)
+            {
+                continue;
+            }
+
+            if (!_trackPrimed[index])
+            {
+                _trackPrimed[index] = true;
+                _trackCountdowns[index] = Math.Min(2d, TrackInterval(track) * 0.35d);
+            }
+
+            _trackCountdowns[index] -= delta;
+            while (_trackCountdowns[index] <= 0d && _activeEnemies.Count < maxActive)
+            {
+                if (!TrySpawnEntry(new EnemySpawnScheduleEntryDefinition
+                    { ArchetypeId = track.ArchetypeId, SourceId = track.SourceId }, drift: true))
+                {
+                    _trackCountdowns[index] = 0d;
+                    break;
+                }
+
+                _trackCountdowns[index] += TrackInterval(track);
+            }
         }
     }
 
-    private EnemySpawnPhaseDefinition? ActivePhase()
+    // A track's current interval: its initial interval, halved
+    // every HalvingSeconds since it joined, floored at its minimum.
+    private double TrackInterval(EnemySpawnTrackDefinition track)
     {
-        EnemySpawnPhaseDefinition[] phases = SpawnPlan!.Schedule.Phases ?? [];
-        EnemySpawnPhaseDefinition? active = null;
-        foreach (EnemySpawnPhaseDefinition phase in phases)
-        {
-            if (phase is null || _directorElapsedSeconds < phase.StartSeconds)
-            {
-                break;
-            }
-
-            active = phase;
-        }
-
-        return active;
+        double age = Math.Max(0d, _directorElapsedSeconds - track.StartSeconds);
+        double interval = track.InitialIntervalSeconds * Math.Pow(0.5d, age / track.HalvingSeconds);
+        return Math.Max(track.MinimumIntervalSeconds, interval);
     }
 
-    private int EffectiveMaxActive() => ActivePhase()?.MaxActive ?? SpawnPlan!.Schedule.MaxActive;
-
-    private double EffectiveIntervalSeconds() => ActivePhase()?.IntervalSeconds ?? SpawnPlan.Schedule.IntervalSeconds;
+    // The war assembles gradually (playtest round 6): early on,
+    // Heaven's door stands closer — up to 1,000 pixels west of the
+    // field's edge — and slides back to its true place over the
+    // first ten minutes, so the opening never opens with a long
+    // empty march, and the full-tilt war marches the full road.
+    private float EntryShiftPixels() =>
+        1000f * (1f - (float)Math.Clamp(_directorElapsedSeconds / 600d, 0d, 1d));
 
     // Spawns one unit of the named archetype through the named entry source,
     // outside the schedule and its active cap. Used for God; later also by debug tooling.
@@ -213,25 +252,38 @@ public partial class EnemyDirector : Node
     internal bool TrySpawnScheduledEnemy()
     {
         if (!_initialized || SpawnPlan is null || Catalog is null ||
-            _activeEnemies.Count >= EffectiveMaxActive())
+            _activeEnemies.Count >= SpawnPlan.Schedule.MaxActive)
         {
             return false;
         }
 
-        // The active phase's roster rules the hour (Rahl's
-        // progression, 2026-12-04): kinds join the war as it ages,
-        // and the early kinds never stop coming.
-        EnemySpawnScheduleEntryDefinition[] sequence = ActivePhase()?.Sequence ?? [];
-        if (sequence.Length == 0)
+        // With tracks, the next scheduled enemy is whichever joined
+        // kind's clock is closest to ringing; without them, the
+        // legacy sequence cycles as before.
+        EnemySpawnTrackDefinition[] tracks = SpawnPlan.Schedule.Tracks ?? [];
+        if (tracks.Length > 0)
         {
-            sequence = SpawnPlan.Schedule.Sequence;
+            int best = -1;
+            double bestCountdown = double.MaxValue;
+            for (int index = 0; index < tracks.Length; index++)
+            {
+                if (_directorElapsedSeconds >= tracks[index].StartSeconds && _trackCountdowns[index] < bestCountdown)
+                {
+                    best = index;
+                    bestCountdown = _trackCountdowns[index];
+                }
+            }
+
+            return best >= 0 && TrySpawnEntry(new EnemySpawnScheduleEntryDefinition
+                { ArchetypeId = tracks[best].ArchetypeId, SourceId = tracks[best].SourceId }, drift: true);
         }
 
+        EnemySpawnScheduleEntryDefinition[] sequence = SpawnPlan.Schedule.Sequence;
         for (int attempt = 0; attempt < sequence.Length; attempt++)
         {
             EnemySpawnScheduleEntryDefinition entry = sequence[_scheduleCursor];
             _scheduleCursor = (_scheduleCursor + 1) % sequence.Length;
-            if (TrySpawnEntry(entry))
+            if (TrySpawnEntry(entry, drift: true))
             {
                 return true;
             }
@@ -294,11 +346,13 @@ public partial class EnemyDirector : Node
         }
 
         _spawnCountdown = plan.Schedule.InitialDelaySeconds;
+        _trackCountdowns = new double[(plan.Schedule.Tracks ?? []).Length];
+        _trackPrimed = new bool[(plan.Schedule.Tracks ?? []).Length];
         _initialized = true;
         SetProcess(true);
     }
 
-    private bool TrySpawnEntry(EnemySpawnScheduleEntryDefinition entry)
+    private bool TrySpawnEntry(EnemySpawnScheduleEntryDefinition entry, bool drift = false)
     {
         if (SpawnPlan is null || BattlefieldNode.Definition is null ||
             !_archetypes.TryGetValue(entry.ArchetypeId, out EnemyArchetypeDefinition? archetype) ||
@@ -317,6 +371,22 @@ public partial class EnemyDirector : Node
             {
                 DisableAfterRuntimeError($"{GetPath()}: could not resolve {source.Id}/{route.Id}: {error}");
                 return false;
+            }
+
+            if (drift)
+            {
+                // Scheduled arrivals scatter (playtest round 6):
+                // each angel's entry is jittered off its route, so
+                // the war never reads as lanes — and early in the
+                // run the door stands closer (see EntryShiftPixels).
+                float shift = EntryShiftPixels();
+                float jitterY = (float)(_entryRandom.NextDouble() * 170d - 85d);
+                origin = new Vector2(origin.X - shift, Math.Clamp(origin.Y + jitterY, 40f, 680f));
+                if (entryWaypoint is not null)
+                {
+                    entryWaypoint = new Vector2(entryWaypoint.Value.X - shift,
+                        Math.Clamp(entryWaypoint.Value.Y + jitterY, 40f, 680f));
+                }
             }
 
             // Freeform, like the horde: the angel walks west and attacks

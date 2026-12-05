@@ -167,15 +167,14 @@ public partial class Chunk7Acceptance : Node
         Require(wall.IsValid && wall.Definition is not null, "Committed Wall definition is invalid.");
         Require(stress.IsValid && stress.Definition is not null, "Committed Stress Lab definition is invalid.");
         EnemyWallAttackDefinition attack = catalog.Catalog!.Archetypes.Single(item => item.Id == "basicAngel").WallAttack;
-        Require(attack.Damage == 5 && Math.Abs(attack.IntervalSeconds - 1f) <= Tolerance,
-            "Basic Angel Wall attack data changed.");
+        Require(Math.Abs(attack.IntervalSeconds - 1f) <= Tolerance,
+            "Basic Angel Wall attack cadence changed.");
         Require(stress.Definition!.Profiles.Select(item => item.Count).SequenceEqual(new[] { 100, 250, 500 }),
             "Stress profiles are not 100, 250, and 500.");
         Require(Math.Abs(stress.Definition.Spawn.IntervalSeconds - 0.05f) <= Tolerance,
             "Stress Lab stream interval changed.");
 
         string catalogJson = Read(CatalogPath);
-        RequireInvalidCatalog(catalogJson.Replace("\"damage\": 5", "\"damage\": 0", StringComparison.Ordinal), "wallAttack.damage");
         RequireInvalidCatalog(catalogJson.Replace("\"intervalSeconds\": 1.0", "\"intervalSeconds\": 0", StringComparison.Ordinal), "wallAttack.intervalSeconds");
         string wallJson = Read(WallPath);
         RequireInvalidWall(wallJson.Replace("\"hitFlashDurationSeconds\": 0.12", "\"hitFlashDurationSeconds\": -1", StringComparison.Ordinal), "hitFlashDurationSeconds");

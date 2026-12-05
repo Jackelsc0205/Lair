@@ -56,9 +56,12 @@ public sealed class EnemyAttackDefinition
     public int ActionPointCost { get; set; }
 }
 
+// How often an angel at the Wall swings. The damage itself is
+// the angel's real attack, rolled like every other hit in
+// Echelon — there is no flat wall damage (playtest round 6: a
+// leftover flat number in this data read as flat damage in play).
 public sealed class EnemyWallAttackDefinition
 {
-    public int Damage { get; set; }
     public float IntervalSeconds { get; set; }
 }
 

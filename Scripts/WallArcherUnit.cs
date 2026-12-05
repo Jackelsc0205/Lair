@@ -16,9 +16,13 @@ public partial class WallArcherUnit : Node2D
     public Combatant Combat { get; private set; } = null!;
     public Func<IReadOnlyList<EnemyUnit>>? EnemySource { get; set; }
 
-    public void Initialize(Vector2 position)
+    private UpgradeTracker? _upgrades;
+    private int Effect(string kind) => _upgrades?.TotalEffect("wallArchers", kind) ?? 0;
+
+    public void Initialize(Vector2 position, UpgradeTracker? upgrades = null)
     {
         Position = position;
+        _upgrades = upgrades;
         // The Archer's block: Armor 9, AP 13; his shot keys off Guts 3.
         Combat = new Combatant(9, 13f, 0, 0, []);
         QueueRedraw();
@@ -32,7 +36,7 @@ public partial class WallArcherUnit : Node2D
         }
 
         Combat.Regenerate(delta);
-        float range = WorldScale.FeetToPixels(RangeFeet);
+        float range = WorldScale.FeetToPixels(RangeFeet + Effect("rangeFeet"));
         EnemyUnit? nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (EnemyUnit enemy in EnemySource())
@@ -50,16 +54,34 @@ public partial class WallArcherUnit : Node2D
             }
         }
 
-        if (nearest is null || !Combat.TrySpendActionPoints(ShotActionPointCost))
+        int shotCost = Math.Max(1, (int)ShotActionPointCost + Effect("shotApCost"));
+        if (nearest is null || !Combat.TrySpendActionPoints(shotCost))
         {
             return;
         }
 
-        AttackProfile profile = new(3, 1, 3, 3, CombatResolver.DefaultCritThreshold, "Tipped");
-        AttackResult result = Combat.PerformAttack(profile, nearest.Combat);
+        int deadly = _upgrades?.TotalEffect("carpenter", "constructDamage") ?? 0;
+        AttackProfile profile = new(
+            3 + Effect("accuracy"),
+            1 + Effect("damageDice"),
+            3 + deadly,
+            3 + Effect("critDice"),
+            CombatResolver.DefaultCritThreshold, "Tipped");
+        FireAt(profile, nearest);
+
+        // Double Loose: a second arrow on the same shot.
+        if ((_upgrades?.HasSpecial("wallArchers", "doubleLoose") ?? false) && !nearest.IsDead)
+        {
+            FireAt(profile, nearest);
+        }
+    }
+
+    private void FireAt(AttackProfile profile, EnemyUnit target)
+    {
+        AttackResult result = Combat.PerformAttack(profile, target.Combat);
         if (result.DamageDealt > 0)
         {
-            nearest.TakeDamage(result.DamageDealt);
+            target.TakeDamage(result.DamageDealt);
         }
     }
 

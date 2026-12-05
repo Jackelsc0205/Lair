@@ -36,12 +36,71 @@ public partial class WallIntegrityController : Node
     public event Action? Destroyed;
     public event Action? Bound;
 
+    private Necromancer? _necromancer;
+    private double _healAccumulator;
+    private int _appliedArmor;
+    private int _appliedShield;
+    private int _appliedDamageReduction;
+
     public void BindNecromancer(Necromancer necromancer)
     {
-        MaximumIntegrity = 50 * necromancer.Hardiness;
+        _necromancer = necromancer;
+        (MaximumIntegrity, _appliedArmor, _appliedShield, _appliedDamageReduction) = ComputeStats();
         CurrentIntegrity = MaximumIntegrity;
-        Combat = new Combatant(6 + necromancer.Hardiness, 0f, 0, 0, []);
+        Combat = new Combatant(_appliedArmor, 0f, _appliedShield, _appliedDamageReduction, []);
         Bound?.Invoke();
+    }
+
+    // The Wall's numbers from his block and everything bought for it
+    // (its own list and the Carpenter's craft).
+    private (int Health, int Armor, int Shield, int DamageReduction) ComputeStats()
+    {
+        if (_necromancer is null)
+        {
+            return (0, 0, 0, 0);
+        }
+
+        UpgradeTracker? upgrades = RunControllerNode.Upgrades;
+        int wallEffect = upgrades?.TotalEffect("wall", "health") ?? 0;
+        int rate = 50 + 25 * (upgrades?.TotalEffect("carpenter", "wallRate") ?? 0);
+        // The totals already carry their amounts (Deep Foundations
+        // is +100 a buy, Sturdy Construction +50).
+        int carpenterHealth = (upgrades?.TotalEffect("carpenter", "constructHealth") ?? 0)
+            + (upgrades?.TotalEffect("carpenter", "constructSturdy") ?? 0);
+        int health = rate * _necromancer.Hardiness + wallEffect + carpenterHealth;
+        int armor = 6 + _necromancer.Hardiness
+            + (upgrades?.TotalEffect("wall", "armor") ?? 0)
+            + (upgrades?.TotalEffect("carpenter", "constructSturdy") ?? 0) / 50
+            + (upgrades?.TotalEffect("carpenter", "constructArmor") ?? 0);
+        int shield = upgrades?.TotalEffect("wall", "shield") ?? 0;
+        int damageReduction = (upgrades?.TotalEffect("wall", "damageReduction") ?? 0)
+            + (upgrades?.TotalEffect("carpenter", "constructDt") ?? 0);
+        return (health, armor, shield, damageReduction);
+    }
+
+    // Buys land mid-run: when the Wall's bought numbers change, the
+    // Wall takes the new shape (growth heals by the difference).
+    private void RefreshBoughtStats()
+    {
+        if (_necromancer is null || IsDestroyed)
+        {
+            return;
+        }
+
+        (int health, int armor, int shield, int damageReduction) = ComputeStats();
+        if (health == MaximumIntegrity && armor == _appliedArmor &&
+            shield == _appliedShield && damageReduction == _appliedDamageReduction)
+        {
+            return;
+        }
+
+        int delta = health - MaximumIntegrity;
+        MaximumIntegrity = health;
+        CurrentIntegrity = Math.Clamp(CurrentIntegrity + Math.Max(0, delta), 0, MaximumIntegrity);
+        _appliedArmor = armor;
+        _appliedShield = shield;
+        _appliedDamageReduction = damageReduction;
+        Combat = new Combatant(armor, 0f, shield, damageReduction, []);
     }
 
     public override void _Ready()
@@ -70,6 +129,23 @@ public partial class WallIntegrityController : Node
 
     public override void _Process(double delta)
     {
+        RefreshBoughtStats();
+
+        // Opus Caementicium: the Wall knits itself back together,
+        // half his Guts a second.
+        if (_necromancer is not null && !IsDestroyed &&
+            (RunControllerNode.Upgrades?.HasSpecial("carpenter", "opusCaementicium") ?? false) &&
+            double.IsFinite(delta) && delta > 0d && CurrentIntegrity < MaximumIntegrity)
+        {
+            _healAccumulator += _necromancer.Guts / 2 * delta;
+            int whole = (int)_healAccumulator;
+            if (whole > 0)
+            {
+                _healAccumulator -= whole;
+                CurrentIntegrity = Math.Min(MaximumIntegrity, CurrentIntegrity + whole);
+            }
+        }
+
         if (_flashRemaining <= 0d || !double.IsFinite(delta) || delta <= 0d)
         {
             return;

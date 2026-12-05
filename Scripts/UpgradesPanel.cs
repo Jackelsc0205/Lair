@@ -188,8 +188,11 @@ public partial class UpgradesPanel : PanelContainer
             case "undead":
                 BuildCatalogEntries();
                 break;
-            case "defenses":
+            case "defenses" when _group == "Build":
                 BuildDefenseEntries();
+                break;
+            case "defenses":
+                BuildCatalogEntries();
                 break;
             case "mine":
                 BuildMineEntries();
@@ -210,20 +213,32 @@ public partial class UpgradesPanel : PanelContainer
         return category switch
         {
             "necromancer" => new List<string> { "His BLIGHTs" }.Concat(_game.UpgradeCatalog.Upgrades
-                .Where(item => item.Owner == "necromancer").Select(item => item.Tree).Distinct()).ToList(),
+                .Where(item => OwnerInCategory(item.Owner, "necromancer")).Select(item => item.Tree).Distinct()).ToList(),
             "undead" => _game.UpgradeCatalog.Upgrades
-                .Where(item => item.Owner != "necromancer").Select(item => item.Tree).Distinct().ToList(),
-            "defenses" => ["Towers"],
+                .Where(item => OwnerInCategory(item.Owner, "undead")).Select(item => item.Tree).Distinct().ToList(),
+            "defenses" => new List<string> { "Build" }.Concat(_game.UpgradeCatalog.Upgrades
+                .Where(item => OwnerInCategory(item.Owner, "defenses")).Select(item => item.Tree).Distinct()).ToList(),
             "mine" => ["The Bone Mine"],
             _ => ["Heaven"]
         };
     }
 
+    private static readonly string[] DefenseOwners =
+        ["soulDart", "plagueCenser", "frostObelisk", "boneCatapult", "boneBallista", "wall", "wallArchers"];
+
+    private static bool OwnerInCategory(string owner, string category) => category switch
+    {
+        "necromancer" => owner is "necromancer" or "carpenter",
+        "defenses" => DefenseOwners.Contains(owner),
+        "undead" => owner is not "necromancer" and not "carpenter" && !DefenseOwners.Contains(owner),
+        _ => false
+    };
+
     private void BuildCatalogEntries()
     {
         UpgradeTracker tracker = _game!.Upgrades!;
         List<UpgradeDefinition> entries = _game.UpgradeCatalog!.Upgrades
-            .Where(item => item.Tree == _group && (_category == "necromancer" ? item.Owner == "necromancer" : item.Owner != "necromancer"))
+            .Where(item => item.Tree == _group && OwnerInCategory(item.Owner, _category))
             .ToList();
 
         if (_category == "undead" && entries.Count > 0)
@@ -310,10 +325,14 @@ public partial class UpgradesPanel : PanelContainer
             string cost = tower.CostSouls > 0
                 ? $"{tower.CostBones} bones, {tower.CostSouls} souls"
                 : $"{tower.CostBones} bones";
-            bool canBuy = built < tower.MaximumCount &&
+            bool locked = defense.IsTowerLocked(tower.Id);
+            bool canBuy = !locked && built < tower.MaximumCount &&
                 _game.Economy!.Bones >= tower.CostBones && _game.Economy.Souls >= tower.CostSouls;
+            string detail = locked
+                ? "Locked — unlock it in the tower's own tree (Defenses tab)"
+                : $"Cost: {cost} · Built: {built}/{tower.MaximumCount}";
             string id = tower.Id;
-            AddRow(tower.DisplayName, $"Cost: {cost} · Built: {built}/{tower.MaximumCount}", canBuy,
+            AddRow(tower.DisplayName, detail, canBuy,
                 () => defense.BuyTower(id));
         }
 

@@ -86,16 +86,32 @@ public sealed class Necromancer
         Changed?.Invoke();
     }
 
+    private UpgradeTracker? _upgrades;
+
+    public void BindUpgrades(UpgradeTracker upgrades)
+    {
+        _upgrades = upgrades;
+    }
+
+    // His spell trees: every buy is scoped to its spell.
+    private int SpellEffect(string spellId, string kind) =>
+        _upgrades?.TotalEffectFor("necromancer", kind, spellId) ?? 0;
+
+    private bool SpellSpecial(string detail) =>
+        _upgrades?.HasSpecial("necromancer", detail) ?? false;
+
     public bool TryCastSoulBlast(IReadOnlyList<EnemyUnit> enemies)
     {
         SoulBlastDefinition spell = _definition.Spells.SoulBlast;
         EnemyUnit? target = NearestToWall(enemies);
-        if (target is null || !TrySpend(spell))
+        if (target is null || !TrySpend(spell, "soulBlast"))
         {
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet);
+        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("soulBlast", "spellRadiusFeet"));
+        int difficulty = spell.SaveDifficulty + SpellEffect("soulBlast", "spellDifficulty");
+        bool rend = SpellSpecial("soulRend");
         foreach (EnemyUnit enemy in enemies.ToArray())
         {
             if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(target.GlobalPosition) > radius + (enemy.Archetype?.BodyRadius ?? 0f))
@@ -103,7 +119,8 @@ public sealed class Necromancer
                 continue;
             }
 
-            ApplySaveDamage(enemy, RollDamage(spell.DamageDice) + Intellect, spell.SaveBlight, spell.SaveDifficulty);
+            ApplySaveDamage(enemy, RollDamage(spell.DamageDice + SpellEffect("soulBlast", "spellDamageDice")) + Intellect,
+                spell.SaveBlight, difficulty, rend);
         }
 
         return true;
@@ -112,7 +129,7 @@ public sealed class Necromancer
     public bool TryCastBoneWall(float holdLineX, IReadOnlyList<EnemyUnit> enemies)
     {
         BoneWallSpellDefinition spell = _definition.Spells.BoneWall;
-        if (_world is null || !TrySpend(spell))
+        if (_world is null || !TrySpend(spell, "boneWall"))
         {
             return false;
         }
@@ -120,7 +137,8 @@ public sealed class Necromancer
         EnemyUnit? target = NearestToWall(enemies);
         Vector2 position = new(holdLineX + 120f, target?.GlobalPosition.Y ?? 376f);
         BoneWallUnit wall = new();
-        wall.Configure(spell.HealthPerIntellect * Intellect, 6 + Hardiness, position);
+        int healthPerIntellect = spell.HealthPerIntellect + SpellEffect("boneWall", "spellWallHealthPerIntellect");
+        wall.Configure(healthPerIntellect * Intellect, 6 + Hardiness, position);
         wall.Died += OnBoneWallDied;
         _boneWalls.Add(wall);
         _world.AddChild(wall);
@@ -130,7 +148,7 @@ public sealed class Necromancer
     public bool TryCastUndeadExplosion(IReadOnlyList<FriendlyUnit> friendlies, IReadOnlyList<EnemyUnit> enemies)
     {
         UndeadExplosionDefinition spell = _definition.Spells.UndeadExplosion;
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet);
+        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet"));
 
         FriendlyUnit? best = null;
         int bestCount = 0;
@@ -150,22 +168,39 @@ public sealed class Necromancer
             }
         }
 
-        if (best is null || bestCount == 0 || !TrySpend(spell))
+        if (best is null || bestCount == 0 || !TrySpend(spell, "undeadExplosion"))
         {
             return false;
         }
 
-        int damage = best.CurrentHealth;
+        float blastRadius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet"));
+        int difficulty = spell.SaveDifficulty + SpellEffect("undeadExplosion", "spellDifficulty");
+        int damage = best.CurrentHealth + RollDamage(SpellEffect("undeadExplosion", "spellDamageDice"));
         Vector2 center = best.GlobalPosition;
-        best.ApplyDamage(damage);
+        FriendlyUnit exploded = best;
+        best.ApplyDamage(best.CurrentHealth);
         foreach (EnemyUnit enemy in enemies.ToArray())
         {
-            if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(center) > radius + (enemy.Archetype?.BodyRadius ?? 0f))
+            if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(center) > blastRadius + (enemy.Archetype?.BodyRadius ?? 0f))
             {
                 continue;
             }
 
-            ApplySaveDamage(enemy, damage, spell.SaveBlight, spell.SaveDifficulty);
+            ApplySaveDamage(enemy, damage, spell.SaveBlight, difficulty);
+        }
+
+        // Mending Blast: the same burst knits the rest of the horde.
+        if (SpellSpecial("mendingBlast"))
+        {
+            int healing = RollDamage(2);
+            foreach (FriendlyUnit friendly in friendlies)
+            {
+                if (!friendly.IsDead && !ReferenceEquals(friendly, exploded) &&
+                    friendly.GlobalPosition.DistanceTo(center) <= blastRadius)
+                {
+                    friendly.Heal(healing);
+                }
+            }
         }
 
         return true;
@@ -180,30 +215,37 @@ public sealed class Necromancer
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet);
+        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("grasps", "spellRadiusFeet"));
         List<EnemyUnit> affected = enemies
             .Where(enemy => !enemy.IsDead &&
                 enemy.GlobalPosition.DistanceTo(target.GlobalPosition) <= radius + (enemy.Archetype?.BodyRadius ?? 0f))
             .ToList();
-        if (affected.Count == 0 || !TrySpend(spell))
+        if (affected.Count == 0 || !TrySpend(spell, "grasps"))
         {
             return false;
         }
 
+        int difficulty = spell.SaveDifficulty + SpellEffect("grasps", "spellDifficulty");
+        int duration = Math.Max(1, (int)Math.Round(spell.DurationSeconds + SpellEffect("grasps", "spellDurationSeconds")));
+        bool iron = SpellSpecial("ironGrasp");
         foreach (EnemyUnit enemy in affected)
         {
-            SaveResult save = CombatResolver.ResolveSave(Dice, enemy.GetSaveDice(spell.SaveBlight), spell.SaveDifficulty, SpellPotency);
+            SaveResult save = CombatResolver.ResolveSave(Dice, enemy.GetSaveDice(spell.SaveBlight), difficulty, SpellPotency);
             if (!save.Passed)
             {
                 enemy.Combat.DrainActionPoints(spell.ActionPointDrain);
+                if (iron)
+                {
+                    enemy.Immobilize(duration);
+                }
             }
 
             _grasps.Add(new GraspEffect
             {
                 Unit = enemy,
-                DamageDice = spell.DamageDice,
+                DamageDice = spell.DamageDice + SpellEffect("grasps", "spellDamageDice"),
                 Halved = save.Passed,
-                TicksRemaining = Math.Max(1, (int)Math.Round(spell.DurationSeconds))
+                TicksRemaining = duration
             });
         }
 
@@ -219,7 +261,7 @@ public sealed class Necromancer
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet);
+        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("reanimatedSurge", "spellRadiusFeet"));
         FriendlyDirector.FallenSkeleton? center = null;
         int bestCount = 0;
         foreach (FriendlyDirector.FallenSkeleton entry in fallen)
@@ -232,16 +274,23 @@ public sealed class Necromancer
             }
         }
 
-        if (center is null || !TrySpend(spell))
+        if (center is null || !TrySpend(spell, "reanimatedSurge"))
         {
             return false;
         }
 
+        float fraction = spell.HealthFraction + SpellEffect("reanimatedSurge", "spellSurgePercent") / 100f;
+        bool wrath = SpellSpecial("surgeOfWrath");
         foreach (FriendlyDirector.FallenSkeleton entry in fallen
             .Where(other => other.Position.DistanceTo(center.Position) <= radius)
             .ToArray())
         {
-            friendlyDirector.Resurrect(entry.ArchetypeId, entry.Position, spell.HealthFraction);
+            FriendlyUnit risen = friendlyDirector.Resurrect(entry.ArchetypeId, entry.Position, fraction);
+            if (wrath)
+            {
+                risen.ApplyWrath(30d);
+            }
+
             friendlyDirector.RemoveFallen(entry);
         }
 
@@ -310,10 +359,10 @@ public sealed class Necromancer
     // A damaging spell against a save: Shield answers first (one point
     // cancels the whole spell hit), then the save — a pass halves the
     // damage — then Damage Reduction, then Resistance.
-    private void ApplySaveDamage(EnemyUnit enemy, int rawDamage, string saveBlight, int difficulty)
+    private void ApplySaveDamage(EnemyUnit enemy, int rawDamage, string saveBlight, int difficulty, bool ignoreShield = false)
     {
         DefenseProfile defense = enemy.Combat.Defense;
-        if (defense.ShieldPoints > 0)
+        if (!ignoreShield && defense.ShieldPoints > 0)
         {
             enemy.Combat.SpendShield();
             return;
@@ -333,16 +382,20 @@ public sealed class Necromancer
         }
     }
 
-    private bool TrySpend(SpellDefinition spell)
+    private bool TrySpend(SpellDefinition spell, string spellId)
     {
-        if (Mana < spell.ManaCost || !Caster.TrySpendActionPoints(spell.ActionPointCost))
+        // His spell trees bend the costs: Mana down toward free, AP
+        // down toward the floor of 1 — never below either.
+        int manaCost = Math.Max(0, spell.ManaCost + SpellEffect(spellId, "spellManaCost"));
+        int apCost = Math.Max(1, spell.ActionPointCost + SpellEffect(spellId, "spellApCost"));
+        if (Mana < manaCost || !Caster.TrySpendActionPoints(apCost))
         {
             return false;
         }
 
-        if (spell.ManaCost > 0)
+        if (manaCost > 0)
         {
-            Mana -= spell.ManaCost;
+            Mana -= manaCost;
         }
 
         Changed?.Invoke();

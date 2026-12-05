@@ -21,6 +21,7 @@ public partial class Chunk15Acceptance : Node
     public static string Step = "start";
     private int _frames;
     private bool _finished;
+    private static int _phase;
 
     private sealed class ScriptedDice : DiceRoller
     {
@@ -72,6 +73,20 @@ public partial class Chunk15Acceptance : Node
         AddChild(game);
         await WaitFrames(4);
 
+        if (_phase == 0)
+        {
+            // His Intellect must reach 6 for the tower unlocks; raises
+            // hold next run, so buy two and restart into the build phase.
+            EconomyTracker xpEconomy = game.Economy
+                ?? throw new InvalidOperationException("Economy did not initialize.");
+            xpEconomy.CreditSoulsAndExperience(0, 10000);
+            Require(game.BuyNecromancerBlightRaise("intellect"), "The first Intellect raise must sell.");
+            Require(game.BuyNecromancerBlightRaise("intellect"), "The second Intellect raise must sell.");
+            _phase = 1;
+            game.RestartRun();
+            return;
+        }
+
         DefenseDirector defense = game.Defense
             ?? throw new InvalidOperationException("DefenseDirector did not initialize.");
         EnemyDirector enemyDirector = game.GetNode<EnemyDirector>("World/EnemyDirector");
@@ -87,6 +102,14 @@ public partial class Chunk15Acceptance : Node
 
         economy.CreditCollectedBones(2000);
         economy.CreditSoulsAndExperience(500, 0);
+        // Towers unlock through his class now (Box 11b-2): his
+        // Intellect is 6 after the raise phase; buy the five unlocks.
+        Require(game.Necromancer!.Intellect == 6,
+            $"His Intellect must be 6 in the build phase; it is {game.Necromancer.Intellect}.");
+        foreach (string unlock in new[] { "soulDart.unlock", "plagueCenser.unlock", "frostObelisk.unlock", "boneCatapult.unlock", "boneBallista.unlock" })
+        {
+            Require(game.BuyUpgrade(unlock), $"The unlock {unlock} must sell.");
+        }
         int bonesAfterFunding = economy.Bones;
         int soulsAfterFunding = economy.Souls;
 

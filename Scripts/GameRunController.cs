@@ -22,6 +22,7 @@ public partial class GameRunController : Node
     private string UpgradesPath = string.Empty;
 
     private double _manaRegenTimer;
+    private int _appliedManaBonus;
     private int _selectedSpeedIndex = -1;
     private bool _inputEnabled;
     private EnemyDirector? _enemyDirector;
@@ -133,12 +134,17 @@ public partial class GameRunController : Node
             _authoredBlights = necromancerResult.Definition!.Blights;
             Necromancer = new Necromancer(EffectiveNecromancerDefinition(necromancerResult.Definition!));
             Necromancer.BindWorld(GetNode("World"));
+            if (Upgrades is not null)
+            {
+                Necromancer.BindUpgrades(Upgrades);
+            }
             // Bought Mana is permanent: re-apply the pool growth to the
             // fresh Necromancer every run.
             int manaBonus = Upgrades?.TotalEffect("necromancer", "manaMax") ?? 0;
             if (manaBonus > 0)
             {
                 Necromancer.GrowMaximumMana(manaBonus);
+                _appliedManaBonus = manaBonus;
             }
             necromancerLuck = Necromancer.Luck;
             GetNodeOrNull<WallIntegrityController>("World/WallIntegrityController")?.BindNecromancer(Necromancer);
@@ -173,14 +179,38 @@ public partial class GameRunController : Node
             Necromancer?.Process(delta, _enemyDirector?.ActiveEnemies ?? []);
             // Mana Regeneration (his Mana tree): each purchase returns
             // 1 Mana every five seconds.
-            int manaRegen = Upgrades?.TotalEffect("necromancer", "manaRegen") ?? 0;
-            if (manaRegen > 0 && Necromancer is not null)
+            if (Necromancer is not null && Upgrades is not null)
             {
-                _manaRegenTimer += delta;
-                while (_manaRegenTimer >= 5d)
+                // Censer Reservoir: each standing Censer deepens the
+                // pool by 10 while it stands (the pool only grows).
+                int manaBonus = Upgrades.TotalEffect("necromancer", "manaMax");
+                if (Upgrades.HasSpecial("necromancer", "censerReservoir"))
                 {
-                    _manaRegenTimer -= 5d;
-                    Necromancer.RestoreMana(manaRegen);
+                    manaBonus += 10 * (Defense?.BuiltCount("plagueCenser") ?? 0);
+                }
+
+                if (manaBonus > _appliedManaBonus)
+                {
+                    Necromancer.GrowMaximumMana(manaBonus - _appliedManaBonus);
+                    _appliedManaBonus = manaBonus;
+                }
+
+                // Mana Regeneration, plus the Obelisk Conduit: each
+                // standing Obelisk feeds 1 more per five seconds.
+                int manaRegen = Upgrades.TotalEffect("necromancer", "manaRegen");
+                if (Upgrades.HasSpecial("necromancer", "obeliskConduit"))
+                {
+                    manaRegen += Defense?.BuiltCount("frostObelisk") ?? 0;
+                }
+
+                if (manaRegen > 0)
+                {
+                    _manaRegenTimer += delta;
+                    while (_manaRegenTimer >= 5d)
+                    {
+                        _manaRegenTimer -= 5d;
+                        Necromancer.RestoreMana(manaRegen);
+                    }
                 }
             }
             if (!GodHasArrived && ElapsedRunTimeSeconds >= RunDurationSeconds)
@@ -209,6 +239,18 @@ public partial class GameRunController : Node
             if (unit.Archetype.BoneDrop > 0)
             {
                 _ratDirector?.DropBones(unit.Archetype.BoneDrop, unit.GlobalPosition);
+            }
+
+            // Plague Harvest: a death inside a Censer's aura yields
+            // half again its materials.
+            if ((Upgrades?.HasSpecial("plagueCenser", "plagueHarvest") ?? false) &&
+                (Defense?.CenserAuraContains(unit.GlobalPosition) ?? false))
+            {
+                Economy?.CreditSoulsAndExperience(unit.Archetype.SoulDrop / 2, 0);
+                if (unit.Archetype.BoneDrop / 2 > 0)
+                {
+                    _ratDirector?.DropBones(unit.Archetype.BoneDrop / 2, unit.GlobalPosition);
+                }
             }
         }
 

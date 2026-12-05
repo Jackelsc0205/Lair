@@ -31,8 +31,13 @@ public static class UpgradeConfigurationLoader
         "unlockRaise", "acolyteFieldLimit", "hordeAccuracy", "hordeHealth",
         "hordeRaiseSpeedPercent", "hordeGroupRaising", "carryCapacity", "pickupBonus",
         "screamDifficulty", "screamRadiusFeet", "screamApDrain", "auraRadiusFeet",
-        "auraHealth", "auraDamage", "maulSeconds", "extraAttacks", "acolyteManaMax",
-        "acolyteManaRegen", "acolyteManaOnKill", "reanimateRadiusFeet"
+        "auraHealth", "auraDamage", "maulSeconds", "extraAttacks", "acolyteManaMax", "shotApCost", "saveDifficulty", "auraApDrain",
+        "acolyteManaRegen", "acolyteManaOnKill", "reanimateRadiusFeet",
+        "spellManaCost", "spellApCost", "spellDamageDice", "spellRadiusFeet",
+        "spellDifficulty", "spellWallHealthPerIntellect", "spellDurationSeconds",
+        "spellSurgePercent", "unlockTower", "extraShots", "poisonTicks", "splashFeet",
+        "cycleApCost", "wallSpikes", "constructHealth", "constructSturdy",
+        "constructDamage", "constructArmor", "constructDt", "wallRate"
     };
 
     private static readonly JsonSerializerOptions SerializerOptions = new()

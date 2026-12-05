@@ -76,7 +76,7 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
         float arriveDistance;
         if (CarriedAmount > 0)
         {
-            goal = _pilePoint;
+            goal = _director.DeliveryPoint(GlobalPosition, _pilePoint);
             arriveDistance = 10f;
         }
         else

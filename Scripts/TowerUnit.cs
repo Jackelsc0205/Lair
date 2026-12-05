@@ -30,19 +30,43 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
     public TowerArchetypeDefinition Archetype { get; private set; } = null!;
     public Combatant Combat { get; private set; } = null!;
     public Func<IReadOnlyList<EnemyUnit>>? EnemySource { get; set; }
+    public Func<string, Vector2, FriendlyUnit?>? SpawnFriendlyAt { get; set; }
+
+    private UpgradeTracker? _upgrades;
+    private int _necroGuts;
+    private int _maximumHealth;
+    private double _healAccumulator;
+
     public int CurrentHealth => _currentHealth;
-    public int MaximumHealth => Archetype?.MaximumHealth ?? 0;
+    public int MaximumHealth => _maximumHealth;
+
+    // The tower's own tree, bought off its block in the panel.
+    private int Effect(string kind) => _upgrades?.TotalEffect(Archetype.Id, kind) ?? 0;
+    private bool Special(string detail) => _upgrades?.HasSpecial(Archetype.Id, detail) ?? false;
+
+    // The Carpenter's hand: every construct (towers, the Ballista,
+    // the Wall) is sturdier, harder, and deadlier for his craft.
+    private int Carpenter(string kind) => _upgrades?.TotalEffect("carpenter", kind) ?? 0;
+    public float EffectiveRangeFeet => Archetype.RangeFeet + Effect("rangeFeet");
+    public float EffectiveAuraRadiusFeet => Archetype.AuraRadiusFeet + Effect("auraRadiusFeet");
+    private int DamageDice => Archetype.DamageDice + Effect("damageDice");
+    private int DamageBonus => Archetype.GoverningValue + Carpenter("constructDamage");
     public bool IsDead => _currentHealth <= 0;
     public float BodyRadius => Archetype?.BodyRadius ?? 0f;
 
     public event Action<TowerUnit>? Died;
 
-    public void Initialize(TowerArchetypeDefinition archetype, Vector2 position)
+    public void Initialize(TowerArchetypeDefinition archetype, Vector2 position, UpgradeTracker? upgrades = null, int necroGuts = 0)
     {
         Archetype = archetype;
         Position = position;
-        _currentHealth = archetype.MaximumHealth;
-        Combat = new Combatant(archetype.ArmorClass, archetype.MaximumActionPoints, 0, 0, []);
+        _upgrades = upgrades;
+        _necroGuts = necroGuts;
+        _maximumHealth = archetype.MaximumHealth + Effect("health") + Carpenter("constructSturdy");
+        _currentHealth = _maximumHealth;
+        int armor = archetype.ArmorClass + Carpenter("constructSturdy") / 50 + Carpenter("constructArmor");
+        int damageReduction = Carpenter("constructDt");
+        Combat = new Combatant(armor, archetype.MaximumActionPoints, 0, damageReduction, []);
         CollisionLayer = 1;
         CollisionMask = 1;
         AddToGroup("friendly_units");
@@ -78,7 +102,34 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         }
 
         Combat.Regenerate(delta);
+        // Opus Caementicium: his constructs knit themselves back
+        // together, half his Guts a second.
+        if ((_upgrades?.HasSpecial("carpenter", "opusCaementicium") ?? false) && _currentHealth < _maximumHealth)
+        {
+            _healAccumulator += _necroGuts / 2 * delta;
+            int whole = (int)_healAccumulator;
+            if (whole > 0)
+            {
+                _healAccumulator -= whole;
+                _currentHealth = Math.Min(_maximumHealth, _currentHealth + whole);
+            }
+        }
+
         IReadOnlyList<EnemyUnit> enemies = EnemySource();
+        // Absolute Zero: enemies standing in the Obelisk's aura
+        // regenerate 1 less AP — a steady bleed while they stay.
+        if (Archetype.Id == "frostObelisk" && Special("absoluteZero"))
+        {
+            float azRadius = WorldScale.FeetToPixels(EffectiveAuraRadiusFeet);
+            foreach (EnemyUnit enemy in enemies)
+            {
+                if (!enemy.IsDead && enemy.GlobalPosition.DistanceTo(GlobalPosition) <= azRadius + (enemy.Archetype?.BodyRadius ?? 0f))
+                {
+                    enemy.Combat.DrainActionPoints((float)delta);
+                }
+            }
+        }
+
         // Poison ticks land before the next pulse is applied, so a
         // poison applied by this pulse first ticks a full pulse later.
         TickPoison(delta);
@@ -98,23 +149,67 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
 
     private void RunShooter(IReadOnlyList<EnemyUnit> enemies)
     {
-        EnemyUnit? target = NearestInRange(enemies, Archetype.RangeFeet);
-        if (target is null || !Combat.TrySpendActionPoints(Archetype.ShotActionPointCost))
+        EnemyUnit? target = NearestInRange(enemies, EffectiveRangeFeet);
+        int shotCost = Math.Max(1, (int)Archetype.ShotActionPointCost + Effect("shotApCost"));
+        if (target is null || !Combat.TrySpendActionPoints(shotCost))
         {
             return;
         }
 
         AttackProfile profile = new(
             Archetype.GoverningValue,
-            Archetype.DamageDice,
-            Archetype.GoverningValue,
+            DamageDice,
+            DamageBonus,
             Archetype.CritDice,
             CombatResolver.DefaultCritThreshold,
             Archetype.DamageType);
-        AttackResult result = Combat.PerformAttack(profile, target.Combat);
-        if (result.DamageDealt > 0)
+        FireAt(profile, target);
+
+        // Twin Dart: each purchase throws one more dart, each at a
+        // different enemy.
+        int extraShots = Effect("extraShots");
+        EnemyUnit? previous = target;
+        for (int shot = 0; shot < extraShots; shot++)
         {
-            target.TakeDamage(result.DamageDealt);
+            EnemyUnit? next = NearestInRange(enemies, EffectiveRangeFeet, previous);
+            if (next is null)
+            {
+                break;
+            }
+
+            FireAt(profile, next);
+            previous = next;
+        }
+    }
+
+    private void FireAt(AttackProfile profile, EnemyUnit target)
+    {
+        AttackResult result = Combat.PerformAttack(profile, target.Combat);
+        if (result.DamageDealt <= 0)
+        {
+            return;
+        }
+
+        target.TakeDamage(result.DamageDealt);
+        // Piercing Bolt: the shot carries through in a line.
+        if (Special("piercingBolt") && EnemySource is not null)
+        {
+            Vector2 direction = (target.GlobalPosition - GlobalPosition).Normalized();
+            foreach (EnemyUnit other in EnemySource())
+            {
+                if (other.IsDead || ReferenceEquals(other, target))
+                {
+                    continue;
+                }
+
+                Vector2 relative = other.GlobalPosition - target.GlobalPosition;
+                float along = relative.Dot(direction);
+                float across = Math.Abs(relative.Dot(direction.Orthogonal()));
+                if (along > 0f && along <= WorldScale.FeetToPixels(60f) && across <= WorldScale.FeetToPixels(5f))
+                {
+                    other.TakeDamage(result.DamageDealt);
+                }
+            }
         }
     }
 
@@ -127,7 +222,7 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         }
 
         _auraTimer = 0d;
-        float radius = WorldScale.FeetToPixels(Archetype.AuraRadiusFeet);
+        float radius = WorldScale.FeetToPixels(EffectiveAuraRadiusFeet);
         foreach (EnemyUnit enemy in enemies.ToArray())
         {
             if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(GlobalPosition) > radius + (enemy.Archetype?.BodyRadius ?? 0f))
@@ -141,9 +236,9 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
                 continue;
             }
 
-            int rawDamage = RollDamage(Archetype.DamageDice) + Archetype.GoverningValue;
+            int rawDamage = RollDamage(DamageDice) + DamageBonus;
             SaveResult save = CombatResolver.ResolveSave(
-                Combat.Dice, enemy.GetSaveDice(Archetype.AuraSaveBlight), Archetype.AuraSaveDifficulty, Archetype.EffectPotency);
+                Combat.Dice, enemy.GetSaveDice(Archetype.AuraSaveBlight), Archetype.AuraSaveDifficulty + Effect("saveDifficulty"), Archetype.EffectPotency);
             if (save.Passed)
             {
                 ApplyDirectDamage(enemy, rawDamage / 2);
@@ -151,16 +246,17 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
             else if (Archetype.AuraActionPointDrain > 0f)
             {
                 ApplyDirectDamage(enemy, rawDamage);
-                enemy.Combat.DrainActionPoints(Archetype.AuraActionPointDrain);
+                enemy.Combat.DrainActionPoints(Archetype.AuraActionPointDrain + Effect("auraApDrain"));
             }
             else
             {
                 // The Censer's way: a failed save poisons — the pulse
-                // damage now, then two more ticks, three seconds apart.
+                // damage now, then ticks three seconds apart (two at
+                // base, more with Lingering Poison).
                 ApplyDirectDamage(enemy, rawDamage);
                 if (!_poisoned.ContainsKey(enemy))
                 {
-                    _poisoned[enemy] = new PoisonState { TicksRemaining = 2 };
+                    _poisoned[enemy] = new PoisonState { TicksRemaining = 2 + Effect("poisonTicks") };
                 }
             }
         }
@@ -187,7 +283,7 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
             {
                 state.Elapsed -= AuraPulseSeconds;
                 state.TicksRemaining--;
-                ApplyDirectDamage(enemy, RollDamage(Archetype.DamageDice) + Archetype.GoverningValue);
+                ApplyDirectDamage(enemy, RollDamage(DamageDice) + DamageBonus);
             }
 
             if (state.TicksRemaining <= 0)
@@ -199,13 +295,14 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
 
     private void RunCatapult(IReadOnlyList<EnemyUnit> enemies)
     {
-        EnemyUnit? target = NearestToWallInRange(enemies, Archetype.RangeFeet);
+        EnemyUnit? target = NearestToWallInRange(enemies, EffectiveRangeFeet);
         if (target is null)
         {
             return;
         }
 
-        if (!Combat.TrySpendActionPoints(Archetype.CycleActionPointCost))
+        int cycleCost = Math.Max(1, (int)Archetype.CycleActionPointCost + Effect("cycleApCost"));
+        if (!Combat.TrySpendActionPoints(cycleCost))
         {
             return;
         }
@@ -217,14 +314,14 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         }
 
         _catapultStep = 0;
-        EnemyUnit? aim = NearestToWallInRange(enemies, Archetype.RangeFeet);
+        EnemyUnit? aim = NearestToWallInRange(enemies, EffectiveRangeFeet);
         if (aim is null)
         {
             return;
         }
 
         Vector2 center = aim.GlobalPosition;
-        float splash = WorldScale.FeetToPixels(Archetype.SplashRadiusFeet);
+        float splash = WorldScale.FeetToPixels(Archetype.SplashRadiusFeet + Effect("splashFeet"));
         foreach (EnemyUnit enemy in enemies.ToArray())
         {
             if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(center) > splash + (enemy.Archetype?.BodyRadius ?? 0f))
@@ -239,9 +336,22 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
             }
 
             SaveResult save = CombatResolver.ResolveSave(
-                Combat.Dice, enemy.GetSaveDice(Archetype.SplashSaveBlight), Archetype.SplashSaveDifficulty, Archetype.EffectPotency);
-            int damage = RollDamage(Archetype.DamageDice) + Archetype.GoverningValue;
+                Combat.Dice, enemy.GetSaveDice(Archetype.SplashSaveBlight), Archetype.SplashSaveDifficulty + Effect("saveDifficulty"), Archetype.EffectPotency);
+            int damage = RollDamage(DamageDice) + DamageBonus;
             ApplyDirectDamage(enemy, save.Passed ? damage / 2 : damage);
+        }
+
+        // Rising Payload: where the shot lands, the dead rise — 1d12
+        // random Lesser Skeletons.
+        if (Special("risingPayload") && SpawnFriendlyAt is not null)
+        {
+            string[] lessers = ["warriorSkeleton", "archerSkeleton", "spearguardSkeleton"];
+            int count = Combat.Dice.Roll(CombatResolver.DieSides);
+            for (int index = 0; index < count; index++)
+            {
+                int pick = Combat.Dice.Roll(3) - 1;
+                SpawnFriendlyAt(lessers[Math.Clamp(pick, 0, lessers.Length - 1)], center);
+            }
         }
     }
 
@@ -271,14 +381,14 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         return total;
     }
 
-    private EnemyUnit? NearestInRange(IReadOnlyList<EnemyUnit> enemies, float rangeFeet)
+    private EnemyUnit? NearestInRange(IReadOnlyList<EnemyUnit> enemies, float rangeFeet, EnemyUnit? exclude = null)
     {
         float range = WorldScale.FeetToPixels(rangeFeet);
         EnemyUnit? nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (EnemyUnit enemy in enemies)
         {
-            if (enemy.IsDead)
+            if (enemy.IsDead || ReferenceEquals(enemy, exclude))
             {
                 continue;
             }

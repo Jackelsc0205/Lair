@@ -75,6 +75,8 @@ public sealed class UpgradeTracker
     public int CountOf(string upgradeId) =>
         _counts.TryGetValue(upgradeId, out int count) ? count : 0;
 
+    public UpgradeCatalogDefinition Catalog => _catalog;
+
     public void RecordPurchase(string upgradeId)
     {
         _counts[upgradeId] = CountOf(upgradeId) + 1;
@@ -148,6 +150,20 @@ public sealed class UpgradeTracker
         foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
         {
             if (upgrade.Owner == owner && upgrade.Effect == "saveDice" && upgrade.EffectBlight == blight)
+            {
+                total += upgrade.Amount * CountOf(upgrade.Id);
+            }
+        }
+
+        return total;
+    }
+
+    public int TotalEffectFor(string owner, string effect, string detail)
+    {
+        int total = 0;
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Owner == owner && upgrade.Effect == effect && upgrade.EffectDetail == detail)
             {
                 total += upgrade.Amount * CountOf(upgrade.Id);
             }

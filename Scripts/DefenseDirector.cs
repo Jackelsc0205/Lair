@@ -64,6 +64,65 @@ public partial class DefenseDirector : Node
     public int BuiltCount(string archetypeId) =>
         _towers.Count(tower => tower.Archetype.Id == archetypeId && !tower.IsDead);
 
+    // Towers unlock through his class, like the raises: a tower with
+    // an unlock entry in its tree cannot be built until it is bought.
+    public bool IsTowerLocked(string archetypeId)
+    {
+        UpgradeTracker? upgrades = RunControllerNode.Upgrades;
+        if (upgrades is null)
+        {
+            return false;
+        }
+
+        foreach (UpgradeDefinition upgrade in upgrades.Catalog.Upgrades)
+        {
+            if (upgrade.Effect == "unlockTower" && upgrade.EffectDetail == archetypeId)
+            {
+                return upgrades.CountOf(upgrade.Id) == 0;
+            }
+        }
+
+        return false;
+    }
+
+    public Vector2? NearestCenserPosition(Vector2 from)
+    {
+        Vector2? best = null;
+        float bestDistance = float.MaxValue;
+        foreach (TowerUnit tower in _towers)
+        {
+            if (tower.Archetype.Id != "plagueCenser" || tower.IsDead)
+            {
+                continue;
+            }
+
+            float distance = tower.GlobalPosition.DistanceTo(from);
+            if (distance < bestDistance)
+            {
+                best = tower.GlobalPosition;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
+    // Plague Harvest reads this: was the spot inside a standing
+    // Censer's aura (bought radius included)?
+    public bool CenserAuraContains(Vector2 position)
+    {
+        foreach (TowerUnit tower in _towers)
+        {
+            if (tower.Archetype.Id == "plagueCenser" && !tower.IsDead &&
+                tower.GlobalPosition.DistanceTo(position) <= WorldScale.FeetToPixels(tower.EffectiveAuraRadiusFeet) + 12f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool BuyTower(string archetypeId)
     {
         if (!_initialized || Definition is null || RunControllerNode.Economy is null)
@@ -72,7 +131,7 @@ public partial class DefenseDirector : Node
         }
 
         TowerArchetypeDefinition? archetype = Definition.Towers.FirstOrDefault(item => item.Id == archetypeId);
-        if (archetype is null || BuiltCount(archetypeId) >= archetype.MaximumCount)
+        if (archetype is null || IsTowerLocked(archetypeId) || BuiltCount(archetypeId) >= archetype.MaximumCount)
         {
             return false;
         }
@@ -84,8 +143,9 @@ public partial class DefenseDirector : Node
 
         TowerUnit tower = new();
         TowerContainerNode.AddChild(tower);
-        tower.Initialize(archetype, PlotFor(archetype));
+        tower.Initialize(archetype, PlotFor(archetype), RunControllerNode.Upgrades, RunControllerNode.Necromancer?.Guts ?? 0);
         tower.EnemySource = () => EnemyDirectorNode.ActiveEnemies;
+        tower.SpawnFriendlyAt = (id, position) => RunControllerNode.GetNode<FriendlyDirector>("World/FriendlyDirector").SpawnArchetypeAt(id, position);
         tower.Died += OnTowerDied;
         _towers.Add(tower);
         Changed?.Invoke();
@@ -107,7 +167,7 @@ public partial class DefenseDirector : Node
         Vector2 wallPoint = BattlefieldNode.WallAnchor.GlobalPosition;
         WallArcherUnit archer = new();
         TowerContainerNode.AddChild(archer);
-        archer.Initialize(new Vector2(wallPoint.X + 4f, 226f + (_archers.Count * 24f) % 300f));
+        archer.Initialize(new Vector2(wallPoint.X + 4f, 226f + (_archers.Count * 24f) % 300f), RunControllerNode.Upgrades);
         archer.EnemySource = () => EnemyDirectorNode.ActiveEnemies;
         _archers.Add(archer);
         Changed?.Invoke();

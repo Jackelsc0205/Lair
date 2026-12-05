@@ -16,6 +16,10 @@ public sealed class EnemyArchetypeDefinition
     public uint CollisionMask { get; set; }
     public float ArrivalTolerance { get; set; }
     public int MaximumHealth { get; set; }
+
+    // Health gained per point of Hardiness above the printed block:
+    // the angel's own rate, so Hardiness raises grow him honestly.
+    public int HealthPerHardiness { get; set; }
     public float MaximumActionPoints { get; set; }
     public int Shield { get; set; }
     public int DamageReduction { get; set; }

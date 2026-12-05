@@ -9,6 +9,10 @@ namespace Lair;
 
 public partial class EnemyDirector : Node
 {
+    // Heaven's side of the upgrade ledger, handed over by the run
+    // controller: angels spawn wearing what the player bought them.
+    public UpgradeTracker? Upgrades { get; set; }
+
     [Export(PropertyHint.File, "*.json")]
     private string CatalogPath = string.Empty;
 
@@ -282,7 +286,8 @@ public partial class EnemyDirector : Node
                     route.Id,
                     origin,
                     destination,
-                    entryWaypoint);
+                    entryWaypoint,
+                    Upgrades);
             }
             catch (Exception exception)
             {

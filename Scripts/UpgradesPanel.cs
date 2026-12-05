@@ -186,6 +186,7 @@ public partial class UpgradesPanel : PanelContainer
                 break;
             case "necromancer":
             case "undead":
+            case "heaven":
                 BuildCatalogEntries();
                 break;
             case "defenses" when _group == "Build":
@@ -236,6 +237,9 @@ public partial class UpgradesPanel : PanelContainer
         "defenses" => DefenseOwners.Contains(owner),
         "undead" => owner is not "necromancer" and not "carpenter" and not "workers" && !DefenseOwners.Contains(owner),
         "mine" => owner is "workers",
+        "heaven" => owner is "cultist" or "inquisitor" or "crusader" or "cherubicRam" or "seraphEngine" or
+            "seraphVanguard" or "virtueLightbow" or "dominionPriest" or "ophanim" or "throneArbiter" or
+            "archangel" or "court" or "god",
         _ => false
     };
 
@@ -246,17 +250,18 @@ public partial class UpgradesPanel : PanelContainer
             .Where(item => item.Tree == _group && OwnerInCategory(item.Owner, _category))
             .ToList();
 
-        if (_category == "undead" && entries.Count > 0)
+        if ((_category == "undead" || _category == "heaven") && entries.Count > 0 && _game.IsCreatureOwner(entries[0].Owner))
         {
             string owner = entries[0].Owner;
+            bool heaven = _category == "heaven";
             _entries.AddChild(new Label { Text = "BLIGHT raises — the ladder, per step:" });
             foreach (string blight in Blights)
             {
                 int current = _game.BlightValueOf(owner, blight);
-                (int bones, int souls) = tracker.BlightRaiseCost(current);
+                (int bones, int souls) = heaven ? tracker.AngelBlightRaiseCost(current) : tracker.BlightRaiseCost(current);
                 AddRow(
                     $"Raise {Capitalize(blight)} — now {current}",
-                    $"Cost: {bones} bones, {souls} souls",
+                    heaven ? $"Cost: {souls} souls" : $"Cost: {bones} bones, {souls} souls",
                     _game.Economy!.Bones >= bones && _game.Economy.Souls >= souls,
                     () => _game.BuyBlightRaise(owner, blight));
             }

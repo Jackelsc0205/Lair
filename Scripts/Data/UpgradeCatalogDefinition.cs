@@ -20,6 +20,9 @@ public sealed class UpgradeCatalogDefinition
     // raising one BLIGHT by one step, by the step being bought.
     public List<int> BlightLadderBones { get; set; } = [];
     public List<int> BlightLadderSouls { get; set; } = [];
+
+    // Heaven's BLIGHT ladder: souls only, a step cheaper (Rahl's law).
+    public List<int> AngelBlightLadderSouls { get; set; } = [];
 }
 
 public sealed class UpgradeDefinition

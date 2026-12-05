@@ -501,27 +501,37 @@ public partial class RunHud : Control
         float ap = necromancer.Caster.CurrentActionPoints;
         if (_soulBlastButton is not null)
         {
-            _soulBlastButton.Disabled = !running || necromancer.Mana < spells.SoulBlast.ManaCost || ap < spells.SoulBlast.ActionPointCost || !_runController.HasLivingEnemies;
+            bool unlocked = necromancer.SpellUnlocked("soulBlast");
+            _soulBlastButton.Text = unlocked ? $"Soul Blast · {spells.SoulBlast.ManaCost}" : "Soul Blast · locked";
+            _soulBlastButton.Disabled = !running || !unlocked || necromancer.Mana < spells.SoulBlast.ManaCost || ap < spells.SoulBlast.ActionPointCost || !_runController.HasLivingEnemies;
         }
 
         if (_boneWallButton is not null)
         {
-            _boneWallButton.Disabled = !running || necromancer.Mana < spells.BoneWall.ManaCost || ap < spells.BoneWall.ActionPointCost;
+            bool unlocked = necromancer.SpellUnlocked("boneWall");
+            _boneWallButton.Text = unlocked ? $"Bone Wall · {spells.BoneWall.ManaCost}" : "Bone Wall · locked";
+            _boneWallButton.Disabled = !running || !unlocked || necromancer.Mana < spells.BoneWall.ManaCost || ap < spells.BoneWall.ActionPointCost;
         }
 
         if (_undeadExplosionButton is not null)
         {
-            _undeadExplosionButton.Disabled = !running || necromancer.Mana < spells.UndeadExplosion.ManaCost || ap < spells.UndeadExplosion.ActionPointCost || !_runController.HasLivingFriendlies;
+            bool unlocked = necromancer.SpellUnlocked("undeadExplosion");
+            _undeadExplosionButton.Text = unlocked ? $"Undead Explosion · {spells.UndeadExplosion.ManaCost}" : "Undead Explosion · locked";
+            _undeadExplosionButton.Disabled = !running || !unlocked || necromancer.Mana < spells.UndeadExplosion.ManaCost || ap < spells.UndeadExplosion.ActionPointCost || !_runController.HasLivingFriendlies;
         }
 
         if (_graspsButton is not null)
         {
-            _graspsButton.Disabled = !running || necromancer.Mana < spells.GraspsOfTheAncient.ManaCost || ap < spells.GraspsOfTheAncient.ActionPointCost || !_runController.HasLivingEnemies;
+            bool unlocked = necromancer.SpellUnlocked("grasps");
+            _graspsButton.Text = unlocked ? $"Grasps · {spells.GraspsOfTheAncient.ManaCost}" : "Grasps · locked";
+            _graspsButton.Disabled = !running || !unlocked || necromancer.Mana < spells.GraspsOfTheAncient.ManaCost || ap < spells.GraspsOfTheAncient.ActionPointCost || !_runController.HasLivingEnemies;
         }
 
         if (_surgeButton is not null)
         {
-            _surgeButton.Disabled = !running || necromancer.Mana < spells.ReanimatedSurge.ManaCost || ap < spells.ReanimatedSurge.ActionPointCost || _runController.FallenCount == 0;
+            bool unlocked = necromancer.SpellUnlocked("reanimatedSurge");
+            _surgeButton.Text = unlocked ? $"Reanimated Surge · {spells.ReanimatedSurge.ManaCost}" : "Reanimated Surge · locked";
+            _surgeButton.Disabled = !running || !unlocked || necromancer.Mana < spells.ReanimatedSurge.ManaCost || ap < spells.ReanimatedSurge.ActionPointCost || _runController.FallenCount == 0;
         }
 
         if (_luckSurgeButton is not null)

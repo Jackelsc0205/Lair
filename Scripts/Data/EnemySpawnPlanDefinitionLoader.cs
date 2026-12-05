@@ -125,6 +125,21 @@ public static class EnemySpawnPlanDefinitionLoader
                 {
                     AddError(errors, sourcePath, $"{phasePath}.maxActive", "must be positive.");
                 }
+
+                EnemySpawnScheduleEntryDefinition[] phaseSequence = phase.Sequence ?? [];
+                for (int entryIndex = 0; entryIndex < phaseSequence.Length; entryIndex++)
+                {
+                    EnemySpawnScheduleEntryDefinition? entry = phaseSequence[entryIndex];
+                    string entryPath = $"{phasePath}.sequence[{entryIndex}]";
+                    if (entry is null)
+                    {
+                        AddError(errors, sourcePath, entryPath, "must not be null.");
+                        continue;
+                    }
+
+                    ValidateId(entry.ArchetypeId, sourcePath, $"{entryPath}.archetypeId", errors);
+                    ValidateId(entry.SourceId, sourcePath, $"{entryPath}.sourceId", errors);
+                }
             }
 
             EnemySpawnScheduleEntryDefinition[] sequence = schedule.Sequence ?? [];

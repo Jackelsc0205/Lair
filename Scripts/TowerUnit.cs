@@ -116,6 +116,12 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         }
 
         IReadOnlyList<EnemyUnit> enemies = EnemySource();
+        if (Archetype.Kind == "aura" && EffectiveAuraRadiusFeet != _drawnAuraRadius)
+        {
+            _drawnAuraRadius = EffectiveAuraRadiusFeet;
+            QueueRedraw();
+        }
+
         // Absolute Zero: enemies standing in the Obelisk's aura
         // regenerate 1 less AP — a steady bleed while they stay.
         if (Archetype.Id == "frostObelisk" && Special("absoluteZero"))
@@ -424,8 +430,23 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         return nearest;
     }
 
+    private float _drawnAuraRadius = -1f;
+
     public override void _Draw()
     {
+        // The auras are slightly visible (Rahl's ruling, 2026-12-04):
+        // a faint wash you can read the coverage from, Censer green,
+        // Obelisk ice.
+        if (Archetype?.Kind == "aura")
+        {
+            float auraPixels = WorldScale.FeetToPixels(EffectiveAuraRadiusFeet);
+            Color auraColor = Archetype.Id == "plagueCenser"
+                ? new Color(0.45f, 0.85f, 0.40f)
+                : new Color(0.55f, 0.80f, 1.0f);
+            DrawCircle(Vector2.Zero, auraPixels, new Color(auraColor, 0.07f));
+            DrawArc(Vector2.Zero, auraPixels, 0f, MathF.Tau, 48, new Color(auraColor, 0.28f), 2f);
+        }
+
         Color color = Archetype?.Id switch
         {
             "soulDart" => new Color(0.62f, 0.45f, 0.95f),

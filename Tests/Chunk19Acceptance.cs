@@ -101,6 +101,12 @@ public partial class Chunk19Acceptance : Node
                 "A deposit cycle must land bones in the Pile (Luck rolls make the exact count vary).");
 
             // --- The Acolyte: his own pool, his own casting. ---
+            // His spells unlock with HIS first purchases, like his
+            // master's: raise his Intellect to 6 and buy his first
+            // Undead Explosion entry before he rises.
+            Require(game.BuyBlightRaise("acolyte", "intellect"), "The Acolyte's Intellect raise must sell.");
+            Require(game.BuyUpgrade("acolyte.spell.undeadExplosion.manaCost"),
+                "The Acolyte's first Undead Explosion purchase (his Intellect 6) must sell.");
             FriendlyUnit acolyte = friendlyDirector.SpawnArchetype("acolyte")!;
             acolyte.Position = new Vector2(400f, 376f);
             acolyte.SetPhysicsProcess(false);
@@ -121,8 +127,8 @@ public partial class Chunk19Acceptance : Node
             Require(warrior.IsDead, "The Acolyte must blow the Warrior standing in the crowd.");
             Require(angelA.CurrentHealth == 40 && angelB.CurrentHealth == 40 && angelC.CurrentHealth == 40,
                 $"Each angel must take the Warrior's 20 through a failed save; they are at {angelA.CurrentHealth}/{angelB.CurrentHealth}/{angelC.CurrentHealth}.");
-            Require(acolyte.AcolyteMana == 90d,
-                $"The explosion must cost him 30 Mana; he has {acolyte.AcolyteMana}.");
+            Require(acolyte.AcolyteMana == 95d,
+                $"The explosion must cost him 25 Mana with his reduction bought; he has {acolyte.AcolyteMana}.");
 
             // --- Reanimation: the fallen beside him rise fresh. ---
             FriendlyUnit fallen = friendlyDirector.SpawnArchetype("warriorSkeleton")!;

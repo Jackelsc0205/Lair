@@ -246,23 +246,10 @@ public partial class Chunk15Acceptance : Node
 
     private static EnemyUnit SpawnAngel(EnemyDirector director)
     {
-        EnemyUnit? spawned = null;
-        void OnSpawned(EnemyUnit unit)
-        {
-            spawned = unit;
-            unit.SetPhysicsProcess(false);
-        }
-
-        director.EnemySpawned += OnSpawned;
-        int guard = 0;
-        while (spawned is null && guard++ < 40)
-        {
-            director._Process(1d);
-        }
-
-        director.EnemySpawned -= OnSpawned;
-        Require(spawned is not null, "Could not spawn a test angel.");
-        return spawned!;
+        EnemyUnit spawned = director.SpawnArchetype("basicAngel", "skyDescent")
+            ?? throw new InvalidOperationException("Could not spawn a test angel.");
+        spawned.SetPhysicsProcess(false);
+        return spawned;
     }
 
     private static void CollectControls(Node node, List<Button> buttons, List<Label> labels)

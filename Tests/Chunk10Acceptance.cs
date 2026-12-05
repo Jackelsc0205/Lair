@@ -197,21 +197,9 @@ public partial class Chunk10Acceptance : Node
 
     private async Task<EnemyUnit> SpawnAngel(EnemyDirector enemyDirector, Vector2 fightPosition)
     {
-        TaskCompletionSource<EnemyUnit> spawned = new();
-        void OnSpawned(EnemyUnit unit) => spawned.TrySetResult(unit);
-        enemyDirector.EnemySpawned += OnSpawned;
-        for (int attempt = 0; attempt < 12 && !spawned.Task.IsCompleted; attempt++)
-        {
-            enemyDirector._Process(1d);
-            if (!spawned.Task.IsCompleted)
-            {
-                await WaitFrames(1);
-            }
-        }
-
-        enemyDirector.EnemySpawned -= OnSpawned;
-        Require(spawned.Task.IsCompleted, "EnemyDirector did not spawn an angel for the fight.");
-        EnemyUnit angel = spawned.Task.Result;
+        await Task.CompletedTask;
+        EnemyUnit angel = enemyDirector.SpawnArchetype("basicAngel", "skyDescent")
+            ?? throw new InvalidOperationException("EnemyDirector did not spawn an angel for the fight.");
 
         angel.GlobalPosition = angel.EntryWaypoint!.Value;
         await WaitFrames(3);

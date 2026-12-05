@@ -50,7 +50,7 @@ public partial class Chunk16Acceptance : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        _ = _phase == 0 ? RunMainPhase() : RunRestartPhase();
+        _ = _phase == 0 ? RunRaisePhase() : _phase == 1 ? RunMainPhase() : RunRestartPhase();
     }
 
     public override void _Process(double delta)
@@ -58,6 +58,26 @@ public partial class Chunk16Acceptance : Node
         if (_finished && !_failed)
         {
             GetTree().Quit();
+        }
+    }
+
+    private async Task RunRaisePhase()
+    {
+        try
+        {
+            GameRunController game = await InstantiateGame();
+            // Spells unlock with their first tree purchase, and Soul
+            // Blast's cheapest first purchases sit at Intellect 6:
+            // raise him there in a prior life.
+            game.Economy!.CreditSoulsAndExperience(0, 20000);
+            Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 2 must sell.");
+            _phase = 1;
+            game.RestartRun();
+        }
+        catch (Exception exception)
+        {
+            Fail($"Unhandled exception: {exception}");
         }
     }
 
@@ -77,8 +97,8 @@ public partial class Chunk16Acceptance : Node
             game.GetNode<RatDirector>("World/RatDirector").SetProcess(false);
 
             // --- The catalog: the three Lesser trees and the Mana tree. ---
-            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 335,
-                $"The catalog must carry 335 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
+            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 358,
+                $"The catalog must carry 358 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
             Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 313,
                 "The BLIGHT raise ladder must match the Sheet (50, 125, 313...).");
 
@@ -156,10 +176,11 @@ public partial class Chunk16Acceptance : Node
                 "Last Throw (Brawn 10) must refuse the Spearguard's Brawn 3.");
 
             // --- The Mana tree: trait points, pool growth, kill returns. ---
-            economy.CreditSoulsAndExperience(0, 1000);
-            Require(economy.Level == 1 && economy.TraitPoints == 3,
-                $"Level 1 must grant 3 trait points; level {economy.Level}, points {economy.TraitPoints}.");
-            Require(game.BuyUpgrade("necro.deepMana"), "Deep Mana (Intellect 2; he has 4) must sell for 1 trait point.");
+            Require(economy.Level == 7 && economy.TraitPoints == 17,
+                $"The raise phase must leave level 7 with 17 trait points; level {economy.Level}, points {economy.TraitPoints}.");
+            Require(game.BuyUpgrade("spell.soulBlast.damage"),
+                "Soul Blast's first purchase (Intellect 6) must sell — it is the spell's unlock.");
+            Require(game.BuyUpgrade("necro.deepMana"), "Deep Mana (Intellect 2) must sell for 1 trait point.");
             Require(game.Necromancer!.MaximumMana == 40,
                 $"Deep Mana must grow the pool to 40; it is {game.Necromancer.MaximumMana}.");
             Require(game.BuyUpgrade("necro.manaRegen"),
@@ -176,7 +197,7 @@ public partial class Chunk16Acceptance : Node
                 $"Soul Blast must leave 10 of 40 Mana; he has {game.Necromancer.Mana}.");
             Require(game.BuyUpgrade("necro.manaOnKill"),
                 "Mana on Kill (requiring Deep Mana) must sell.");
-            Require(economy.TraitPoints == 0, "Three trait points must be spent.");
+            Require(economy.TraitPoints == 13, $"Five trait points must be spent (unlock + Mana tree + on-kill); {economy.TraitPoints} remain.");
             EnemyUnit second = enemyDirector.SpawnArchetype("basicAngel", "skyDescent")!;
             second.SetPhysicsProcess(false);
             second.TakeDamage(99999);
@@ -188,7 +209,7 @@ public partial class Chunk16Acceptance : Node
 
             // --- Permanence is proven by the restart phase. ---
             _soulsAtRestart = economy.Souls;
-            _phase = 1;
+            _phase = 2;
             game.RestartRun();
         }
         catch (Exception exception)
@@ -208,8 +229,8 @@ public partial class Chunk16Acceptance : Node
                 $"The bones must NOT carry over — the angels destroyed the Pile (bones {game.Economy.Bones}).");
             Require(game.Economy.Souls == _soulsAtRestart,
                 $"Souls DO carry over (had {_soulsAtRestart}, now {game.Economy.Souls}).");
-            Require(game.Economy.Level == 1,
-                $"What he learned must stay: level 1 persists (level is {game.Economy.Level}).");
+            Require(game.Economy.Level == 7,
+                $"What he learned must stay: level 7 persists (level is {game.Economy.Level}).");
             Require(game.Necromancer!.MaximumMana == 40,
                 $"The grown Mana pool must re-apply on the new run; it is {game.Necromancer.MaximumMana}.");
 

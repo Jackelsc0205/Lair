@@ -77,7 +77,7 @@ public partial class Chunk6Acceptance : Node
         await ValidatePhysicalCollision(director.Catalog!.Archetypes.Single(item => item.Id == "basicAngel"));
 
         game.EnterGameOver();
-        EnemyUnit gameOverProbe = director.ActiveEnemies.First(unit => unit.MovementState == EnemyMovementState.Descending);
+        EnemyUnit gameOverProbe = director.ActiveEnemies.First();
         gameOverProbe.SetPhysicsProcess(true);
         director.SetProcess(true);
         int frozenCount = director.ActiveEnemies.Count;
@@ -124,9 +124,12 @@ public partial class Chunk6Acceptance : Node
         EnemySpawnPlanDefinition plan = planResult.Plan!;
         BattlefieldDefinition battlefieldDefinition = battlefieldResult.Definition!;
         DerivedBattlefieldGeometry battlefieldGeometry = battlefieldResult.Geometry!;
-        Require(catalog.Archetypes.Length == 2 && catalog.Archetypes[0].Id == "basicAngel" &&
-                catalog.Archetypes[1].Id == "god",
-            "Committed catalog must contain the Basic Angel and God in Chunk 6.");
+        Require(catalog.Archetypes.Length == 13 &&
+                catalog.Archetypes.Any(archetype => archetype.Id == "basicAngel") &&
+                catalog.Archetypes.Any(archetype => archetype.Id == "god") &&
+                catalog.Archetypes.Any(archetype => archetype.Id == "cultist") &&
+                catalog.Archetypes.Any(archetype => archetype.Id == "archangel"),
+            "Committed catalog must contain the Basic Angel, God, and Heaven's roster in Chunk 6.");
         RequireClose(catalog.Archetypes[0].MovementSpeed, 90f, "Basic Angel movement speed changed.");
         RequireClose(catalog.Archetypes[0].BodyRadius, 12f, "Basic Angel body radius changed.");
         Require(catalog.Archetypes[0].MaximumHealth == 60, "Basic Angel maximum health changed.");
@@ -256,27 +259,18 @@ public partial class Chunk6Acceptance : Node
 
         Require(director.ActiveEnemies.Count == 24, "EnemyDirector did not stabilize at the configured cap of 24.");
         Require(spawnedEvents == 24, "EnemySpawned did not fire exactly once per enemy.");
-        Require(spawned.All(unit => unit.ArchetypeId == "basicAngel" && unit.SourceId == "skyDescent"),
-            "Production schedule spawned a non-Basic-Angel or non-descent enemy.");
+        Require(spawned.All(unit => unit.ArchetypeId == "cultist" && unit.SourceId == "easternApproach"),
+            "The opening phase of the progression must send Cultists marching in from the east.");
 
-        string[] expectedRoutes =
-        [
-            "lane01", "lane02", "lane03", "lane04",
-            "lane05", "lane06", "lane07", "lane08",
-            "lane09", "lane10", "lane11", "lane12"
-        ];
+        string[] expectedRoutes = ["north", "center", "south"];
         Require(spawned.Select((unit, index) => unit.RouteId == expectedRoutes[index % expectedRoutes.Length]).All(matches => matches),
-            "Descent route order was not lane01 through lane12, cycling.");
+            "The eastern approach must cycle its three march routes (north, center, south).");
         // Freeform: every angel makes for the point of the Wall nearest
         // where it came down — against the Wall plane, at its landing
         // height clamped to the Wall's span. Angels that come down beyond
         // the Wall's ends share the end points; their bodies sort out the
         // crowding, exactly like the horde.
-        float[] expectedDestinationY =
-        [
-            228f, 228f, 230.4f, 275.2f, 320f, 364.8f,
-            409.6f, 454.4f, 499.2f, 524f, 524f, 524f
-        ];
+        float[] expectedDestinationY = [228f, 376f, 524f];
         for (int index = 0; index < spawned.Count; index++)
         {
             RequireClose(spawned[index].Destination.X, 296f,
@@ -286,13 +280,10 @@ public partial class Chunk6Acceptance : Node
         }
 
         EnemyUnit arrivalProbe = spawned[0];
-        Require(arrivalProbe.MovementState == EnemyMovementState.Descending,
-            "Spawned enemy did not begin in the Descending state.");
-        Require(arrivalProbe.EntryWaypoint is not null, "Spawned enemy has no landing point.");
-        arrivalProbe.Position = arrivalProbe.EntryWaypoint!.Value;
-        arrivalProbe._PhysicsProcess(0.016d);
         Require(arrivalProbe.MovementState == EnemyMovementState.Traversing,
-            "Enemy did not land at its landing point.");
+            "A marching Cultist must begin Traversing (descent is the angels' arrival, tested below).");
+        // A marcher has no landing point to touch down on: he is
+        // already Traversing from the moment he steps on the field.
         arrivalProbe.Position = arrivalProbe.Destination;
         arrivalProbe._PhysicsProcess(0.016d);
         arrivalProbe._PhysicsProcess(0.016d);
@@ -301,7 +292,8 @@ public partial class Chunk6Acceptance : Node
         Require(arrivalEvents == 1, "Wall arrival event did not fire exactly once.");
 
         director._Process(100d);
-        Require(director.ActiveEnemies.Count == 24, "EnemyDirector exceeded maxActive after a large scaled delta.");
+        Require(director.ActiveEnemies.Count == 32,
+            "After 100 seconds the second progression phase rules: the cap is 32 and the director must not exceed it.");
         await WaitFrames(1);
     }
 

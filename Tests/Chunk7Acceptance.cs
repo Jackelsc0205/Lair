@@ -80,8 +80,8 @@ public partial class Chunk7Acceptance : Node
         attacks.WallAttackResolved += _ => attackEvents++;
 
         ScriptedDice dice = new();
-        Require(enemies.TrySpawnScheduledEnemy(), "Could not create the first attack probe.");
-        EnemyUnit first = enemies.ActiveEnemies.Single();
+        EnemyUnit first = enemies.SpawnArchetype("basicAngel", "skyDescent")
+            ?? throw new InvalidOperationException("Could not create the first attack probe.");
         first.SetPhysicsProcess(false);
         first.Combat.Dice = dice;
         first.Position = first.EntryWaypoint!.Value;
@@ -107,8 +107,8 @@ public partial class Chunk7Acceptance : Node
         Require(wall.CurrentIntegrity == 145, "Paused combat advanced attack cooldowns.");
         game.TogglePause();
 
-        Require(enemies.TrySpawnScheduledEnemy(), "Could not create the second attack probe.");
-        EnemyUnit second = enemies.ActiveEnemies.Last();
+        EnemyUnit second = enemies.SpawnArchetype("basicAngel", "skyDescent")
+            ?? throw new InvalidOperationException("Could not create the second attack probe.");
         second.SetPhysicsProcess(false);
         second.Combat.Dice = dice;
         second.Position = second.EntryWaypoint!.Value;

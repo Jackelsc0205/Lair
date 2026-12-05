@@ -97,6 +97,21 @@ public sealed class Necromancer
     private int SpellEffect(string spellId, string kind) =>
         _upgrades?.TotalEffectFor("necromancer", kind, spellId) ?? 0;
 
+    public static string SpellTreeName(string spellId) => spellId switch
+    {
+        "soulBlast" => "Soul Blast",
+        "boneWall" => "Bone Wall",
+        "undeadExplosion" => "Undead Explosion",
+        "grasps" => "Grasps of the Ancient",
+        "reanimatedSurge" => "Reanimated Surge",
+        _ => spellId
+    };
+
+    // A spell is his only once something in its tree has been bought
+    // (Rahl's ruling, 2026-12-04): the first purchase is the unlock.
+    public bool SpellUnlocked(string spellId) =>
+        _upgrades?.HasAnyPurchaseInTree("necromancer", SpellTreeName(spellId)) ?? false;
+
     private bool SpellSpecial(string detail) =>
         _upgrades?.HasSpecial("necromancer", detail) ?? false;
 
@@ -104,7 +119,7 @@ public sealed class Necromancer
     {
         SoulBlastDefinition spell = _definition.Spells.SoulBlast;
         EnemyUnit? target = NearestToWall(enemies);
-        if (target is null || !TrySpend(spell, "soulBlast"))
+        if (target is null || !SpellUnlocked("soulBlast") || !TrySpend(spell, "soulBlast"))
         {
             return false;
         }
@@ -129,7 +144,7 @@ public sealed class Necromancer
     public bool TryCastBoneWall(float holdLineX, IReadOnlyList<EnemyUnit> enemies)
     {
         BoneWallSpellDefinition spell = _definition.Spells.BoneWall;
-        if (_world is null || !TrySpend(spell, "boneWall"))
+        if (_world is null || !SpellUnlocked("boneWall") || !TrySpend(spell, "boneWall"))
         {
             return false;
         }
@@ -168,7 +183,7 @@ public sealed class Necromancer
             }
         }
 
-        if (best is null || bestCount == 0 || !TrySpend(spell, "undeadExplosion"))
+        if (best is null || bestCount == 0 || !SpellUnlocked("undeadExplosion") || !TrySpend(spell, "undeadExplosion"))
         {
             return false;
         }
@@ -220,7 +235,7 @@ public sealed class Necromancer
             .Where(enemy => !enemy.IsDead &&
                 enemy.GlobalPosition.DistanceTo(target.GlobalPosition) <= radius + (enemy.Archetype?.BodyRadius ?? 0f))
             .ToList();
-        if (affected.Count == 0 || !TrySpend(spell, "grasps"))
+        if (affected.Count == 0 || !SpellUnlocked("grasps") || !TrySpend(spell, "grasps"))
         {
             return false;
         }
@@ -274,7 +289,7 @@ public sealed class Necromancer
             }
         }
 
-        if (center is null || !TrySpend(spell, "reanimatedSurge"))
+        if (center is null || !SpellUnlocked("reanimatedSurge") || !TrySpend(spell, "reanimatedSurge"))
         {
             return false;
         }

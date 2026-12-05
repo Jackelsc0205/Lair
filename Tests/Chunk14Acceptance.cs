@@ -18,6 +18,7 @@ public partial class Chunk14Acceptance : Node
     private const string NecromancerDataPath = "res://Data/Necromancer/default_necromancer.json";
     private const string PassMarker = "CHUNK_14_ACCEPTANCE_PASS";
 
+    private static int _phase;
     private int _frames;
     private bool _finished;
 
@@ -103,15 +104,41 @@ public partial class Chunk14Acceptance : Node
         FriendlyDirector friendlyDirector = game.GetNode<FriendlyDirector>("World/FriendlyDirector");
         ProductionDirector production = game.GetNode<ProductionDirector>("World/ProductionDirector");
 
-        // His block, as drafted under the creation rule.
-        Require(necromancer.Brawn == 1 && necromancer.Luck == 2 && necromancer.Intellect == 4 &&
-                necromancer.Guts == 0 && necromancer.Hardiness == 3 && necromancer.Tact == 0 && necromancer.Speed == 2,
-            "The Necromancer's starting BLIGHTs are not the drafted spread.");
-        Require(necromancer.MaximumActionPoints == 12, "His AP must be 10 + Speed (12).");
-        Require(necromancer.Mana == 30 && necromancer.MaximumMana == 30, "His Mana must start at 30, filled once.");
-        Require(necromancer.LuckSurgesRemaining == 2, "His Luck Surge pool must equal his Luck (2).");
-        Require(game.Economy is not null && game.Economy.Luck == 2,
-            "The economy must roll on his real Luck (2), not the old placeholder.");
+        if (_phase == 0)
+        {
+            // His block, as drafted under the creation rule.
+            Require(necromancer.Brawn == 1 && necromancer.Luck == 2 && necromancer.Intellect == 4 &&
+                    necromancer.Guts == 0 && necromancer.Hardiness == 3 && necromancer.Tact == 0 && necromancer.Speed == 2,
+                "The Necromancer's starting BLIGHTs are not the drafted spread.");
+            Require(necromancer.MaximumActionPoints == 12, "His AP must be 10 + Speed (12).");
+            Require(necromancer.Mana == 30 && necromancer.MaximumMana == 30, "His Mana must start at 30, filled once.");
+            Require(necromancer.LuckSurgesRemaining == 2, "His Luck Surge pool must equal his Luck (2).");
+            Require(game.Economy is not null && game.Economy.Luck == 2,
+                "The economy must roll on his real Luck (2), not the old placeholder.");
+
+            // Spells unlock with their first tree purchase now, and
+            // the cheapest first purchases sit at Intellect 6-7: raise
+            // him there and restart into the casting phase.
+            game.Economy!.CreditSoulsAndExperience(0, 20000);
+            Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 3 must sell.");
+            _phase = 1;
+            game.RestartRun();
+            return;
+        }
+
+        Require(necromancer.Intellect == 7,
+            $"His Intellect must be 7 in the casting phase; it is {necromancer.Intellect}.");
+        // The first purchase in each spell's tree is its unlock.
+        foreach (string unlock in new[]
+        {
+            "spell.soulBlast.manaCost", "spell.boneWall.manaCost", "spell.undeadExplosion.manaCost",
+            "spell.grasps.manaCost", "spell.reanimatedSurge.manaCost"
+        })
+        {
+            Require(game.BuyUpgrade(unlock), $"The spell unlock {unlock} must sell.");
+        }
 
         // Freeze the world so every die roll below is his alone.
         game.SetProcess(false);
@@ -132,9 +159,13 @@ public partial class Chunk14Acceptance : Node
         first.Position = new Vector2(500f, 376f);
         dice.Script(6, 6, 6, 6, 6, 1, 1);
         Require(game.CastSoulBlast(), "Soul Blast refused a legal cast.");
-        Require(first.CurrentHealth == 26,
-            $"Soul Blast must deal 5d12 (30) + Intellect 4 = 34 on a failed save; the angel is at {first.CurrentHealth}.");
-        Require(necromancer.Mana == 10, $"Soul Blast must cost 20 Mana; he has {necromancer.Mana}.");
+        Require(first.CurrentHealth == 23,
+            $"Soul Blast must deal 5d12 (30) + Intellect 7 = 37 on a failed save; the angel is at {first.CurrentHealth}.");
+        Require(necromancer.Mana == 15, $"Soul Blast must cost 15 Mana with its reduction bought; he has {necromancer.Mana}.");
+        necromancer.Process(2d, enemyDirector.ActiveEnemies);
+        dice.Script(6, 6, 6, 6, 6, 1, 1);
+        Require(game.CastSoulBlast(), "The second Soul Blast must cast at exactly 15 Mana.");
+        Require(necromancer.Mana == 0, "The second cast must empty the pool.");
         Require(!game.CastSoulBlast(), "Soul Blast must refuse when Mana cannot pay.");
 
         // --- Luck Surge: every living creature's next attack. ---
@@ -145,13 +176,14 @@ public partial class Chunk14Acceptance : Node
 
         // --- Bone Wall: 50 x Intellect health, standing on the road. ---
         necromancer.RestoreMana(30);
+        necromancer.Process(2d, enemyDirector.ActiveEnemies);
         Require(game.CastBoneWall(), "Bone Wall refused a legal cast.");
         Require(necromancer.BoneWalls.Count == 1, "Bone Wall did not raise a wall.");
         BoneWallUnit wall = necromancer.BoneWalls[0];
-        Require(wall.MaximumHealth == 200, $"Bone Wall health must be 50 x Intellect 4 = 200; it is {wall.MaximumHealth}.");
+        Require(wall.MaximumHealth == 350, $"Bone Wall health must be 50 x Intellect 7 = 350; it is {wall.MaximumHealth}.");
         Require(wall.IsInGroup("friendly_units"), "The Bone Wall must stand where angels will fight it.");
         wall.ApplyDamage(50);
-        Require(wall.CurrentHealth == 150, "The Bone Wall did not take damage like a wall.");
+        Require(wall.CurrentHealth == 300, "The Bone Wall did not take damage like a wall.");
 
         // --- Undead Explosion: the warrior's current Health, as damage. ---
         EnemyUnit second = SpawnAngel(enemyDirector);
@@ -177,8 +209,8 @@ public partial class Chunk14Acceptance : Node
         RequireClose(second.Combat.CurrentActionPoints, 9f, "A failed Grasp save must cost the angel 3 AP.");
         dice.Script(6);
         necromancer.Process(1d, enemyDirector.ActiveEnemies);
-        Require(second.CurrentHealth == 30,
-            $"One Grasp tick must deal 1d12 (6) + Intellect 4 = 10; the angel is at {second.CurrentHealth}.");
+        Require(second.CurrentHealth == 27,
+            $"One Grasp tick must deal 1d12 (6) + Intellect 7 = 13; the angel is at {second.CurrentHealth}.");
 
         // Burn the Grasp out (its remaining ticks finish the angel),
         // then let his AP breathe before the Surge.
@@ -229,23 +261,11 @@ public partial class Chunk14Acceptance : Node
     private static EnemyUnit SpawnAngel(EnemyDirector director)
     {
         int before = director.ActiveEnemies.Count;
-        EnemyUnit? spawned = null;
-        void OnSpawned(EnemyUnit unit)
-        {
-            spawned = unit;
-            unit.SetPhysicsProcess(false);
-        }
-
-        director.EnemySpawned += OnSpawned;
-        int guard = 0;
-        while (spawned is null && guard++ < 40)
-        {
-            director._Process(1d);
-        }
-
-        director.EnemySpawned -= OnSpawned;
-        Require(spawned is not null && director.ActiveEnemies.Count == before + 1, "Could not spawn a test angel.");
-        return spawned!;
+        EnemyUnit spawned = director.SpawnArchetype("basicAngel", "skyDescent")
+            ?? throw new InvalidOperationException("Could not spawn a test angel.");
+        spawned.SetPhysicsProcess(false);
+        Require(director.ActiveEnemies.Count == before + 1, "Could not spawn a test angel.");
+        return spawned;
     }
 
     private async Task WaitFrames(int count)

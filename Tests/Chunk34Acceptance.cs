@@ -22,6 +22,16 @@ namespace Lair.Tests;
 // up and down, never left to right — the Warrior's block page
 // used to spill past the right edge, PASSIVES clipped, with a
 // horizontal scrollbar along the bottom.
+//
+// Round 8 (same day) reorganized the panel by Rahl's law, and
+// the walk grew teeth for it: every unlock in the catalog is
+// bought ONCE; the Necromancer's main page is the unlock
+// board, its unlocks sectioned by what they open; trait
+// points are spent on his tab and nowhere else; the Undead
+// tab marches by raise line — Greater, Acolyte, Beasts,
+// Lesser, Rat — each line's page leading with its Horde and
+// the creatures it raises; and God has no page at all until
+// the Court's Seventh Seat is bought.
 public partial class Chunk34Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
@@ -68,7 +78,20 @@ public partial class Chunk34Acceptance : Node
             await Frames(2);
             Rect2 panelRect = panel.GetGlobalRect();
 
-            // --- Heaven first: the tab that rendered empty. ---
+            // --- (a) Unlocks are bought once and done. Rahl's
+            // save held FIVE Unlock Archers: the raise unlocks
+            // carried no real max. Every unlock-style entry in
+            // the catalog — raise, tower, miner — caps at one. ---
+            List<string> unlockEffects = ["unlockRaise", "unlockTower", "unlockMiner"];
+            List<Data.UpgradeDefinition> unlocks = game.UpgradeCatalog!.Upgrades
+                .Where(item => unlockEffects.Contains(item.Effect)).ToList();
+            Require(unlocks.Count >= 16, $"The catalog carries its unlocks; read {unlocks.Count}.");
+            Require(unlocks.All(item => item.MaxPurchases == 1),
+                "Every unlock is buy-once: " + string.Join(", ",
+                    unlocks.Where(item => item.MaxPurchases != 1).Select(item => item.Id)));
+
+            // --- Heaven before the Court: no God. His page does
+            // not exist until the Seventh Seat is bought. ---
             ClickTab(panel, "Heaven");
             await Frames(2);
             Require(PageHasContent(panel),
@@ -76,18 +99,67 @@ public partial class Chunk34Acceptance : Node
             Require(PageButtons(panel).Any(button => button.Text.StartsWith("B\n")),
                 "The Cultist's page is his stat block: the Brawn box is there.");
             List<string> heavenGroups = ChipTexts(panel);
-            Require(heavenGroups.Count >= 13,
-                $"Heaven shows its angels' trees; read {heavenGroups.Count} groups.");
-            Require(heavenGroups[0] == "Cultist" && heavenGroups[^1] == "God",
-                "Heaven marches in power order: Cultist first, God last.");
+            Require(heavenGroups.Count == 12,
+                $"Before the Court completes, Heaven shows 12 groups; read {heavenGroups.Count}.");
+            Require(heavenGroups[0] == "Cultist" && heavenGroups[^1] == "God's Court",
+                "Heaven marches in power order: Cultist first, the Court last — God not yet.");
+            Require(!heavenGroups.Contains("God"),
+                "God is hidden until the Court stands complete.");
+
+            // --- (b) The board: his main page carries every
+            // unlock, sectioned by what it opens. ---
+            ClickTab(panel, "Necromancer");
+            await Frames(2);
+            List<string> boardLabels = PageLabelTexts(panel);
+            foreach (string expected in new[]
+            {
+                "New Undead", "New Towers", "New Workers",
+                "Unlock Archer", "Raise Skeletal Beast", "Unlock Soul Dart", "Unlock Skeletal Golem Miner"
+            })
+            {
+                Require(boardLabels.Contains(expected),
+                    $"The board lists '{expected}' on the Necromancer's main page.");
+            }
+
+            // --- (e) The Undead tab marches by raise line,
+            // strongest to weakest, the Rat last. ---
+            ClickTab(panel, "Undead");
+            await Frames(2);
+            Require(ChipTexts(panel).SequenceEqual(new[]
+                {
+                    "Greater Skeletons", "Acolyte", "Skeletal Beasts", "Lesser Skeletons", "Scavenger Rat"
+                }),
+                "The Undead tab is organized by raise line: " + string.Join(", ", ChipTexts(panel)));
+
+            // A locked creature's page says where its door is.
+            ClickChip(panel, "Greater Skeletons");
+            await Frames(2);
+            ClickPageButton(panel, "Dread Knight");
+            await Frames(2);
+            Require(PageLabelTexts(panel).Contains("Locked — unlock him on the Necromancer's page."),
+                "The Dread Knight waits locked, and his page says where to unlock him.");
+
+            // --- Buying the Archer's unlock: once, and only
+            // once. The second buy must refuse. ---
+            game.Economy!.DebugGrant(0, 0, 100000);
+            Require(game.BuyUpgrade("necro.unlockArcher"), "The board's Unlock Archer buys.");
+            Require(!game.BuyUpgrade("necro.unlockArcher"),
+                "Unlock Archer refuses a second buy — bought once, it is done.");
 
             // --- The full walk: every tab, every group, a page
-            // for each — and every chip inside the panel, where
-            // a finger can reach it. ---
+            // for each — every chip inside the panel, every page
+            // within the width law, and (c) not one trait-point
+            // row outside the Necromancer's tab. ---
             (string Tab, int MinGroups)[] walk =
             [
-                ("Necromancer", 12), ("Undead", 19), ("Defenses", 8), ("The Mine", 4), ("Heaven", 13)
+                ("Necromancer", 5), ("Undead", 5), ("Defenses", 8), ("The Mine", 4), ("Heaven", 12)
             ];
+            Dictionary<string, string[]> lineCreatures = new()
+            {
+                ["Greater Skeletons"] = ["Dread Knight", "Bone Golem", "Banshee"],
+                ["Skeletal Beasts"] = ["Bear", "Crow", "War Hound"],
+                ["Lesser Skeletons"] = ["Spearguard Skeleton", "Archer Skeleton", "Warrior Skeleton"]
+            };
             foreach ((string tab, int minGroups) in walk)
             {
                 ClickTab(panel, tab);
@@ -105,24 +177,67 @@ public partial class Chunk34Acceptance : Node
                 {
                     ClickChip(panel, group);
                     await Frames(2);
-                    Require(PageHasContent(panel),
-                        $"{tab} → {group}: the page renders content.");
+                    if (tab == "Undead" && group == "Acolyte")
+                    {
+                        // His page is his block — or, while he is
+                        // still locked, the note that says where
+                        // his door is. Either is a rendered page.
+                        Require(PageButtons(panel).Count >= 1 ||
+                                PageLabelTexts(panel).Contains("Locked — unlock him on the Necromancer's page."),
+                            "Undead → Acolyte: the page renders content.");
+                    }
+                    else
+                    {
+                        Require(PageHasContent(panel),
+                            $"{tab} → {group}: the page renders content.");
+                    }
+
                     RequireNoHorizontalOverflow(panel, $"{tab} → {group}");
+                    if (tab != "Necromancer")
+                    {
+                        RequireNoTraitPointRows(panel, $"{tab} → {group}");
+                    }
+
+                    // The Undead's line pages nest: every creature
+                    // the line raises opens its own page in place.
+                    if (tab == "Undead" && lineCreatures.TryGetValue(group, out string[]? creatures))
+                    {
+                        foreach (string creature in creatures)
+                        {
+                            ClickPageButton(panel, creature);
+                            await Frames(2);
+                            Require(PageHasContent(panel),
+                                $"Undead → {group} → {creature}: the creature's page renders.");
+                            RequireNoHorizontalOverflow(panel, $"Undead → {group} → {creature}");
+                            RequireNoTraitPointRows(panel, $"Undead → {group} → {creature}");
+                            ClickChip(panel, group);
+                            await Frames(2);
+                        }
+                    }
                 }
             }
 
-            // --- The two pages Rahl named, explicitly. ---
+            // --- The pages Rahl named, explicitly. ---
             ClickTab(panel, "Necromancer");
             await Frames(2);
             Require(ChipTexts(panel).Contains("Mana"), "The Necromancer's Mana tree is on his tab.");
             ClickChip(panel, "Mana");
             await Frames(2);
             Require(PageHasContent(panel), "The Mana page renders his mana upgrades.");
+            Require(ChipTexts(panel).Contains("Spells"), "His spells share one chip of their own.");
+            ClickChip(panel, "Spells");
+            await Frames(2);
+            Require(PageLabelTexts(panel).Contains("Soul Blast") &&
+                    PageLabelTexts(panel).Contains("Reanimated Surge"),
+                "The Spells page carries all five spell trees.");
 
+            // The Archer, unlocked on the board above, opens as
+            // his stat block from the Lesser line's page.
             ClickTab(panel, "Undead");
             await Frames(2);
-            Require(ChipTexts(panel).Contains("Archer Skeleton"), "The Archer has a page of his own.");
-            ClickChip(panel, "Archer Skeleton");
+            ClickChip(panel, "Lesser Skeletons");
+            await Frames(2);
+            ClickPageButton(panel, "Archer Skeleton");
             await Frames(2);
             Require(PageButtons(panel).Any(button => button.Text.StartsWith("B\n")),
                 "The Archer's page is his stat block, not just the Warrior's.");
@@ -132,13 +247,31 @@ public partial class Chunk34Acceptance : Node
             // the panel — PASSIVES clipped at the right edge, a
             // horizontal scrollbar along the bottom. His ruling:
             // up and down is fine, never left to right.
-            ClickChip(panel, "Warrior Skeleton");
+            ClickChip(panel, "Lesser Skeletons");
             await Frames(2);
-            RequireNoHorizontalOverflow(panel, "Undead → Warrior Skeleton");
+            ClickPageButton(panel, "Warrior Skeleton");
+            await Frames(2);
+            RequireNoHorizontalOverflow(panel, "Undead → Lesser Skeletons → Warrior Skeleton");
 
-            // Heaven's angels no longer spill into the Undead.
-            Require(!ChipTexts(panel).Contains("Cultist"),
-                "The Undead tab holds the dead, not Heaven's host.");
+            // --- (d) The Court completes: God appears. ---
+            game.Economy!.DebugGrant(0, 200000, 0);
+            foreach (string seat in new[]
+            {
+                "court.secondSeat", "court.thirdSeat", "court.fourthSeat",
+                "court.fifthSeat", "court.sixthSeat", "court.seventhSeat"
+            })
+            {
+                Require(game.BuyUpgrade(seat), $"The Court's seat buys: {seat}.");
+            }
+
+            ClickTab(panel, "Heaven");
+            await Frames(2);
+            List<string> revealed = ChipTexts(panel);
+            Require(revealed.Count == 13 && revealed[^1] == "God",
+                "With the Seventh Seat bought, God takes his place at Heaven's end.");
+            ClickChip(panel, "God");
+            await Frames(2);
+            Require(PageHasContent(panel), "God's page renders once it exists.");
 
             GD.Print(PassMarker);
             _finished = true;
@@ -183,6 +316,17 @@ public partial class Chunk34Acceptance : Node
         hit.EmitSignal(Button.SignalName.Pressed);
     }
 
+    private static void ClickPageButton(UpgradesPanel panel, string text)
+    {
+        Button? hit = PageButtons(panel).FirstOrDefault(button => button.Text == text);
+        if (hit is null)
+        {
+            throw new InvalidOperationException($"No page button reading '{text}'.");
+        }
+
+        hit.EmitSignal(Button.SignalName.Pressed);
+    }
+
     // The entries scroll is the panel's wide scroll (its only
     // one, now the rail is gone).
     private static ScrollContainer EntriesScroll(UpgradesPanel panel)
@@ -204,12 +348,32 @@ public partial class Chunk34Acceptance : Node
         return buttons.Where(button => !button.IsQueuedForDeletion()).ToList();
     }
 
+    private static List<string> PageLabelTexts(UpgradesPanel panel)
+    {
+        List<Label> labels = [];
+        CollectLabels(EntriesScroll(panel), labels);
+        return labels.Where(label => !label.IsQueuedForDeletion())
+            .Select(label => label.Text).ToList();
+    }
+
     private static bool PageHasContent(UpgradesPanel panel)
     {
         List<Label> labels = [];
         CollectLabels(EntriesScroll(panel), labels);
         return PageButtons(panel).Count >= 1 &&
             labels.Any(label => !string.IsNullOrWhiteSpace(label.Text));
+    }
+
+    // Rahl's trait-point law (round 8): his tab is the only
+    // place trait points are spent. A page outside it must not
+    // carry a single row priced in trait points.
+    private static void RequireNoTraitPointRows(UpgradesPanel panel, string context)
+    {
+        foreach (string text in PageLabelTexts(panel))
+        {
+            Require(!text.Contains("trait point", StringComparison.OrdinalIgnoreCase),
+                $"{context}: a row priced in trait points sits outside the Necromancer's tab: '{text}'.");
+        }
     }
 
     // Rahl's ruling (2026-12-05): the panel scrolls up and

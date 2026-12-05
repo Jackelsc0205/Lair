@@ -13,6 +13,15 @@ namespace Lair;
 // creature under them, and a buy row for every entry with its gate,
 // its cost, and how many are owned. The main screen keeps only the
 // fight.
+//
+// The organization is Rahl's law (playtest round 8, 2026-12-05): the
+// Necromancer's main page is the UNLOCK BOARD — every unlock in the
+// game is bought there, sectioned by what it opens (New Undead, New
+// Towers, New Workers) — and nowhere else; unlocks are bought once
+// and done; trait points are spent only on his tab; the Undead tab
+// is organized by raise line, strongest first, each line's page
+// leading with its Horde and the creatures it raises; and Heaven's
+// God stays hidden until the Court stands complete.
 public partial class UpgradesPanel : PanelContainer
 {
     private static readonly string[] Blights =
@@ -28,6 +37,13 @@ public partial class UpgradesPanel : PanelContainer
     private Label _resources = null!;
     private string _category = "necromancer";
     private string _group = string.Empty;
+
+    // The Undead tab's pages nest one level: a raise line's page
+    // lists its Horde and the creatures it raises, and tapping a
+    // creature opens that creature's own block page in place.
+    // This is the creature whose page is open ("" = the line's
+    // own page).
+    private string _subPage = string.Empty;
     private bool _wasPaused;
 
     public void Bind(GameRunController game)
@@ -161,6 +177,7 @@ public partial class UpgradesPanel : PanelContainer
             {
                 _category = captured;
                 _group = string.Empty;
+                _subPage = string.Empty;
                 Refresh();
             };
             _categoryTabs[id] = button;
@@ -229,7 +246,7 @@ public partial class UpgradesPanel : PanelContainer
         // NOT snap back to the top when it does (Rahl's rule,
         // written on his drawing: "scrolling down doesn't snap
         // back when you pick something"). Same page, same scroll.
-        string pageKey = _category + "|" + _group;
+        string pageKey = _category + "|" + _group + "|" + _subPage;
         int savedScroll = pageKey == _pageKey ? _scroll.ScrollVertical : 0;
         _pageKey = pageKey;
 
@@ -253,6 +270,7 @@ public partial class UpgradesPanel : PanelContainer
             button.Pressed += () =>
             {
                 _group = captured;
+                _subPage = string.Empty;
                 Refresh();
             };
             _groups.AddChild(button);
@@ -268,7 +286,12 @@ public partial class UpgradesPanel : PanelContainer
             case "necromancer" when _group == "His BLIGHTs":
                 BuildNecromancerBlock();
                 break;
+            case "necromancer" when _group == "Spells":
+                BuildSpellPage();
+                break;
             case "undead":
+                BuildUndeadPage();
+                break;
             case "heaven":
                 BuildCreatureOrCatalog();
                 break;
@@ -314,10 +337,8 @@ public partial class UpgradesPanel : PanelContainer
 
         return category switch
         {
-            "necromancer" => new List<string> { "His BLIGHTs" }.Concat(_game.UpgradeCatalog.Upgrades
-                .Where(item => OwnerInCategory(item.Owner, "necromancer")).Select(item => item.Tree).Distinct()).ToList(),
-            "undead" => _game.UpgradeCatalog.Upgrades
-                .Where(item => OwnerInCategory(item.Owner, "undead")).Select(item => item.Tree).Distinct().ToList(),
+            "necromancer" => NecromancerGroups(),
+            "undead" => new List<string>(UndeadGroups),
             "defenses" => new List<string> { "Build" }.Concat(_game.UpgradeCatalog.Upgrades
                 .Where(item => OwnerInCategory(item.Owner, "defenses")).Select(item => item.Tree).Distinct()).ToList(),
             "mine" => new List<string> { "Miners" }.Concat(_game.UpgradeCatalog.Upgrades
@@ -326,6 +347,60 @@ public partial class UpgradesPanel : PanelContainer
             _ => []
         };
     }
+
+    // His chips: the board first, then everything a trait point
+    // can buy — his Mana, his spells under one Spells chip, the
+    // Acolyte line, and the Carpenter background. The raise-line
+    // trees that used to sit here held only unlocks; those live
+    // on the board now, and the lines themselves moved to the
+    // Undead tab where the dead they raise are.
+    private List<string> NecromancerGroups()
+    {
+        List<UpgradeDefinition> his = _game!.UpgradeCatalog!.Upgrades
+            .Where(item => OwnerInCategory(item.Owner, "necromancer") && !IsUnlockEntry(item))
+            .ToList();
+        List<string> groups = ["His BLIGHTs"];
+        if (his.Any(item => item.Tree == "Mana"))
+        {
+            groups.Add("Mana");
+        }
+
+        if (his.Any(item => SpellTrees.Contains(item.Tree)))
+        {
+            groups.Add("Spells");
+        }
+
+        groups.AddRange(his.Select(item => item.Tree).Distinct()
+            .Where(tree => tree != "Mana" && !SpellTrees.Contains(tree)));
+        return groups;
+    }
+
+    // The five spell trees, in the order the book teaches them.
+    // His spells share one chip — a player looking to upgrade a
+    // spell should find them all in one place.
+    private static readonly string[] SpellTrees =
+        ["Soul Blast", "Bone Wall", "Undead Explosion", "Grasps of the Ancient", "Reanimated Surge"];
+
+    // The Undead tab is organized by raise line, strongest to
+    // weakest, the Acolyte standing on his own between the
+    // Greater line and the Beasts, the Rat last — he was never
+    // raised at all; he simply arrives.
+    private static readonly string[] UndeadGroups =
+        ["Greater Skeletons", "Acolyte", "Skeletal Beasts", "Lesser Skeletons", "Scavenger Rat"];
+
+    // Each raise line: the Horde whose upgrades lead the line's
+    // page, and the creatures the line raises, strongest first.
+    private static readonly Dictionary<string, (string HordeOwner, string[] Creatures)> RaiseLines = new()
+    {
+        ["Greater Skeletons"] = ("horde:greater", ["dreadKnight", "boneGolem", "banshee"]),
+        ["Skeletal Beasts"] = ("horde:beast", ["bear", "crow", "warHound"]),
+        ["Lesser Skeletons"] = ("horde:lesser", ["spearguardSkeleton", "archerSkeleton", "warriorSkeleton"])
+    };
+
+    // An unlock is bought on the Necromancer's board and nowhere
+    // else — the entries whose whole job is opening a door.
+    private static bool IsUnlockEntry(UpgradeDefinition entry) =>
+        entry.Effect is "unlockRaise" or "unlockTower" or "unlockMiner";
 
     // Heaven's owners, weakest to strongest — the same order
     // the debug list marches in. God's Court stands between the
@@ -337,17 +412,25 @@ public partial class UpgradesPanel : PanelContainer
     // Heaven's groups are its angels' own trees, in power
     // order. (This case used to fall through to a single group
     // named "Heaven" — a tree no catalog entry carries — so
-    // the whole tab rendered empty.)
-    private List<string> HeavenGroups() => _game!.UpgradeCatalog!.Upgrades
-        .Where(item => OwnerInCategory(item.Owner, "heaven"))
-        .GroupBy(item => item.Tree)
-        .OrderBy(group =>
-        {
-            int rank = Array.IndexOf(HeavenOwners, group.First().Owner);
-            return rank < 0 ? int.MaxValue : rank;
-        })
-        .Select(group => group.Key)
-        .ToList();
+    // the whole tab rendered empty.) God himself stays hidden
+    // until the Court stands complete — the Seventh Seat
+    // bought — and only then does his page appear (Rahl's
+    // ruling, playtest round 8).
+    private List<string> HeavenGroups()
+    {
+        bool godRevealed = _game!.Upgrades!.CountOf("court.seventhSeat") > 0;
+        return _game!.UpgradeCatalog!.Upgrades
+            .Where(item => OwnerInCategory(item.Owner, "heaven"))
+            .Where(item => godRevealed || item.Owner != "god")
+            .GroupBy(item => item.Tree)
+            .OrderBy(group =>
+            {
+                int rank = Array.IndexOf(HeavenOwners, group.First().Owner);
+                return rank < 0 ? int.MaxValue : rank;
+            })
+            .Select(group => group.Key)
+            .ToList();
+    }
 
     private static readonly string[] DefenseOwners =
         ["soulDart", "plagueCenser", "frostObelisk", "boneCatapult", "boneBallista", "wall", "wallArchers"];
@@ -363,8 +446,12 @@ public partial class UpgradesPanel : PanelContainer
         _ => false
     };
 
+    // A page's entries: its tree's, in its category — and never
+    // an unlock. Unlocks have one home, the Necromancer's board;
+    // a creature's or tower's own page carries its upgrades, not
+    // its door.
     private List<UpgradeDefinition> GroupEntries() => _game!.UpgradeCatalog!.Upgrades
-        .Where(item => item.Tree == _group && OwnerInCategory(item.Owner, _category))
+        .Where(item => item.Tree == _group && OwnerInCategory(item.Owner, _category) && !IsUnlockEntry(item))
         .ToList();
 
     private void BuildCatalogEntries()
@@ -414,7 +501,12 @@ public partial class UpgradesPanel : PanelContainer
         detail.Add(traitPoints > 0
             ? $"Cost: {traitPoints} trait point{(traitPoints == 1 ? "" : "s")}"
             : $"Cost: {bones} bones, {souls} souls");
-        detail.Add(upgrade.MaxPurchases >= 999 ? $"Owned: {owned}" : $"Owned: {owned}/{upgrade.MaxPurchases}");
+        // A save written before unlocks had a real max can hold
+        // more copies than the max allows (Rahl's holds five
+        // Archer unlocks). The count reads capped — owned 1/1 —
+        // and buying refuses on its own: the door is open.
+        int shownOwned = upgrade.MaxPurchases >= 999 ? owned : Math.Min(owned, upgrade.MaxPurchases);
+        detail.Add(upgrade.MaxPurchases >= 999 ? $"Owned: {owned}" : $"Owned: {shownOwned}/{upgrade.MaxPurchases}");
 
         bool canBuy = _game.BuyUpgradePreview(upgrade, out string reason);
         if (!canBuy && !string.IsNullOrEmpty(reason))
@@ -613,6 +705,208 @@ public partial class UpgradesPanel : PanelContainer
             Text = "Raises land the moment you buy them — and they carry over to the next run.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
+
+        BuildUnlockBoard();
+    }
+
+    // The board's sections, in the order they are read: what
+    // kind of door each unlock opens. (There is no "New Spells"
+    // section: a spell has no root to buy — it is his the first
+    // time anything in its tree is bought, and its tree lives
+    // under the Spells chip.)
+    private static readonly (string Header, string Effect, string[] IdOrder)[] UnlockSections =
+    [
+        ("New Undead", "unlockRaise",
+            ["necro.unlockArcher", "necro.unlockSpearguard", "necro.raiseBeast", "necro.unlockCrow",
+             "necro.unlockBear", "necro.raiseGreater", "necro.unlockGolem", "necro.unlockDreadKnight",
+             "necro.raiseAcolyte"]),
+        ("New Towers", "unlockTower",
+            ["soulDart.unlock", "plagueCenser.unlock", "frostObelisk.unlock", "boneCatapult.unlock",
+             "boneBallista.unlock"]),
+        ("New Workers", "unlockMiner",
+            ["workers.golemMiner.unlock", "workers.mageMiner.unlock"])
+    ];
+
+    // THE UNLOCK BOARD (Rahl's ruling, playtest round 8): every
+    // unlock in the game is bought HERE, on his main page, under
+    // a plain header naming what it opens — and nowhere else.
+    // An unlock is bought once and done.
+    private void BuildUnlockBoard()
+    {
+        foreach ((string header, string effect, string[] idOrder) in UnlockSections)
+        {
+            List<UpgradeDefinition> section = _game!.UpgradeCatalog!.Upgrades
+                .Where(item => item.Effect == effect)
+                .OrderBy(item =>
+                {
+                    int rank = Array.IndexOf(idOrder, item.Id);
+                    return rank < 0 ? int.MaxValue : rank;
+                })
+                .ToList();
+            if (section.Count == 0)
+            {
+                continue;
+            }
+
+            Label label = new() { Text = header };
+            label.AddThemeFontSizeOverride("font_size", 18);
+            _entries.AddChild(label);
+            foreach (UpgradeDefinition entry in section)
+            {
+                AddEntryRow(_entries, entry);
+            }
+        }
+    }
+
+    // His spells, all five trees on one page, each under its
+    // own name — the Spells chip's page.
+    private void BuildSpellPage()
+    {
+        foreach (string tree in SpellTrees)
+        {
+            List<UpgradeDefinition> entries = _game!.UpgradeCatalog!.Upgrades
+                .Where(item => item.Owner == "necromancer" && item.Tree == tree && !IsUnlockEntry(item))
+                .ToList();
+            if (entries.Count == 0)
+            {
+                continue;
+            }
+
+            Label label = new() { Text = tree };
+            label.AddThemeFontSizeOverride("font_size", 18);
+            _entries.AddChild(label);
+            foreach (UpgradeDefinition entry in entries)
+            {
+                AddEntryRow(_entries, entry);
+            }
+        }
+    }
+
+    // A creature is locked while the unlock that opens it —
+    // bought on the Necromancer's board — is still unbought.
+    // Creatures no unlock names (the Warrior, the Rat) were
+    // never locked.
+    private bool IsCreatureLocked(string owner)
+    {
+        UpgradeTracker tracker = _game!.Upgrades!;
+        return _game.UpgradeCatalog!.Upgrades.Any(item =>
+            item.Effect == "unlockRaise" && item.EffectDetail == owner && tracker.CountOf(item.Id) == 0);
+    }
+
+    private void AddLockedNote()
+    {
+        _entries.AddChild(new Label
+        {
+            Text = "Locked — unlock him on the Necromancer's page.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        });
+    }
+
+    // The Undead tab's pages (Rahl's organization, round 8):
+    // a raise line's page leads with its Horde, then the
+    // creatures the line raises — so a player sees at a glance
+    // which dead a raise brings — and each creature opens its
+    // own block page in place. The Acolyte and the Rat stand
+    // alone as their own groups.
+    private void BuildUndeadPage()
+    {
+        if (!string.IsNullOrEmpty(_subPage))
+        {
+            string owner = _subPage;
+            Button back = new()
+            {
+                Text = $"← {_group}",
+                CustomMinimumSize = new Vector2(0f, 34f)
+            };
+            back.AddThemeFontSizeOverride("font_size", 15);
+            back.Pressed += () =>
+            {
+                _subPage = string.Empty;
+                Refresh();
+            };
+            _entries.AddChild(back);
+            if (IsCreatureLocked(owner))
+            {
+                AddLockedNote();
+            }
+            else
+            {
+                BuildCreatureBlock(owner, false, EntriesOfOwner(owner));
+            }
+
+            return;
+        }
+
+        switch (_group)
+        {
+            case "Acolyte":
+                if (IsCreatureLocked("acolyte"))
+                {
+                    Label acolyteTitle = new() { Text = _game!.OwnerDisplayName("acolyte") };
+                    acolyteTitle.AddThemeFontSizeOverride("font_size", 22);
+                    _entries.AddChild(acolyteTitle);
+                    AddLockedNote();
+                }
+                else
+                {
+                    // His own tree, his mirror spell trees, and
+                    // his line's Swift Raising ride on his page.
+                    BuildCreatureBlock("acolyte", false,
+                        EntriesOfOwner("acolyte").Concat(EntriesOfOwner("horde:acolyte")).ToList());
+                }
+
+                break;
+            case "Scavenger Rat":
+                BuildCreatureBlock("scavengerRat", false, EntriesOfOwner("scavengerRat"));
+                break;
+            default:
+                if (RaiseLines.TryGetValue(_group, out (string HordeOwner, string[] Creatures) line))
+                {
+                    BuildLinePage(line.HordeOwner, line.Creatures);
+                }
+
+                break;
+        }
+    }
+
+    private List<UpgradeDefinition> EntriesOfOwner(string owner) => _game!.UpgradeCatalog!.Upgrades
+        .Where(item => item.Owner == owner && !IsUnlockEntry(item))
+        .ToList();
+
+    private void BuildLinePage(string hordeOwner, string[] creatures)
+    {
+        Label title = new() { Text = _group };
+        title.AddThemeFontSizeOverride("font_size", 22);
+        _entries.AddChild(title);
+
+        Label hordeHeader = new() { Text = "THE HORDE" };
+        hordeHeader.AddThemeFontSizeOverride("font_size", 15);
+        _entries.AddChild(hordeHeader);
+        foreach (UpgradeDefinition entry in EntriesOfOwner(hordeOwner))
+        {
+            AddEntryRow(_entries, entry);
+        }
+
+        Label raisedHeader = new() { Text = "RAISED FROM THIS LINE" };
+        raisedHeader.AddThemeFontSizeOverride("font_size", 15);
+        _entries.AddChild(raisedHeader);
+        foreach (string creature in creatures)
+        {
+            string captured = creature;
+            Button button = new()
+            {
+                Text = _game!.OwnerDisplayName(creature),
+                CustomMinimumSize = new Vector2(0f, 34f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill
+            };
+            button.AddThemeFontSizeOverride("font_size", 15);
+            button.Pressed += () =>
+            {
+                _subPage = captured;
+                Refresh();
+            };
+            _entries.AddChild(button);
+        }
     }
 
     private void BuildDefenseEntries()
@@ -633,7 +927,7 @@ public partial class UpgradesPanel : PanelContainer
             bool canBuy = !locked && built < tower.MaximumCount &&
                 _game.Economy!.Bones >= tower.CostBones && _game.Economy.Souls >= tower.CostSouls;
             string detail = locked
-                ? "Locked — unlock it in the tower's own tree (Defenses tab)"
+                ? "Locked — unlock it on the Necromancer's page"
                 : $"Cost: {cost} · Built: {built}/{tower.MaximumCount}";
             string id = tower.Id;
             if (tower.Id == "boneBallista")
@@ -678,7 +972,7 @@ public partial class UpgradesPanel : PanelContainer
             int cost = production.MinerCostOf(id);
             int count = production.MinerCountOf(id);
             string detail = locked
-                ? "Locked — unlock it in the workers' trees (Mine tab)"
+                ? "Locked — unlock it on the Necromancer's page"
                 : $"Cost: {cost} bones · Working: {count} · each deposits {tier.DepositBones} bones every {tier.DepositSeconds:0} seconds";
             AddRow(_entries, tier.DisplayName, detail, !locked && _game.Economy!.Bones >= cost,
                 () => production.BuyMiner(id));

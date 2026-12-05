@@ -13,14 +13,13 @@ namespace Lair.Tests;
 // purchases law multiplying gates, costs climbing at 2.5x, the BLIGHT
 // raise ladder), the Warrior tree's effect on real attacks, the Mana
 // tree (pool growth, Mana on Kill, regeneration), and permanence —
-// purchases and the Pile survive a restart.
+// purchases and his levels survive a restart, and the Pile does not.
 public partial class Chunk16Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
     private const string PassMarker = "CHUNK_16_ACCEPTANCE_PASS";
 
     private static int _phase;
-    private static int _bonesAtRestart;
 
     private bool _finished;
     private bool _failed;
@@ -184,7 +183,6 @@ public partial class Chunk16Acceptance : Node
                 $"Mana Regeneration must return 1 Mana after five seconds; he has {game.Necromancer.Mana}.");
 
             // --- Permanence is proven by the restart phase. ---
-            _bonesAtRestart = economy.Bones;
             _phase = 1;
             game.RestartRun();
         }
@@ -201,8 +199,10 @@ public partial class Chunk16Acceptance : Node
             GameRunController game = await InstantiateGame();
             Require(game.Upgrades!.CountOf("warrior.damage") == 2,
                 "Purchases must survive the restart.");
-            Require(game.Economy!.Bones >= _bonesAtRestart,
-                $"The Pile must carry over (had {_bonesAtRestart}, now {game.Economy.Bones}).");
+            Require(game.Economy!.Bones == 0 && game.Economy.Souls == 0,
+                $"The Pile must NOT carry over — the angels destroyed it (bones {game.Economy.Bones}, souls {game.Economy.Souls}).");
+            Require(game.Economy.Level == 1,
+                $"What he learned must stay: level 1 persists (level is {game.Economy.Level}).");
             Require(game.Necromancer!.MaximumMana == 40,
                 $"The grown Mana pool must re-apply on the new run; it is {game.Necromancer.MaximumMana}.");
 

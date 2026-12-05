@@ -46,16 +46,23 @@ public static class CombatResolver
     public const int DefaultCritThreshold = 12;
     private const int MaxExplosionChain = 20;
 
-    public static AttackResult ResolveAttack(DiceRoller dice, AttackProfile attack, DefenseProfile defense)
+    public static AttackResult ResolveAttack(DiceRoller dice, AttackProfile attack, DefenseProfile defense, bool advantage = false)
     {
         List<int> toHitRolls = [];
-        int natural;
-        do
+        int natural = dice.Roll(DieSides);
+        if (advantage)
+        {
+            // Advantage: roll the to-hit die twice and take the higher;
+            // the taken die is the one that can crit and explode.
+            natural = Math.Max(natural, dice.Roll(DieSides));
+        }
+
+        toHitRolls.Add(natural);
+        while (natural == DieSides && toHitRolls.Count < MaxExplosionChain)
         {
             natural = dice.Roll(DieSides);
             toHitRolls.Add(natural);
         }
-        while (natural == DieSides && toHitRolls.Count < MaxExplosionChain);
 
         int toHitTotal = attack.ToHitBonus;
         foreach (int roll in toHitRolls)

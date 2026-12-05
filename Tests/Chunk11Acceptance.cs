@@ -99,6 +99,14 @@ public partial class Chunk11Acceptance : Node
 
         game.TogglePause();
         Require(game.CurrentState == RunState.Victory, "Victory must be a terminal state.");
+
+        // The end of a run must be escapable by touch: the HUD shows a
+        // restart button on a terminal state (it is hidden while running).
+        RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
+        Button? restartButton = hud.GetChildren().OfType<Button>()
+            .FirstOrDefault(button => button.Text == "RESTART RUN");
+        Require(restartButton is not null, "RunHud did not build a restart button.");
+        Require(restartButton!.Visible, "Restart button was not shown at Victory.");
         Require(!game.TrySetRunSpeed("normal"), "Run speed must not change after victory.");
 
         _finished = true;

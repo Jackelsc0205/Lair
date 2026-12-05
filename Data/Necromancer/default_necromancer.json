@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "blights": {
+    "brawn": 1,
+    "luck": 2,
+    "intellect": 4,
+    "guts": 0,
+    "hardiness": 3,
+    "tact": 0,
+    "speed": 2
+  },
+  "startingMana": 30,
+  "spells": {
+    "soulBlast": {
+      "manaCost": 20,
+      "actionPointCost": 8,
+      "damageDice": 5,
+      "radiusFeet": 5,
+      "saveBlight": "speed",
+      "saveDifficulty": 5
+    },
+    "boneWall": {
+      "manaCost": 30,
+      "actionPointCost": 3,
+      "healthPerIntellect": 50
+    },
+    "undeadExplosion": {
+      "manaCost": 30,
+      "actionPointCost": 8,
+      "radiusFeet": 15,
+      "saveBlight": "speed",
+      "saveDifficulty": 5
+    },
+    "graspsOfTheAncient": {
+      "manaCost": 40,
+      "actionPointCost": 8,
+      "damageDice": 1,
+      "radiusFeet": 15,
+      "durationSeconds": 5,
+      "actionPointDrain": 3,
+      "saveBlight": "hardiness",
+      "saveDifficulty": 5
+    },
+    "reanimatedSurge": {
+      "manaCost": 100,
+      "actionPointCost": 8,
+      "radiusFeet": 20,
+      "healthFraction": 0.2
+    }
+  }
+}

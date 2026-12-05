@@ -48,7 +48,8 @@
     "scourgeTemplate": "SCOURGE: {percent}%",
     "bonesTemplate": "BONES: {amount}",
     "soulsTemplate": "SOULS: {amount}",
-    "experienceTemplate": "NECROMANCER LV {level} — XP {current}/{next}"
+    "experienceTemplate": "NECROMANCER LV {level} — XP {current}/{next}",
+    "restartButton": "RESTART RUN"
   },
   "fonts": {
     "statusSize": 18,

@@ -23,6 +23,13 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
     public Combatant Combat { get; private set; } = null!;
     public FriendlyMovementState MovementState { get; private set; } = FriendlyMovementState.Marching;
     public int CurrentHealth { get; private set; }
+
+    // Reanimated Surge raises the fallen where they fell, at a fraction
+    // of their health.
+    public void SetHealthForRevival(int health)
+    {
+        CurrentHealth = Math.Clamp(health, 1, MaximumHealth);
+    }
     public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
     public bool IsDead => MovementState == FriendlyMovementState.Dead;
     public Vector2 RallyPoint { get; private set; }

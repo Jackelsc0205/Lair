@@ -55,12 +55,11 @@ public partial class Chunk12Acceptance : Node
         EconomyDefinition definition = new()
         {
             SchemaVersion = 1,
-            NecromancerLuck = 1,
             FirstLevelExperienceCost = 1000,
             ExperienceCostGrowthPerLevel = 500
         };
         ScriptedDice dice = new();
-        EconomyTracker tracker = new(definition, dice);
+        EconomyTracker tracker = new(definition, 1, dice);
 
         dice.Script(5);
         tracker.CreditSoulsAndExperience(5, 10);

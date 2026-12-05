@@ -77,10 +77,6 @@ public static class EconomyDefinitionLoader
             AddError(errors, sourcePath, "schemaVersion", $"must equal {SupportedSchemaVersion}.");
         }
 
-        if (definition.NecromancerLuck < 0)
-        {
-            AddError(errors, sourcePath, "necromancerLuck", "must not be negative.");
-        }
 
         if (definition.FirstLevelExperienceCost <= 0)
         {

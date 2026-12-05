@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Lair.Data;
 
@@ -13,6 +14,9 @@ public partial class GameRunController : Node
 
     [Export(PropertyHint.File, "*.json")]
     private string EconomyPath = string.Empty;
+
+    [Export(PropertyHint.File, "*.json")]
+    private string NecromancerPath = string.Empty;
 
     private int _selectedSpeedIndex = -1;
     private bool _inputEnabled;
@@ -33,6 +37,9 @@ public partial class GameRunController : Node
     public double ElapsedRunTimeSeconds { get; private set; }
     public SoulDensityTracker SoulDensity { get; } = new();
     public EconomyTracker? Economy { get; private set; }
+    public Necromancer? Necromancer { get; private set; }
+
+    private Battlefield? _battlefield;
     public ProductionDirector? Production { get; private set; }
 
     // Lets tests (and later debug tooling) shorten a run without touching the
@@ -95,10 +102,25 @@ public partial class GameRunController : Node
         _ratDirector = GetNodeOrNull<RatDirector>("World/RatDirector");
         Production = GetNodeOrNull<ProductionDirector>("World/ProductionDirector");
 
+        _battlefield = GetNodeOrNull<Battlefield>("World/Battlefield");
+
+        NecromancerDefinitionLoadResult necromancerResult = NecromancerDefinitionLoader.Load(NecromancerPath);
+        int necromancerLuck = 0;
+        if (necromancerResult.IsValid)
+        {
+            Necromancer = new Necromancer(necromancerResult.Definition!);
+            Necromancer.BindWorld(GetNode("World"));
+            necromancerLuck = Necromancer.Luck;
+        }
+        else
+        {
+            ReportErrors(necromancerResult.Errors);
+        }
+
         EconomyDefinitionLoadResult economyResult = EconomyDefinitionLoader.Load(EconomyPath);
         if (economyResult.IsValid)
         {
-            Economy = new EconomyTracker(economyResult.Definition!);
+            Economy = new EconomyTracker(economyResult.Definition!, necromancerLuck);
         }
         else
         {
@@ -116,6 +138,7 @@ public partial class GameRunController : Node
         if (Settings is not null && CurrentState == RunState.Running && double.IsFinite(delta) && delta > 0d)
         {
             ElapsedRunTimeSeconds += delta;
+            Necromancer?.Process(delta, _enemyDirector?.ActiveEnemies ?? []);
             if (!GodHasArrived && ElapsedRunTimeSeconds >= RunDurationSeconds)
             {
                 if (_enemyDirector is null ||
@@ -306,6 +329,40 @@ public partial class GameRunController : Node
             TransitionTo(RunState.Victory);
         }
     }
+
+    public bool HasLivingEnemies =>
+        _enemyDirector is not null && _enemyDirector.ActiveEnemies.Any(unit => !unit.IsDead);
+
+    public bool HasLivingFriendlies =>
+        _friendlyDirector is not null && _friendlyDirector.ActiveUnits.Any(unit => !unit.IsDead);
+
+    public int FallenCount => _friendlyDirector?.Fallen.Count ?? 0;
+
+    // The player's hands: the HUD's spell buttons call these; each one
+    // gathers the field as it stands and hands it to the Necromancer.
+    public bool CastSoulBlast() =>
+        Necromancer is not null && _enemyDirector is not null &&
+        Necromancer.TryCastSoulBlast(_enemyDirector.ActiveEnemies);
+
+    public bool CastBoneWall() =>
+        Necromancer is not null && _enemyDirector is not null && _battlefield is not null &&
+        Necromancer.TryCastBoneWall(_battlefield.HoldLineX, _enemyDirector.ActiveEnemies);
+
+    public bool CastUndeadExplosion() =>
+        Necromancer is not null && _enemyDirector is not null && _friendlyDirector is not null &&
+        Necromancer.TryCastUndeadExplosion(_friendlyDirector.ActiveUnits, _enemyDirector.ActiveEnemies);
+
+    public bool CastGrasps() =>
+        Necromancer is not null && _enemyDirector is not null &&
+        Necromancer.TryCastGrasps(_enemyDirector.ActiveEnemies);
+
+    public bool CastReanimatedSurge() =>
+        Necromancer is not null && _friendlyDirector is not null &&
+        Necromancer.TryCastReanimatedSurge(_friendlyDirector);
+
+    public bool SpendLuckSurge() =>
+        Necromancer is not null && _friendlyDirector is not null &&
+        Necromancer.TrySpendLuckSurge(_friendlyDirector.ActiveUnits);
 
     public void RestartRun()
     {

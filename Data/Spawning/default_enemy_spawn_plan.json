@@ -13,23 +13,23 @@
     "phases": [
       {
         "startSeconds": 0,
-        "intervalSeconds": 2,
-        "maxActive": 12
-      },
-      {
-        "startSeconds": 300,
-        "intervalSeconds": 1.2,
+        "intervalSeconds": 1.0,
         "maxActive": 24
       },
       {
-        "startSeconds": 600,
-        "intervalSeconds": 0.7,
+        "startSeconds": 240,
+        "intervalSeconds": 0.6,
         "maxActive": 48
       },
       {
-        "startSeconds": 900,
-        "intervalSeconds": 0.45,
+        "startSeconds": 480,
+        "intervalSeconds": 0.35,
         "maxActive": 72
+      },
+      {
+        "startSeconds": 720,
+        "intervalSeconds": 0.22,
+        "maxActive": 96
       }
     ]
   },

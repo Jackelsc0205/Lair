@@ -34,6 +34,11 @@ public partial class AngelDirector : Node
     private readonly Dictionary<EnemyUnit, double> _summonTimers = [];
     private readonly Dictionary<EnemyUnit, int> _castRotations = [];
 
+    // Magic grows with the battle: at Battle scale every aura and
+    // spell shape doubles, at War it triples. Fed by the run
+    // controller from Soul Density.
+    public int AuraScale { get; set; } = 1;
+
     // Test-facing knob: the summoners' cadence.
     public double SummonerIntervalSeconds { get; set; } = 5d;
     public double VoxIntervalSeconds { get; set; } = 10d;
@@ -142,7 +147,7 @@ public partial class AngelDirector : Node
                 case "archangel" when angel.ArchangelSet == "debuffer":
                     foreach (FriendlyUnit unit in horde)
                     {
-                        if (unit.GlobalPosition.DistanceTo(angel.GlobalPosition) <= WorldScale.FeetToPixels(45f))
+                        if (unit.GlobalPosition.DistanceTo(angel.GlobalPosition) <= WorldScale.FeetToPixels(45f * AuraScale))
                         {
                             unit.SentenceDamagePenalty = Math.Max(unit.SentenceDamagePenalty, 3);
                             unit.LoseActionPoints(1);
@@ -160,7 +165,7 @@ public partial class AngelDirector : Node
 
     private void AuraBuff(EnemyUnit source, List<EnemyUnit> angels, float radiusFeet, int damage, int saveBonus, int damageDice, int healPerSecond)
     {
-        float radius = WorldScale.FeetToPixels(radiusFeet);
+        float radius = WorldScale.FeetToPixels(radiusFeet * AuraScale);
         foreach (EnemyUnit angel in angels)
         {
             if (angel.GlobalPosition.DistanceTo(source.GlobalPosition) > radius)
@@ -194,7 +199,7 @@ public partial class AngelDirector : Node
             return;
         }
 
-        float radius = WorldScale.FeetToPixels(15f + 5f * Special(priest, "auraRadius"));
+        float radius = WorldScale.FeetToPixels((15f + 5f * Special(priest, "auraRadius")) * AuraScale);
         int heal = priest.Archetype!.Blights.Tact + Special(priest, "chantHeal");
         int strength = priest.Archetype.Blights.Guts + Special(priest, "chantDamage");
         foreach (EnemyUnit angel in angels)
@@ -211,7 +216,7 @@ public partial class AngelDirector : Node
 
     private void TickInquisitor(EnemyUnit inquisitor, List<EnemyUnit> angels)
     {
-        float radius = WorldScale.FeetToPixels(10f + 5f * Special(inquisitor, "auraRadius"));
+        float radius = WorldScale.FeetToPixels((10f + 5f * Special(inquisitor, "auraRadius")) * AuraScale);
         int doubling = HasSpecial(inquisitor, "exaltedBlessing") ? 2 : 1;
         int might = (1 + Special(inquisitor, "auraDamage")) * doubling;
         int warding = (2 + Special(inquisitor, "auraArmor")) * doubling;
@@ -229,7 +234,7 @@ public partial class AngelDirector : Node
 
     private void TickArbiter(EnemyUnit arbiter, List<FriendlyUnit> horde)
     {
-        float radius = WorldScale.FeetToPixels(30f + 5f * Special(arbiter, "auraRadius"));
+        float radius = WorldScale.FeetToPixels((30f + 5f * Special(arbiter, "auraRadius")) * AuraScale);
         int difficulty = 6 + (_upgrades?.TotalEffect(arbiter.UpgradeOwnerId, "difficulty") ?? 0);
         int potency = Math.Max(1, arbiter.Archetype!.Blights.Tact / 2);
         int blunting = arbiter.Archetype.Blights.Guts + Special(arbiter, "verdictDamage");
@@ -262,7 +267,7 @@ public partial class AngelDirector : Node
 
     private void TickHarmoniax(EnemyUnit harmoniax, List<EnemyUnit> angels)
     {
-        float radius = WorldScale.FeetToPixels(30f);
+        float radius = WorldScale.FeetToPixels(30f * AuraScale);
         foreach (EnemyUnit angel in angels)
         {
             if (angel.GlobalPosition.DistanceTo(harmoniax.GlobalPosition) > radius)
@@ -279,7 +284,7 @@ public partial class AngelDirector : Node
 
     private void TickMalistrum(EnemyUnit malistrum, List<FriendlyUnit> horde)
     {
-        float radius = WorldScale.FeetToPixels(30f);
+        float radius = WorldScale.FeetToPixels(30f * AuraScale);
         foreach (FriendlyUnit unit in horde)
         {
             if (unit.GlobalPosition.DistanceTo(malistrum.GlobalPosition) > radius)
@@ -368,7 +373,7 @@ public partial class AngelDirector : Node
                 Vector2 offset = unit.GlobalPosition - lux.GlobalPosition;
                 float along = offset.Dot(direction);
                 float across = MathF.Abs(offset.Dot(new Vector2(-direction.Y, direction.X)));
-                if (along >= 0f && along <= WorldScale.FeetToPixels(120f) && across <= WorldScale.FeetToPixels(5f) / 2f + 10f)
+                if (along >= 0f && along <= WorldScale.FeetToPixels(120f * AuraScale) && across <= WorldScale.FeetToPixels(5f * AuraScale) / 2f + 10f)
                 {
                     ResolveSaveDamage(lux, unit, 7, 10, "speed", 5, potency);
                 }
@@ -422,8 +427,8 @@ public partial class AngelDirector : Node
 
     private FriendlyUnit? DensestCluster(EnemyUnit caster, float rangeFeet, float radiusFeet, out int count, bool awayFromLastBurst = false)
     {
-        float range = WorldScale.FeetToPixels(rangeFeet);
-        float radius = WorldScale.FeetToPixels(radiusFeet);
+        float range = WorldScale.FeetToPixels(rangeFeet * AuraScale);
+        float radius = WorldScale.FeetToPixels(radiusFeet * AuraScale);
         List<FriendlyUnit> candidates = _friendlies.ActiveUnits
             .Where(unit => !unit.IsDead && unit.GlobalPosition.DistanceTo(caster.GlobalPosition) <= range &&
                 (!awayFromLastBurst || _lastBurstCenter is null ||
@@ -455,7 +460,7 @@ public partial class AngelDirector : Node
 
         _lastBurstCenter = anchor.GlobalPosition;
 
-        float radius = WorldScale.FeetToPixels(radiusFeet);
+        float radius = WorldScale.FeetToPixels(radiusFeet * AuraScale);
         foreach (FriendlyUnit unit in _friendlies.ActiveUnits.Where(item => !item.IsDead).ToList())
         {
             if (unit.GlobalPosition.DistanceTo(anchor.GlobalPosition) <= radius)

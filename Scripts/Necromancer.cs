@@ -124,7 +124,7 @@ public sealed class Necromancer
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("soulBlast", "spellRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("soulBlast", "spellRadiusFeet")) * ScaleMultiplier);
         int difficulty = spell.SaveDifficulty + SpellEffect("soulBlast", "spellDifficulty");
         bool rend = SpellSpecial("soulRend");
         foreach (EnemyUnit enemy in enemies.ToArray())
@@ -163,7 +163,7 @@ public sealed class Necromancer
     public bool TryCastUndeadExplosion(IReadOnlyList<FriendlyUnit> friendlies, IReadOnlyList<EnemyUnit> enemies)
     {
         UndeadExplosionDefinition spell = _definition.Spells.UndeadExplosion;
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet")) * ScaleMultiplier);
 
         FriendlyUnit? best = null;
         int bestCount = 0;
@@ -188,7 +188,7 @@ public sealed class Necromancer
             return false;
         }
 
-        float blastRadius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet"));
+        float blastRadius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet")) * ScaleMultiplier);
         int difficulty = spell.SaveDifficulty + SpellEffect("undeadExplosion", "spellDifficulty");
         int damage = best.CurrentHealth + RollDamage(SpellEffect("undeadExplosion", "spellDamageDice"));
         Vector2 center = best.GlobalPosition;
@@ -230,7 +230,7 @@ public sealed class Necromancer
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("grasps", "spellRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("grasps", "spellRadiusFeet")) * ScaleMultiplier);
         List<EnemyUnit> affected = enemies
             .Where(enemy => !enemy.IsDead &&
                 enemy.GlobalPosition.DistanceTo(target.GlobalPosition) <= radius + (enemy.Archetype?.BodyRadius ?? 0f))
@@ -276,7 +276,7 @@ public sealed class Necromancer
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(spell.RadiusFeet + SpellEffect("reanimatedSurge", "spellRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("reanimatedSurge", "spellRadiusFeet")) * ScaleMultiplier);
         FriendlyDirector.FallenSkeleton? center = null;
         int bestCount = 0;
         foreach (FriendlyDirector.FallenSkeleton entry in fallen)
@@ -399,6 +399,11 @@ public sealed class Necromancer
 
     // The Silence (Box 12): while it holds, no spell can be cast.
     public bool Silenced { get; set; }
+
+    // Magic grows with the battle: at Battle scale his radii
+    // double, at War they triple. The controller feeds this from
+    // Soul Density.
+    public int ScaleMultiplier { get; set; } = 1;
 
     private bool TrySpend(SpellDefinition spell, string spellId)
     {

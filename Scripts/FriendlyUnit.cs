@@ -98,7 +98,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels(30f + _upgrades.TotalEffect("dreadKnight", "auraRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((30f + _upgrades.TotalEffect("dreadKnight", "auraRadiusFeet")) * AuraScale);
         foreach (FriendlyUnit other in FriendlySource())
         {
             if (ReferenceEquals(other, this) || other.IsDead || other.Archetype?.Id != "dreadKnight")
@@ -158,6 +158,10 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
     public bool CanHitFlying =>
         EffectiveRangeFeet > 10f || _archetype?.Id is "crow" or "banshee";
+
+    // Magic grows with the battle (fed by the director from Soul
+    // Density): auras, spell radii, and the Banshee's scream.
+    public int AuraScale { get; set; } = 1;
 
     // Heaven's debuffs, refreshed by the behavior tick: damage the
     // unit deals is cut by these while it stands in the auras.
@@ -539,7 +543,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             return;
         }
 
-        float radius = WorldScale.FeetToPixels(10f + EffectTotal("reanimateRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((10f + EffectTotal("reanimateRadiusFeet")) * AuraScale);
         foreach (FriendlyDirector.FallenSkeleton entry in director.Fallen.ToArray())
         {
             if (entry.Position.DistanceTo(GlobalPosition) <= radius)
@@ -559,7 +563,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
         // Undead Explosion, Warriors only: a Warrior standing in a
         // crowd of three or more goes out loud.
-        float explosionRadius = WorldScale.FeetToPixels(spells.UndeadExplosion.RadiusFeet + AcolyteSpellEffect("undeadExplosion", "spellRadiusFeet"));
+        float explosionRadius = WorldScale.FeetToPixels((spells.UndeadExplosion.RadiusFeet + AcolyteSpellEffect("undeadExplosion", "spellRadiusFeet")) * AuraScale);
         foreach (FriendlyUnit friendly in friendlies)
         {
             if (friendly.IsDead || ReferenceEquals(friendly, this) || friendly.Archetype?.Id != "warriorSkeleton")
@@ -623,7 +627,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         }
 
         // Grasps of the Ancient on a cluster of three.
-        float graspRadius = WorldScale.FeetToPixels(spells.GraspsOfTheAncient.RadiusFeet + AcolyteSpellEffect("grasps", "spellRadiusFeet"));
+        float graspRadius = WorldScale.FeetToPixels((spells.GraspsOfTheAncient.RadiusFeet + AcolyteSpellEffect("grasps", "spellRadiusFeet")) * AuraScale);
         int cluster = enemies.Count(enemy => !enemy.IsDead &&
             enemy.GlobalPosition.DistanceTo(nearest.GlobalPosition) <= graspRadius + (enemy.Archetype?.BodyRadius ?? 0f));
         if (cluster >= 3 && AcolyteSpellUnlocked("grasps") && AcolyteTrySpend(spells.GraspsOfTheAncient, "grasps"))
@@ -660,7 +664,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         }
 
         // Soul Blast on a pair.
-        float blastRadius = WorldScale.FeetToPixels(spells.SoulBlast.RadiusFeet + AcolyteSpellEffect("soulBlast", "spellRadiusFeet"));
+        float blastRadius = WorldScale.FeetToPixels((spells.SoulBlast.RadiusFeet + AcolyteSpellEffect("soulBlast", "spellRadiusFeet")) * AuraScale);
         int pair = enemies.Count(enemy => !enemy.IsDead &&
             enemy.GlobalPosition.DistanceTo(nearest.GlobalPosition) <= blastRadius + (enemy.Archetype?.BodyRadius ?? 0f));
         if (pair >= 2 && AcolyteSpellUnlocked("soulBlast") && AcolyteTrySpend(spells.SoulBlast, "soulBlast"))
@@ -749,7 +753,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             return;
         }
 
-        float radius = WorldScale.FeetToPixels(weapon.RangeFeet + EffectTotal("screamRadiusFeet"));
+        float radius = WorldScale.FeetToPixels((weapon.RangeFeet + EffectTotal("screamRadiusFeet")) * AuraScale);
         int damage = weapon.DamageBonus + (_upgrades?.BlightRaiseCount(_archetype.Id, weapon.GoverningBlight) ?? 0);
         int dice = weapon.DamageDice + EffectTotal("damageDice");
         for (int index = 0; index < dice; index++)

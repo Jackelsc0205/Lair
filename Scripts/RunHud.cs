@@ -53,6 +53,8 @@ public partial class RunHud : Control
     private Button? _graspsButton;
     private Button? _surgeButton;
     private Button? _luckSurgeButton;
+    private readonly System.Collections.Generic.Dictionary<string, Button> _towerButtons = new(StringComparer.Ordinal);
+    private Button? _wallArcherButton;
     private readonly Dictionary<string, Button> _raiseButtons = new(StringComparer.Ordinal);
     private Button? _minerButton;
     private string _lastQueueText = string.Empty;
@@ -92,6 +94,7 @@ public partial class RunHud : Control
         {
             RefreshTimer(false);
             RefreshSpellButtons();
+            RefreshTowerButtons();
             RefreshQueueLabel();
         }
     }
@@ -107,6 +110,7 @@ public partial class RunHud : Control
         if (GodotObject.IsInstanceValid(_wallController))
         {
             _wallController!.Damaged -= OnWallDamaged;
+            _wallController.Bound -= OnWallBound;
         }
 
         if (_runController?.Economy is not null)
@@ -122,6 +126,11 @@ public partial class RunHud : Control
         if (_runController?.Necromancer is not null)
         {
             _runController.Necromancer.Changed -= OnNecromancerChanged;
+        }
+
+        if (_runController?.Defense is not null)
+        {
+            _runController.Defense.Changed -= OnDefenseChanged;
         }
 
         _boundToController = false;
@@ -171,6 +180,7 @@ public partial class RunHud : Control
         BuildRaiseButtons();
         BuildRestartButton();
         BuildSpellRow();
+        BuildTowerRow();
         PauseButtonNode.Pressed += OnPausePressed;
         _runController.StateChanged += OnStateChanged;
         _runController.SpeedChanged += OnSpeedChanged;
@@ -178,6 +188,7 @@ public partial class RunHud : Control
         if (GodotObject.IsInstanceValid(_wallController) && _wallController!.IsInitialized)
         {
             _wallController.Damaged += OnWallDamaged;
+            _wallController.Bound += OnWallBound;
             RefreshWall();
         }
         else
@@ -199,8 +210,14 @@ public partial class RunHud : Control
             _runController.Necromancer.Changed += OnNecromancerChanged;
         }
 
+        if (_runController.Defense is not null)
+        {
+            _runController.Defense.Changed += OnDefenseChanged;
+        }
+
         RefreshEconomy();
         RefreshSpellButtons();
+        RefreshTowerButtons();
         _boundToController = true;
         RefreshState();
         RefreshSpeedButtons();
@@ -522,6 +539,62 @@ public partial class RunHud : Control
         }
     }
 
+    private void BuildTowerRow()
+    {
+        DefenseDirector? defense = _runController?.Defense;
+        if (defense?.Definition is null || RowsNode is null)
+        {
+            return;
+        }
+
+        HBoxContainer row = new() { Name = "TowerRow" };
+        row.AddThemeConstantOverride("separation", 6);
+        foreach (TowerArchetypeDefinition archetype in defense.Definition.Towers)
+        {
+            string cost = archetype.CostSouls > 0
+                ? $"{archetype.CostBones}b + {archetype.CostSouls}s"
+                : $"{archetype.CostBones}b";
+            Button button = new() { Text = $"{archetype.DisplayName} · {cost}" };
+            string id = archetype.Id;
+            button.Pressed += () => _runController?.Defense?.BuyTower(id);
+            _towerButtons[id] = button;
+            row.AddChild(button);
+        }
+
+        _wallArcherButton = new Button { Text = $"Wall Archer · {DefenseDirector.WallArcherCostBones}b" };
+        _wallArcherButton.Pressed += () => _runController?.Defense?.BuyWallArcher();
+        row.AddChild(_wallArcherButton);
+        RowsNode.AddChild(row);
+    }
+
+    private void OnDefenseChanged() => RefreshTowerButtons();
+
+    private void RefreshTowerButtons()
+    {
+        DefenseDirector? defense = _runController?.Defense;
+        EconomyTracker? economy = _runController?.Economy;
+        if (defense?.Definition is null || economy is null)
+        {
+            return;
+        }
+
+        bool running = _runController!.CurrentState == RunState.Running;
+        foreach (TowerArchetypeDefinition archetype in defense.Definition.Towers)
+        {
+            if (_towerButtons.TryGetValue(archetype.Id, out Button? button))
+            {
+                button.Disabled = !running ||
+                    defense.BuiltCount(archetype.Id) >= archetype.MaximumCount ||
+                    economy.Bones < archetype.CostBones || economy.Souls < archetype.CostSouls;
+            }
+        }
+
+        if (_wallArcherButton is not null)
+        {
+            _wallArcherButton.Disabled = !running || economy.Bones < DefenseDirector.WallArcherCostBones;
+        }
+    }
+
     private void BuildRaiseButtons()
     {
         ProductionDirector? production = _runController?.Production;
@@ -753,6 +826,8 @@ public partial class RunHud : Control
     {
         RefreshSpeedButtons();
     }
+
+    private void OnWallBound() => RefreshWall();
 
     private void OnWallDamaged(WallDamageEvent damage)
     {

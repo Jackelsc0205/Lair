@@ -35,6 +35,23 @@ public partial class DefenseDirector : Node
     public TowerCatalogDefinition? Definition { get; private set; }
     public bool IsInitialized => _initialized;
     public IReadOnlyList<TowerUnit> Towers => _towers;
+
+    private int _auraScale = 1;
+
+    // The battle's scale, fed by the run controller: tower auras
+    // are magic, and magic grows.
+    public int AuraScale
+    {
+        get => _auraScale;
+        set
+        {
+            _auraScale = value;
+            foreach (TowerUnit tower in _towers)
+            {
+                tower.AuraScale = value;
+            }
+        }
+    }
     public int ArcherCount => _archers.Count;
     public IReadOnlyList<WallArcherUnit> Archers => _archers;
 
@@ -248,6 +265,7 @@ public partial class DefenseDirector : Node
         tower.EnemySource = () => EnemyDirectorNode.ActiveEnemies;
         tower.SpawnFriendlyAt = (id, spawnPosition) => RunControllerNode.GetNode<FriendlyDirector>("World/FriendlyDirector").SpawnArchetypeAt(id, spawnPosition);
         tower.Died += OnTowerDied;
+        tower.AuraScale = _auraScale;
         _towers.Add(tower);
         Changed?.Invoke();
     }

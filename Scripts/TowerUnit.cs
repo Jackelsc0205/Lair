@@ -50,7 +50,10 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
     // the Wall) is sturdier, harder, and deadlier for his craft.
     private int Carpenter(string kind) => _upgrades?.TotalEffect("carpenter", kind) ?? 0;
     public float EffectiveRangeFeet => Archetype.RangeFeet + Effect("rangeFeet");
-    public float EffectiveAuraRadiusFeet => Archetype.AuraRadiusFeet + Effect("auraRadiusFeet");
+    // Auras are magic: the radius grows with the battle's scale.
+    public int AuraScale { get; set; } = 1;
+
+    public float EffectiveAuraRadiusFeet => (Archetype.AuraRadiusFeet + Effect("auraRadiusFeet")) * AuraScale;
     private int DamageDice => Archetype.DamageDice + Effect("damageDice");
     private int DamageBonus => Archetype.GoverningValue + Carpenter("constructDamage");
     public bool IsDead => _currentHealth <= 0;

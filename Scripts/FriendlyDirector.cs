@@ -32,6 +32,9 @@ public partial class FriendlyDirector : Node
     private bool _initialized;
 
     public bool AutoSpawn { get; set; } = true;
+
+    // The battle's scale, fed by the run controller: magic grows.
+    public int AuraScale { get; set; } = 1;
     public FriendlyConfigurationDefinition? Configuration => _configuration;
     public IReadOnlyList<FriendlyUnit> ActiveUnits => _activeUnits;
     public int ActiveCount => _activeUnits.Count;
@@ -242,6 +245,7 @@ public partial class FriendlyDirector : Node
         float holdLineX = BattlefieldNode.HoldLineX;
         foreach (FriendlyUnit unit in _activeUnits)
         {
+            unit.AuraScale = AuraScale;
             unit.SetRallyPoint(new Vector2(holdLineX - FormationOffset(unit.Archetype!), unit.RallyPoint.Y));
             EnemyUnit? nearest = null;
             float nearestDistance = float.MaxValue;

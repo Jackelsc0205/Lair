@@ -36,6 +36,10 @@ public partial class GodDirector : Node
     private double _floodTimer;
     private bool _bound;
 
+    // His beams are divine magic: their measure grows with the
+    // battle's scale, fed by the run controller.
+    public int BeamScale { get; set; } = 1;
+
     // Test-facing knobs: the flood's cadence, readable phase.
     public double FloodIntervalSeconds { get; set; } = 5d;
     public int Phase => _phase;
@@ -267,8 +271,8 @@ public partial class GodDirector : Node
     {
         int tiers = Tiers;
         int beams = tiers >= 1 ? 3 : 1;
-        float lengthFeet = tiers >= 1 ? 35f : 20f;
-        float widthFeet = tiers >= 1 ? 10f : 5f;
+        float lengthFeet = (tiers >= 1 ? 35f : 20f) * BeamScale;
+        float widthFeet = (tiers >= 1 ? 10f : 5f) * BeamScale;
         float length = lengthFeet * WorldScale.PixelsPerFoot;
         float halfWidth = widthFeet * WorldScale.PixelsPerFoot / 2f;
 

@@ -654,6 +654,39 @@ public partial class GameRunController : Node
     private void OnSoulDensityScaleChanged(BattlefieldScale scale)
     {
         GetNodeOrNull<Battlefield>("World/Battlefield")?.ApplyCameraFraming(scale);
+        // Magic grows with the battle: auras, spell radii, and
+        // God's beams all swell as the camera pulls back. Physics
+        // does not — ranges and bodies stay honest.
+        int multiplier = scale switch
+        {
+            BattlefieldScale.Battle => 2,
+            BattlefieldScale.War => 3,
+            _ => 1
+        };
+        if (Necromancer is not null)
+        {
+            Necromancer.ScaleMultiplier = multiplier;
+        }
+
+        if (AngelDirector is not null)
+        {
+            AngelDirector.AuraScale = multiplier;
+        }
+
+        if (GodDirector is not null)
+        {
+            GodDirector.BeamScale = multiplier;
+        }
+
+        if (_friendlyDirector is not null)
+        {
+            _friendlyDirector.AuraScale = multiplier;
+        }
+
+        if (Defense is not null)
+        {
+            Defense.AuraScale = multiplier;
+        }
     }
 
     public void TogglePause()

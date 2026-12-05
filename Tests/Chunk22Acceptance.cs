@@ -109,12 +109,12 @@ public partial class Chunk22Acceptance : Node
         god.TakeDamage(1400);
         await Frames(5);
         Require(godDirector.Phase == 2, $"At 67% God must enter the Silence; phase is {godDirector.Phase}.");
-        int orbiters = enemyDirector.ActiveEnemies.Count(unit => unit.Archetype?.Id == "throneArbiter");
+        int orbiters = enemyDirector.ActiveEnemies.Count(unit => unit.Archetype?.Id == "throneArbiter" && unit.OrbitCenter == god);
         Require(orbiters == 10, $"Ten Arbiters must orbit him; there are {orbiters}.");
         Require(game.Necromancer!.Silenced, "While an Arbiter lives, the Necromancer is silenced.");
         Require(!game.CastSoulBlast(), "No spell may be cast inside the Silence.");
 
-        foreach (EnemyUnit arbiter in enemyDirector.ActiveEnemies.Where(unit => unit.Archetype?.Id == "throneArbiter").ToList())
+        foreach (EnemyUnit arbiter in enemyDirector.ActiveEnemies.Where(unit => unit.Archetype?.Id == "throneArbiter" && unit.OrbitCenter == god).ToList())
         {
             arbiter.TakeDamage(100000);
         }

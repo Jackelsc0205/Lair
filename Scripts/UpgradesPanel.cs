@@ -21,6 +21,7 @@ public partial class UpgradesPanel : PanelContainer
     private VBoxContainer _groups = null!;
     private VBoxContainer _entries = null!;
     private ScrollContainer _scroll = null!;
+    private readonly Dictionary<string, Button> _categoryTabs = [];
     private string _pageKey = string.Empty;
     private Label _resources = null!;
     private string _category = "necromancer";
@@ -129,19 +130,30 @@ public partial class UpgradesPanel : PanelContainer
         header.AddChild(close);
         root.AddChild(header);
 
-        HBoxContainer body = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 10);
-        root.AddChild(body);
-
-        VBoxContainer categories = new();
-        categories.AddThemeConstantOverride("separation", 4);
+        // The five sections are TABS across the top now — big,
+        // labeled, impossible to miss. They used to be a skinny
+        // rail down the left side, and on Rahl's phone that rail
+        // read as decoration: he "couldn't figure out how to
+        // switch to other things other than the Necromancer"
+        // (playtest, 2026-12-05).
+        HBoxContainer tabs = new() { Name = "CategoryTabs" };
+        tabs.AddThemeConstantOverride("separation", 6);
+        ButtonGroup tabGroup = new();
         foreach ((string id, string label) in new[]
         {
             ("necromancer", "Necromancer"), ("undead", "Undead"), ("defenses", "Defenses"),
             ("mine", "The Mine"), ("heaven", "Heaven")
         })
         {
-            Button button = new() { Text = label };
+            Button button = new()
+            {
+                Text = label,
+                ToggleMode = true,
+                ButtonGroup = tabGroup,
+                CustomMinimumSize = new Vector2(0f, 38f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill
+            };
+            button.AddThemeFontSizeOverride("font_size", 16);
             string captured = id;
             button.Pressed += () =>
             {
@@ -149,17 +161,19 @@ public partial class UpgradesPanel : PanelContainer
                 _group = string.Empty;
                 Refresh();
             };
-            categories.AddChild(button);
+            _categoryTabs[id] = button;
+            tabs.AddChild(button);
         }
 
-        // The rails ride in their own scrolls: a long list of
-        // trees must never stretch the panel past the window —
-        // the panel stays put and the ENTRIES scroll, only them.
-        ScrollContainer categoryScroll = new() { Name = "CategoryScroll" };
-        categories.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        categoryScroll.AddChild(categories);
-        body.AddChild(categoryScroll);
+        root.AddChild(tabs);
 
+        HBoxContainer body = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 10);
+        root.AddChild(body);
+
+        // The groups rail rides in its own scroll: a long list
+        // of trees must never stretch the panel past the
+        // window — the panel stays put and the ENTRIES scroll.
         _groups = new VBoxContainer();
         _groups.AddThemeConstantOverride("separation", 4);
         ScrollContainer groupScroll = new() { Name = "GroupScroll" };
@@ -185,6 +199,11 @@ public partial class UpgradesPanel : PanelContainer
         EconomyTracker economy = _game.Economy!;
         _resources.Text = $"BONES: {economy.Bones} · SOULS: {economy.Souls} · TRAIT POINTS: {economy.TraitPoints}";
 
+        foreach ((string id, Button tab) in _categoryTabs)
+        {
+            tab.SetPressedNoSignal(id == _category);
+        }
+
         List<string> groups = GroupsFor(_category);
         if (string.IsNullOrEmpty(_group) || !groups.Contains(_group))
         {
@@ -206,7 +225,12 @@ public partial class UpgradesPanel : PanelContainer
 
         foreach (string group in groups)
         {
-            Button button = new() { Text = group };
+            Button button = new()
+            {
+                Text = group,
+                CustomMinimumSize = new Vector2(0f, 34f)
+            };
+            button.AddThemeFontSizeOverride("font_size", 15);
             string captured = group;
             button.Pressed += () =>
             {

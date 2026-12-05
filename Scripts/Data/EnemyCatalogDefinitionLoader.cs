@@ -195,11 +195,6 @@ public static class EnemyCatalogDefinitionLoader
             return;
         }
 
-        if (attack.Damage <= 0)
-        {
-            AddError(errors, sourcePath, $"{path}.damage", "must be positive.");
-        }
-
         ValidatePositive(attack.IntervalSeconds, sourcePath, $"{path}.intervalSeconds", errors);
     }
 

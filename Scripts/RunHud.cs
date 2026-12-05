@@ -53,9 +53,8 @@ public partial class RunHud : Control
     private Button? _graspsButton;
     private Button? _surgeButton;
     private Button? _luckSurgeButton;
-    private MenuButton? _raiseMenu;
-    private PopupMenu? _raisePopup;
     private readonly System.Collections.Generic.List<string> _raiseIds = [];
+    private readonly System.Collections.Generic.List<Button> _raiseButtons = [];
     private UpgradesPanel? _upgradesPanel;
     private DebugPanel? _debugPanel;
 
@@ -548,10 +547,11 @@ public partial class RunHud : Control
         }
     }
 
-    // The raise controls are a dropdown (Rahl's direction, 2026-12-04):
-    // there will be far more than three skeletons, and the top of the
-    // screen is already full. The UPGRADES button beside it opens the
-    // panel where everything purchasable lives.
+    // The raise controls are BUTTONS (Rahl's ruling, playtest
+    // round 6 — the dropdown "is ass"): one button per kind of
+    // dead, in a grid under the top bar, each with its cost on its
+    // face. The UPGRADES button beside them opens the panel where
+    // everything purchasable lives.
     private void BuildRaiseButtons()
     {
         ProductionDirector? production = _runController?.Production;
@@ -560,25 +560,46 @@ public partial class RunHud : Control
             return;
         }
 
-        _raiseMenu = new MenuButton
+        GridContainer raiseGrid = new()
         {
-            Name = "RaiseMenu",
-            Text = "Raise \u25be",
-            CustomMinimumSize = ToVector(Definition!.Layout.ButtonMinimumSize),
+            Name = "RaiseGrid",
+            Columns = 6,
             MouseFilter = MouseFilterEnum.Stop
         };
-        ApplyButtonStyle(_raiseMenu, false);
-        _raisePopup = _raiseMenu.GetPopup();
-        int index = 0;
+        raiseGrid.SetAnchorsPreset(LayoutPreset.TopLeft);
+        raiseGrid.Position = new Vector2(8, 58);
+        raiseGrid.AddThemeConstantOverride("h_separation", 4);
+        raiseGrid.AddThemeConstantOverride("v_separation", 4);
+        AddChild(raiseGrid);
+
         foreach (string archetypeId in production.Definition.RaiseSeconds.Keys)
         {
-            _raiseIds.Add(archetypeId);
-            _raisePopup.AddItem($"{production.RaiseDisplayName(archetypeId)} · {production.RaiseCost(archetypeId)}", index++);
+            string id = archetypeId;
+            _raiseIds.Add(id);
+            Button button = new()
+            {
+                Name = $"Raise_{id}",
+                Text = $"{production.RaiseDisplayName(id)} · {production.RaiseCost(id)}",
+                CustomMinimumSize = new Vector2(150, 30),
+                MouseFilter = MouseFilterEnum.Stop
+            };
+            button.Pressed += () => _runController?.Production?.QueueRaise(id);
+            ApplyButtonStyle(button, false);
+            _raiseButtons.Add(button);
+            raiseGrid.AddChild(button);
         }
 
-        _raisePopup.AddItem($"Miner · {production.MinerCostOf("skeletalMiner")}", index);
-        _raisePopup.IdPressed += OnRaisePopupPressed;
-        RaiseButtonsNode.AddChild(_raiseMenu);
+        Button minerButton = new()
+        {
+            Name = "RaiseMiner",
+            Text = $"Miner · {production.MinerCostOf("skeletalMiner")}",
+            CustomMinimumSize = new Vector2(150, 30),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        minerButton.Pressed += () => _runController?.Production?.BuyMiner();
+        ApplyButtonStyle(minerButton, false);
+        _raiseButtons.Add(minerButton);
+        raiseGrid.AddChild(minerButton);
 
         Button upgradesButton = new()
         {
@@ -611,29 +632,11 @@ public partial class RunHud : Control
         RefreshRaiseButtons();
     }
 
-    private void OnRaisePopupPressed(long id)
-    {
-        ProductionDirector? production = _runController?.Production;
-        if (production is null)
-        {
-            return;
-        }
-
-        if (id < _raiseIds.Count)
-        {
-            production.QueueRaise(_raiseIds[(int)id]);
-        }
-        else
-        {
-            production.BuyMiner();
-        }
-    }
-
     private void RefreshRaiseButtons()
     {
         ProductionDirector? production = _runController?.Production;
         EconomyTracker? economy = _runController?.Economy;
-        if (production?.Definition is null || economy is null || _raisePopup is null)
+        if (production?.Definition is null || economy is null)
         {
             return;
         }
@@ -643,10 +646,13 @@ public partial class RunHud : Control
             string id = _raiseIds[index];
             bool locked = !production.IsRaiseUnlocked(id);
             bool unaffordable = economy.Bones < production.RaiseCost(id) || economy.Souls < production.RaiseSoulCost(id);
-            _raisePopup.SetItemDisabled(index, locked || unaffordable);
+            _raiseButtons[index].Disabled = locked || unaffordable;
         }
 
-        _raisePopup.SetItemDisabled(_raiseIds.Count, economy.Bones < production.MinerCostOf("skeletalMiner"));
+        if (_raiseButtons.Count > _raiseIds.Count)
+        {
+            _raiseButtons[_raiseIds.Count].Disabled = economy.Bones < production.MinerCostOf("skeletalMiner");
+        }
     }
 
     public void OpenUpgradesPanel() => _upgradesPanel?.Open();

@@ -136,7 +136,11 @@ public partial class Chunk6Acceptance : Node
         Require(catalog.Archetypes[0].SoulDrop == 5, "Basic Angel soul drop changed.");
         RequireClose(plan.Schedule.InitialDelaySeconds, 1f, "Initial spawn delay changed.");
         RequireClose(plan.Schedule.IntervalSeconds, 2f, "Spawn interval changed.");
-        Require(plan.Schedule.MaxActive == 12, "Active enemy cap changed.");
+        Require(plan.Schedule.MaxActive == 250, "Active enemy cap changed.");
+        Require(plan.Schedule.Tracks.Length == 11 && plan.Schedule.Tracks[0].ArchetypeId == "cultist" &&
+                Math.Abs(plan.Schedule.Tracks[0].StartSeconds) <= Tolerance &&
+                plan.Schedule.Tracks.All(track => track.InitialIntervalSeconds > track.MinimumIntervalSeconds),
+            "The spawn plan must carry one ramping track per kind, Cultists first at zero.");
 
         RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 3", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
         RequireInvalidCatalog(catalogJson.Replace("\"schemaVersion\": 3,", "\"schemaVersion\": 3, \"unknown\": true,", StringComparison.Ordinal), "unknown");
@@ -147,13 +151,13 @@ public partial class Chunk6Acceptance : Node
         RequireInvalidCatalog(catalogJson.Replace("\"maximumHealth\": 60", "\"maximumHealth\": 0", StringComparison.Ordinal), "maximumHealth");
         RequireInvalidCatalog("{\"schemaVersion\":3}", "archetypes");
 
-        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 3", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
-        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 3,", "\"schemaVersion\": 3, \"unknown\": true,", StringComparison.Ordinal), "unknown");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 4", "\"schemaVersion\": 99", StringComparison.Ordinal), "schemaVersion");
+        RequireInvalidPlan(planJson.Replace("\"schemaVersion\": 4,", "\"schemaVersion\": 4, \"unknown\": true,", StringComparison.Ordinal), "unknown");
         RequireInvalidPlan(planJson.Replace("\"intervalSeconds\": 2", "\"intervalSeconds\": 0", StringComparison.Ordinal), "intervalSeconds");
         RequireInvalidPlan(planJson.Replace("\"verticalFraction\": 0.08", "\"verticalFraction\": 1.5", StringComparison.Ordinal), "verticalFraction");
-        RequireInvalidPlan("{\"schemaVersion\":3}", "schedule");
+        RequireInvalidPlan("{\"schemaVersion\":4}", "schedule");
         RequireInvalidPlan(
-            "{\"schemaVersion\":3,\"schedule\":null,\"entrySources\":[]}",
+            "{\"schemaVersion\":4,\"schedule\":null,\"entrySources\":[]}",
             "schedule");
 
         EnemySpawnPlanLoadResult shallowDescent = EnemySpawnPlanDefinitionLoader.LoadJson(
@@ -220,9 +224,9 @@ public partial class Chunk6Acceptance : Node
         director.EnemyReachedWall += _ => arrivalEvents++;
 
         director._Process(0.5d);
-        Require(director.ActiveEnemies.Count == 0, "Enemy spawned before the initial delay elapsed.");
-        director._Process(0.6d);
-        Require(director.ActiveEnemies.Count == 1, "First enemy did not spawn at one simulation second.");
+        Require(director.ActiveEnemies.Count == 0, "Enemy spawned before the opening beat elapsed.");
+        director._Process(1.6d);
+        Require(director.ActiveEnemies.Count == 1, "The first Cultist did not arrive on the opening beat.");
 
         EnemyUnit pauseProbe = director.ActiveEnemies[0];
         pauseProbe.SetPhysicsProcess(true);
@@ -242,25 +246,25 @@ public partial class Chunk6Acceptance : Node
         // to be near zero whatever ran before this section.
         int beforeDrain = director.ActiveEnemies.Count;
         int guardSteps = 0;
-        while (director.ActiveEnemies.Count == beforeDrain && guardSteps++ < 100)
+        while (director.ActiveEnemies.Count == beforeDrain && guardSteps++ < 400)
         {
             director._Process(0.05d);
         }
 
         Require(director.ActiveEnemies.Count == beforeDrain + 1, "Could not reach a fresh spawn to time the interval from.");
-        director._Process(0.9d);
-        Require(director.ActiveEnemies.Count == beforeDrain + 1, "Second enemy spawned before the one-second interval.");
-        director._Process(0.2d);
-        Require(director.ActiveEnemies.Count == beforeDrain + 2, "Second enemy did not spawn after the one-second interval.");
+        director._Process(6.5d);
+        Require(director.ActiveEnemies.Count == beforeDrain + 1, "Second enemy spawned before the Cultist track's opening interval.");
+        director._Process(0.5d);
+        Require(director.ActiveEnemies.Count == beforeDrain + 2, "Second enemy did not spawn after the Cultist track's opening interval.");
 
-        while (director.TrySpawnScheduledEnemy())
+        while (director.ActiveEnemies.Count < 24 && director.TrySpawnScheduledEnemy())
         {
         }
 
-        Require(director.ActiveEnemies.Count == 24, "EnemyDirector did not stabilize at the configured cap of 24.");
+        Require(director.ActiveEnemies.Count == 24, "Could not gather the opening twenty-four.");
         Require(spawnedEvents == 24, "EnemySpawned did not fire exactly once per enemy.");
         Require(spawned.All(unit => unit.ArchetypeId == "cultist" && unit.SourceId == "easternApproach"),
-            "The opening phase of the progression must send Cultists marching in from the east.");
+            "The opening of the war must send Cultists marching in from the east.");
 
         string[] expectedRoutes = ["north", "center", "south"];
         Require(spawned.Select((unit, index) => unit.RouteId == expectedRoutes[index % expectedRoutes.Length]).All(matches => matches),
@@ -270,13 +274,16 @@ public partial class Chunk6Acceptance : Node
         // height clamped to the Wall's span. Angels that come down beyond
         // the Wall's ends share the end points; their bodies sort out the
         // crowding, exactly like the horde.
+        // Entries scatter off their routes now (playtest round 6):
+        // each destination still belongs to its route's height,
+        // within the scatter band.
         float[] expectedDestinationY = [228f, 376f, 524f];
         for (int index = 0; index < spawned.Count; index++)
         {
             RequireClose(spawned[index].Destination.X, 296f,
                 $"Enemy {index} did not make for the Wall itself.");
-            RequireClose(spawned[index].Destination.Y, expectedDestinationY[index % expectedDestinationY.Length],
-                $"Enemy {index} did not make for the Wall point nearest its landing.");
+            Require(Math.Abs(spawned[index].Destination.Y - expectedDestinationY[index % expectedDestinationY.Length]) <= 95f,
+                $"Enemy {index} strayed beyond the scatter band around its route.");
         }
 
         EnemyUnit arrivalProbe = spawned[0];
@@ -291,9 +298,26 @@ public partial class Chunk6Acceptance : Node
             "Enemy did not enter WaitingAtWall at its destination.");
         Require(arrivalEvents == 1, "Wall arrival event did not fire exactly once.");
 
-        director._Process(100d);
-        Require(director.ActiveEnemies.Count == 32,
-            "After 100 seconds the second progression phase rules: the cap is 32 and the director must not exceed it.");
+        // Accumulation (Rahl's spawn model): as the war ages the
+        // Inquisitors JOIN the Cultists — the roster grows, it
+        // never swaps — and the global cap of 250 holds.
+        for (int pump = 0; pump < 6; pump++)
+        {
+            director._Process(30d);
+        }
+
+        Require(director.ActiveEnemies.Count > 24, "The war did not grow as it aged.");
+        Require(director.ActiveEnemies.Any(unit => unit.ArchetypeId == "inquisitor"),
+            "Inquisitors never joined the Cultists — kinds must accumulate, not replace.");
+        int fillGuard = 0;
+        while (director.ActiveEnemies.Count < 250 && fillGuard++ < 400)
+        {
+            director._Process(30d);
+        }
+
+        Require(director.ActiveEnemies.Count == 250, "EnemyDirector did not stabilize at the configured cap of 250.");
+        director._Process(30d);
+        Require(director.ActiveEnemies.Count == 250, "EnemyDirector exceeded the cap of 250.");
         await WaitFrames(1);
     }
 

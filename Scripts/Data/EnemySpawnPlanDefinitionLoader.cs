@@ -22,7 +22,7 @@ public sealed class EnemySpawnPlanLoadResult
 
 public static class EnemySpawnPlanDefinitionLoader
 {
-    private const int SupportedSchemaVersion = 3;
+    private const int SupportedSchemaVersion = 4;
     public const string DescentSourceKind = "descent";
     public const string EastBoundarySourceKind = "eastBoundary";
 
@@ -97,48 +97,26 @@ public static class EnemySpawnPlanDefinitionLoader
                 AddError(errors, sourcePath, "schedule.maxActive", "must be positive.");
             }
 
-            EnemySpawnPhaseDefinition[] phases = schedule.Phases ?? [];
-            float previousPhaseStart = -1f;
-            for (int index = 0; index < phases.Length; index++)
+            EnemySpawnTrackDefinition[] tracks = schedule.Tracks ?? [];
+            for (int index = 0; index < tracks.Length; index++)
             {
-                EnemySpawnPhaseDefinition? phase = phases[index];
-                string phasePath = $"schedule.phases[{index}]";
-                if (phase is null)
+                EnemySpawnTrackDefinition? track = tracks[index];
+                string trackPath = $"schedule.tracks[{index}]";
+                if (track is null)
                 {
-                    AddError(errors, sourcePath, phasePath, "must not be null.");
+                    AddError(errors, sourcePath, trackPath, "must not be null.");
                     continue;
                 }
 
-                if (index == 0 && phase.StartSeconds != 0f)
+                ValidateId(track.ArchetypeId, sourcePath, $"{trackPath}.archetypeId", errors);
+                ValidateId(track.SourceId, sourcePath, $"{trackPath}.sourceId", errors);
+                ValidateNonNegative(track.StartSeconds, sourcePath, $"{trackPath}.startSeconds", errors);
+                ValidatePositive(track.InitialIntervalSeconds, sourcePath, $"{trackPath}.initialIntervalSeconds", errors);
+                ValidatePositive(track.MinimumIntervalSeconds, sourcePath, $"{trackPath}.minimumIntervalSeconds", errors);
+                ValidatePositive(track.HalvingSeconds, sourcePath, $"{trackPath}.halvingSeconds", errors);
+                if (track.MinimumIntervalSeconds > track.InitialIntervalSeconds)
                 {
-                    AddError(errors, sourcePath, $"{phasePath}.startSeconds", "the first phase must start at 0.");
-                }
-
-                if (phase.StartSeconds <= previousPhaseStart)
-                {
-                    AddError(errors, sourcePath, $"{phasePath}.startSeconds", "phases must start in strictly increasing order.");
-                }
-
-                previousPhaseStart = phase.StartSeconds;
-                ValidatePositive(phase.IntervalSeconds, sourcePath, $"{phasePath}.intervalSeconds", errors);
-                if (phase.MaxActive <= 0)
-                {
-                    AddError(errors, sourcePath, $"{phasePath}.maxActive", "must be positive.");
-                }
-
-                EnemySpawnScheduleEntryDefinition[] phaseSequence = phase.Sequence ?? [];
-                for (int entryIndex = 0; entryIndex < phaseSequence.Length; entryIndex++)
-                {
-                    EnemySpawnScheduleEntryDefinition? entry = phaseSequence[entryIndex];
-                    string entryPath = $"{phasePath}.sequence[{entryIndex}]";
-                    if (entry is null)
-                    {
-                        AddError(errors, sourcePath, entryPath, "must not be null.");
-                        continue;
-                    }
-
-                    ValidateId(entry.ArchetypeId, sourcePath, $"{entryPath}.archetypeId", errors);
-                    ValidateId(entry.SourceId, sourcePath, $"{entryPath}.sourceId", errors);
+                    AddError(errors, sourcePath, $"{trackPath}.minimumIntervalSeconds", "must not exceed the initial interval.");
                 }
             }
 

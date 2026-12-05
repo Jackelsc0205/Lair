@@ -220,15 +220,15 @@ public partial class Chunk15Acceptance : Node
 
         Step = "hud";
         // --- The defenses live in the Upgrades panel (Box 11a): the main
-        // screen carries the UPGRADES button and the Raise dropdown. ---
+        // screen carries the UPGRADES button and the Raise buttons. ---
         RunHud hud = game.GetNode<RunHud>("HUD/RunHud");
         List<Button> buttons = [];
         List<Label> labels = [];
         CollectControls(hud, buttons, labels);
         Require(buttons.Any(button => button.Text == "UPGRADES"),
             "The HUD has no UPGRADES button.");
-        Require(buttons.Any(button => button.Text.StartsWith("Raise", StringComparison.Ordinal)),
-            "The HUD raise control is not a dropdown.");
+        Require(buttons.Any(button => button.Name.ToString() == "Raise_warriorSkeleton"),
+            "The HUD raise controls must be buttons, one per kind of dead.");
         hud.OpenUpgradesPanel();
         buttons.Clear();
         CollectControls(hud, buttons, labels);

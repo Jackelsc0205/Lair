@@ -72,10 +72,32 @@ public partial class UpgradesPanel : PanelContainer
         }
     }
 
+    // Solid and opaque, with a clear edge: what is written on a
+    // panel must never fight the battlefield behind it.
+    public static StyleBoxFlat SolidPanelStyle() => new()
+    {
+        BgColor = new Color(0.07f, 0.06f, 0.05f, 1f),
+        BorderColor = new Color(0.85f, 0.78f, 0.55f, 1f),
+        BorderWidthLeft = 2,
+        BorderWidthTop = 2,
+        BorderWidthRight = 2,
+        BorderWidthBottom = 2,
+        CornerRadiusTopLeft = 6,
+        CornerRadiusTopRight = 6,
+        CornerRadiusBottomLeft = 6,
+        CornerRadiusBottomRight = 6,
+        ContentMarginLeft = 10,
+        ContentMarginTop = 10,
+        ContentMarginRight = 10,
+        ContentMarginBottom = 10
+    };
+
     private void Build()
     {
         ProcessMode = ProcessModeEnum.Always;
+        AddThemeStyleboxOverride("panel", SolidPanelStyle());
         Visible = false;
+
         SetAnchorsPreset(LayoutPreset.FullRect);
         OffsetLeft = 24;
         OffsetTop = 24;

@@ -65,7 +65,11 @@ public partial class Chunk9Acceptance : Node
             $"Warrior health is not the Echelon block value 20; it is {warrior.CurrentHealth}/{warrior.MaximumHealth}.");
 
         EnemyUnit angel = await SpawnAngel(enemyDirector);
-        friendlyDirector._Process(0.3d);
+        // The slow tick (2026-12-05): an idle warrior re-looks
+        // twice a second rather than every pass, so the director
+        // is advanced a full second before the acquisition is
+        // asserted.
+        friendlyDirector._Process(1d);
         await WaitFrames(2);
         Require(warrior.CurrentTarget == angel, "Warrior did not take the angel as its target.");
 

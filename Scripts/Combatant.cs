@@ -23,7 +23,7 @@ public sealed class Combatant
         DiceRoller? dice = null)
     {
         Armor = armor;
-        MaximumActionPoints = Math.Max(0f, maximumActionPoints);
+        _baseMaximumActionPoints = Math.Max(0f, maximumActionPoints);
         CurrentActionPoints = MaximumActionPoints;
         MaximumShield = Math.Max(0, maximumShield);
         ShieldPoints = MaximumShield;
@@ -32,8 +32,19 @@ public sealed class Combatant
         Dice = dice ?? new DiceRoller();
     }
 
+    private readonly float _baseMaximumActionPoints;
+    private float _bonusMaximumActionPoints;
+
     public int Armor { get; }
-    public float MaximumActionPoints { get; }
+    public float MaximumActionPoints => _baseMaximumActionPoints + _bonusMaximumActionPoints;
+
+    // A temporary swell (or shrink) of the AP pool — Surge of Wrath
+    // grants +5 AP for its duration.
+    public void AdjustMaximumActionPoints(float delta)
+    {
+        _bonusMaximumActionPoints = Math.Max(-_baseMaximumActionPoints, _bonusMaximumActionPoints + delta);
+        CurrentActionPoints = Math.Min(CurrentActionPoints, MaximumActionPoints);
+    }
     public float CurrentActionPoints { get; private set; }
     public int MaximumShield { get; }
     public int ShieldPoints { get; private set; }

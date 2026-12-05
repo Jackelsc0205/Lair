@@ -195,6 +195,30 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
     private bool _maulArmed = true;
     private double _maulTimer;
+    private double _wrathSeconds;
+
+    // Mending Blast and other healing: never above full.
+    public void Heal(int amount)
+    {
+        if (IsDead || amount <= 0)
+        {
+            return;
+        }
+
+        CurrentHealth = Math.Min(MaximumHealth, CurrentHealth + amount);
+    }
+
+    // Surge of Wrath: a returned skeleton fights harder for a while —
+    // +1 damage die and +5 AP.
+    public void ApplyWrath(double seconds)
+    {
+        if (_wrathSeconds <= 0d)
+        {
+            Combat.AdjustMaximumActionPoints(5f);
+        }
+
+        _wrathSeconds = Math.Max(_wrathSeconds, seconds);
+    }
 
     public void ApplyDamage(int damage)
     {
@@ -257,6 +281,15 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             if (_maulTimer <= 0d && Combat is not null)
             {
                 Combat.RegenMultiplier = 1d;
+            }
+        }
+
+        if (_wrathSeconds > 0d)
+        {
+            _wrathSeconds -= delta;
+            if (_wrathSeconds <= 0d && Combat is not null)
+            {
+                Combat.AdjustMaximumActionPoints(-5f);
             }
         }
 
@@ -412,7 +445,7 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         }
 
         KnightAura(out int auraDamage, out _);
-        int damageDice = weapon.DamageDice + EffectTotal("damageDice");
+        int damageDice = weapon.DamageDice + EffectTotal("damageDice") + (_wrathSeconds > 0d ? 1 : 0);
         // Pack Hunter: +1d12 for every other War Hound beside the target.
         if ((_upgrades?.HasSpecial(_archetype.Id, "packHunter") ?? false) && FriendlySource is not null)
         {

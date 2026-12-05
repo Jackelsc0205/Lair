@@ -142,6 +142,23 @@ public partial class RatDirector : Node
         RunControllerNode.Economy?.CreditCollectedBones(amount);
     }
 
+    // Rat Drop-Off: with the Censer's unlock bought, a carrying rat
+    // delivers at the nearest standing Censer instead of walking all
+    // the way back to the Pile — the bones still land in the Pile.
+    internal Vector2 DeliveryPoint(Vector2 ratPosition, Vector2 pilePoint)
+    {
+        if (RunControllerNode.Upgrades?.HasSpecial("plagueCenser", "ratDropOff") ?? false)
+        {
+            Vector2? censer = RunControllerNode.Defense?.NearestCenserPosition(ratPosition);
+            if (censer is not null && censer.Value.DistanceTo(ratPosition) < pilePoint.DistanceTo(ratPosition))
+            {
+                return censer.Value;
+            }
+        }
+
+        return pilePoint;
+    }
+
     private void SpawnRat()
     {
         RatUnit rat = new();

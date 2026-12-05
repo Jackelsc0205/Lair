@@ -182,6 +182,15 @@ public partial class FriendlyDirector : Node
         throw new InvalidOperationException($"Unknown friendly archetype '{archetypeId}'.");
     }
 
+    // Raise a fresh skeleton at an exact spot (the Catapult's Rising
+    // Payload lands them where the shot fell).
+    public FriendlyUnit SpawnArchetypeAt(string archetypeId, Vector2 position)
+    {
+        FriendlyUnit unit = Resurrect(archetypeId, position, 1f);
+        unit.SetHealthForRevival(unit.MaximumHealth);
+        return unit;
+    }
+
     private FriendlyUnit SpawnUnit(FriendlyArchetypeDefinition archetype)
     {
         Vector2 spawnPoint = BattlefieldNode.SkeletonSpawnPoint.GlobalPosition;

@@ -77,8 +77,8 @@ public partial class Chunk16Acceptance : Node
             game.GetNode<RatDirector>("World/RatDirector").SetProcess(false);
 
             // --- The catalog: the three Lesser trees and the Mana tree. ---
-            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 233,
-                $"The catalog must carry 233 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
+            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 318,
+                $"The catalog must carry 318 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
             Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 313,
                 "The BLIGHT raise ladder must match the Sheet (50, 125, 313...).");
 

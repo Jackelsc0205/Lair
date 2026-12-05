@@ -40,6 +40,16 @@ public partial class EnemyUnit : CharacterBody2D
         ToHitPenalty = Math.Max(ToHitPenalty, amount);
         ToHitPenaltySeconds = Math.Max(ToHitPenaltySeconds, seconds);
     }
+
+    // Iron Grasp: rooted in place for the duration. AP still
+    // regenerates, and an engaged angel can still swing — it just
+    // cannot move.
+    public double ImmobilizedSeconds { get; private set; }
+
+    public void Immobilize(double seconds)
+    {
+        ImmobilizedSeconds = Math.Max(ImmobilizedSeconds, seconds);
+    }
     public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
     public int Armor => _archetype?.Armor ?? 0;
     public int SoulDrop => _archetype?.SoulDrop ?? 0;
@@ -128,6 +138,11 @@ public partial class EnemyUnit : CharacterBody2D
             }
         }
 
+        if (ImmobilizedSeconds > 0d)
+        {
+            ImmobilizedSeconds -= delta;
+        }
+
         if (!_initialized || _archetype is null || MovementState == EnemyMovementState.Dead)
         {
             Velocity = Vector2.Zero;
@@ -154,6 +169,12 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         if (MovementState == EnemyMovementState.WaitingAtWall)
+        {
+            Velocity = Vector2.Zero;
+            return;
+        }
+
+        if (ImmobilizedSeconds > 0d)
         {
             Velocity = Vector2.Zero;
             return;

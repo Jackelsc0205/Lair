@@ -131,7 +131,15 @@ public partial class EnemyWallAttackDirector : Node
 
         if (result.Hit && !result.ShieldBlocked)
         {
-            int spikes = RunControllerNode.Necromancer?.Brawn ?? 0;
+            int brawn = RunControllerNode.Necromancer?.Brawn ?? 0;
+            int spikes = brawn + (RunControllerNode.Upgrades?.TotalEffect("wall", "wallSpikes") ?? 0);
+            // Vengeful Wall: a Wall that takes damage answers back
+            // with his Brawn again.
+            if (result.DamageDealt > 0 && (RunControllerNode.Upgrades?.HasSpecial("wall", "vengefulWall") ?? false))
+            {
+                spikes += brawn;
+            }
+
             if (spikes > 0)
             {
                 unit.TakeDamage(spikes);

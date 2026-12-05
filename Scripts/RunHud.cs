@@ -65,6 +65,10 @@ public partial class RunHud : Control
     private ProgressBar? _xpBar;
     private Label? _xpLevelLabel;
 
+    // A locked spell reads as locked by sitting dim on the
+    // row — the word "locked" never goes on a button face.
+    private static readonly Color LockedSpellDim = new(1f, 1f, 1f, 0.45f);
+
     // The debug spawner, reachable by tests and removable with the
     // panel itself.
     public DebugPanel? DebugPanel => _debugPanel;
@@ -430,7 +434,6 @@ public partial class RunHud : Control
         _spellModeButton.Pressed += () => SetBottomMode(true);
         ApplyButtonStyle(_spellModeButton, false);
         modeRow.AddChild(_spellModeButton);
-        modeRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
         _spellHome = new HBoxContainer { Name = "SpellHome" };
         _spellHome.AddThemeConstantOverride("separation", 6);
@@ -443,9 +446,17 @@ public partial class RunHud : Control
         _spellHome.Visible = false;
 
         // The queue label rides in the toggle row; the scene's
-        // old raise row goes dark.
+        // old raise row goes dark. The readout owns the row's
+        // slack and trims with an ellipsis inside it — a busy
+        // queue writes a long line, and Rahl's law says nothing
+        // crosses the bar's right edge, ever.
         Node raiseRow = QueueLabelNode.GetParent();
         raiseRow.RemoveChild(QueueLabelNode);
+        QueueLabelNode.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        QueueLabelNode.HorizontalAlignment = HorizontalAlignment.Right;
+        QueueLabelNode.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        QueueLabelNode.ClipText = true;
+        QueueLabelNode.MouseFilter = MouseFilterEnum.Ignore;
         modeRow.AddChild(QueueLabelNode);
         if (raiseRow is Control raiseRowControl)
         {
@@ -651,16 +662,15 @@ public partial class RunHud : Control
             return;
         }
 
-        NecromancerSpellsDefinition spells = necromancer.Definition.Spells;
         _manaLabel = new Label();
         HBoxContainer row = new() { Name = "SpellRow", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddThemeConstantOverride("separation", 6);
-        _soulBlastButton = MakeSpellButton($"Soul Blast · {spells.SoulBlast.ManaCost}", () => _runController?.CastSoulBlast());
-        _boneWallButton = MakeSpellButton($"Bone Wall · {spells.BoneWall.ManaCost}", () => _runController?.CastBoneWall());
-        _undeadExplosionButton = MakeSpellButton($"Undead Explosion · {spells.UndeadExplosion.ManaCost}", () => _runController?.CastUndeadExplosion());
-        _graspsButton = MakeSpellButton($"Grasps · {spells.GraspsOfTheAncient.ManaCost}", () => _runController?.CastGrasps());
-        _surgeButton = MakeSpellButton($"Surge · {spells.ReanimatedSurge.ManaCost}", () => _runController?.CastReanimatedSurge());
-        _luckSurgeButton = MakeSpellButton("Luck Surge", () => _runController?.SpendLuckSurge());
+        _soulBlastButton = MakeSpellButton(SpellShortName("soulBlast"), () => _runController?.CastSoulBlast());
+        _boneWallButton = MakeSpellButton(SpellShortName("boneWall"), () => _runController?.CastBoneWall());
+        _undeadExplosionButton = MakeSpellButton(SpellShortName("undeadExplosion"), () => _runController?.CastUndeadExplosion());
+        _graspsButton = MakeSpellButton(SpellShortName("grasps"), () => _runController?.CastGrasps());
+        _surgeButton = MakeSpellButton(SpellShortName("reanimatedSurge"), () => _runController?.CastReanimatedSurge());
+        _luckSurgeButton = MakeSpellButton(SpellShortName("luckSurge"), () => _runController?.SpendLuckSurge());
         row.AddChild(_soulBlastButton);
         row.AddChild(_boneWallButton);
         row.AddChild(_undeadExplosionButton);
@@ -706,6 +716,23 @@ public partial class RunHud : Control
         }
     }
 
+    // Short labels for the spell row, under the same law as
+    // the raise row: the full names with their costs — and
+    // worse, "· locked" spelled out — stretched the row off
+    // the phone's right edge (playtest build #11). The menu
+    // keeps the full names and costs; the row stays terse,
+    // and a locked spell sits dim instead of saying so.
+    private static string SpellShortName(string spellId) => spellId switch
+    {
+        "soulBlast" => "Soul Blast",
+        "boneWall" => "Bone Wall",
+        "undeadExplosion" => "Explosion",
+        "grasps" => "Grasps",
+        "reanimatedSurge" => "Surge",
+        "luckSurge" => "Luck Surge",
+        _ => spellId
+    };
+
     // Short labels for the raise row: the full names
     // ("Necromancer Acolyte") stretched the row off the phone's
     // screen. The menu keeps the full names; the row stays terse.
@@ -741,35 +768,35 @@ public partial class RunHud : Control
         if (_soulBlastButton is not null)
         {
             bool unlocked = necromancer.SpellUnlocked("soulBlast");
-            _soulBlastButton.Text = unlocked ? $"Soul Blast · {spells.SoulBlast.ManaCost}" : "Soul Blast · locked";
+            _soulBlastButton.Modulate = unlocked ? Colors.White : LockedSpellDim;
             _soulBlastButton.Disabled = !running || !unlocked || necromancer.Mana < spells.SoulBlast.ManaCost || ap < spells.SoulBlast.ActionPointCost || !_runController.HasLivingEnemies;
         }
 
         if (_boneWallButton is not null)
         {
             bool unlocked = necromancer.SpellUnlocked("boneWall");
-            _boneWallButton.Text = unlocked ? $"Bone Wall · {spells.BoneWall.ManaCost}" : "Bone Wall · locked";
+            _boneWallButton.Modulate = unlocked ? Colors.White : LockedSpellDim;
             _boneWallButton.Disabled = !running || !unlocked || necromancer.Mana < spells.BoneWall.ManaCost || ap < spells.BoneWall.ActionPointCost;
         }
 
         if (_undeadExplosionButton is not null)
         {
             bool unlocked = necromancer.SpellUnlocked("undeadExplosion");
-            _undeadExplosionButton.Text = unlocked ? $"Undead Explosion · {spells.UndeadExplosion.ManaCost}" : "Undead Explosion · locked";
+            _undeadExplosionButton.Modulate = unlocked ? Colors.White : LockedSpellDim;
             _undeadExplosionButton.Disabled = !running || !unlocked || necromancer.Mana < spells.UndeadExplosion.ManaCost || ap < spells.UndeadExplosion.ActionPointCost || !_runController.HasLivingFriendlies;
         }
 
         if (_graspsButton is not null)
         {
             bool unlocked = necromancer.SpellUnlocked("grasps");
-            _graspsButton.Text = unlocked ? $"Grasps · {spells.GraspsOfTheAncient.ManaCost}" : "Grasps · locked";
+            _graspsButton.Modulate = unlocked ? Colors.White : LockedSpellDim;
             _graspsButton.Disabled = !running || !unlocked || necromancer.Mana < spells.GraspsOfTheAncient.ManaCost || ap < spells.GraspsOfTheAncient.ActionPointCost || !_runController.HasLivingEnemies;
         }
 
         if (_surgeButton is not null)
         {
             bool unlocked = necromancer.SpellUnlocked("reanimatedSurge");
-            _surgeButton.Text = unlocked ? $"Reanimated Surge · {spells.ReanimatedSurge.ManaCost}" : "Reanimated Surge · locked";
+            _surgeButton.Modulate = unlocked ? Colors.White : LockedSpellDim;
             _surgeButton.Disabled = !running || !unlocked || necromancer.Mana < spells.ReanimatedSurge.ManaCost || ap < spells.ReanimatedSurge.ActionPointCost || _runController.FallenCount == 0;
         }
 

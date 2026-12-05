@@ -98,14 +98,35 @@ public partial class Chunk29Acceptance : Node
             fast.EmitSignal(Button.SignalName.Pressed);
             Require(game.SelectedSpeed?.Id == "fast", "The Fast button sets the run speed.");
 
-            // --- The raise buttons: big squares, name over cost. ---
+            // --- The raise buttons: big squares, name over cost,
+            // and the whole row FITS the screen (playtest fix:
+            // the row used to run off the phone's right edge). ---
             HBoxContainer raiseGrid = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/RaiseGrid");
             Button[] raiseButtons = raiseGrid.GetChildren().OfType<Button>().ToArray();
             Require(raiseButtons.Length >= 11, "Every kind of dead — and the Miner — gets a raise button.");
-            Require(raiseButtons.All(button => button.CustomMinimumSize.X >= 100f && button.CustomMinimumSize.Y >= 50f),
+            await Frames(2);
+            Require(raiseButtons.All(button => button.GetGlobalRect().Size.X >= 100f && button.GetGlobalRect().Size.Y >= 50f),
                 "Raise buttons are big squares, easy to click.");
+            Require(raiseButtons.All(button => button.GetGlobalRect().End.X <= 1281f),
+                "No raise button runs off the right edge of the screen.");
             Require(raiseButtons.All(button => button.Text.Contains('\n')),
                 "A raise button shows the name on one line and the cost under it.");
+
+            // --- The bottom toggle: RAISE and SPELLS take turns
+            // owning the row. ---
+            HBoxContainer spellHome = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/SpellHome");
+            Button spellMode = hud.GetNode<Button>("BottomBar/BottomMargin/BottomRows/ModeRow/SpellMode");
+            Button raiseMode = hud.GetNode<Button>("BottomBar/BottomMargin/BottomRows/ModeRow/RaiseMode");
+            Require(raiseGrid.Visible && !spellHome.Visible, "The bar opens on RAISE.");
+            spellMode.EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(spellHome.Visible && !raiseGrid.Visible, "SPELLS takes the row: the spells show, the raises hide.");
+            List<Button> spellButtons = [];
+            CollectButtons(spellHome, spellButtons);
+            Require(spellButtons.Count >= 6, "The spells are real buttons now, not just names.");
+            raiseMode.EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(raiseGrid.Visible && !spellHome.Visible, "RAISE takes the row back.");
 
             // --- The menu is a stat block you edit. ---
             hud.OpenUpgradesPanel();

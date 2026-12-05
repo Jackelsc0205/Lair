@@ -271,7 +271,10 @@ public partial class GodDirector : Node
     {
         int tiers = Tiers;
         int beams = tiers >= 1 ? 3 : 1;
-        float lengthFeet = (tiers >= 1 ? 35f : 20f) * BeamScale;
+        // 60 ft base (Rahl's ruling, 2026-12-05): at the old
+        // 20 ft God spent his whole advance out of range of
+        // everything he was aiming at. Tier 1's +15 ft stands.
+        float lengthFeet = (tiers >= 1 ? 75f : 60f) * BeamScale;
         float widthFeet = (tiers >= 1 ? 10f : 5f) * BeamScale;
         float length = lengthFeet * WorldScale.PixelsPerFoot;
         float halfWidth = widthFeet * WorldScale.PixelsPerFoot / 2f;
@@ -314,6 +317,15 @@ public partial class GodDirector : Node
     private void FireBeam(Vector2 direction, float length, float halfWidth)
     {
         string damageType = _god!.Archetype?.Attack?.DamageType ?? "Radiant";
+
+        // The beam is SEEN (2026-12-05): a lance of light from
+        // God to the beam's end. Before this, his volleys were
+        // invisible and he read as doing nothing at all.
+        if (_god.GetParent() is not null)
+        {
+            BeamEffect.Spawn(_god.GetParent(), _god.GlobalPosition, direction, length, halfWidth * 2f,
+                new Color(1f, 0.9f, 0.55f, 0.75f));
+        }
 
         foreach (FriendlyUnit unit in _friendlies.ActiveUnits.Where(item => !item.IsDead).ToList())
         {

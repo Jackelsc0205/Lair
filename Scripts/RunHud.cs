@@ -59,6 +59,8 @@ public partial class RunHud : Control
     private DebugPanel? _debugPanel;
     private HBoxContainer? _spellHome;
     private HBoxContainer? _raiseHome;
+    private Button? _raiseModeButton;
+    private Button? _spellModeButton;
     private VBoxContainer? _menuStack;
     private ProgressBar? _xpBar;
     private Label? _xpLevelLabel;
@@ -382,13 +384,15 @@ public partial class RunHud : Control
         xpPanel.AddChild(xpRow);
         AddChild(xpPanel);
 
-        // The bottom bar: his mana and queue on the first line,
-        // his spells on the second, the big raise buttons last.
+        // The bottom bar: one row of big buttons under a toggle.
+        // RAISE and SPELLS take turns owning the row — eleven
+        // raise buttons and six spell buttons side by side ran
+        // off the phone's right edge (Rahl's playtest, 2026-12-05).
         PanelContainer bottom = new() { Name = "BottomBar" };
         bottom.SetAnchorsPreset(LayoutPreset.BottomWide);
         bottom.OffsetLeft = 6;
         bottom.OffsetRight = -6;
-        bottom.OffsetTop = -148;
+        bottom.OffsetTop = -116;
         bottom.OffsetBottom = -6;
         bottom.AddThemeStyleboxOverride("panel", RunPanelNode.GetThemeStylebox("panel"));
         AddChild(bottom);
@@ -401,6 +405,33 @@ public partial class RunHud : Control
         VBoxContainer bottomRows = new() { Name = "BottomRows" };
         bottomRows.AddThemeConstantOverride("separation", 6);
         bottomMargin.AddChild(bottomRows);
+
+        // The toggle row: RAISE | SPELLS, and the queue readout,
+        // which stays visible in both modes.
+        HBoxContainer modeRow = new() { Name = "ModeRow" };
+        modeRow.AddThemeConstantOverride("separation", 6);
+        bottomRows.AddChild(modeRow);
+        ButtonGroup modeGroup = new();
+        _raiseModeButton = new Button
+        {
+            Name = "RaiseMode", Text = "RAISE", ToggleMode = true, ButtonGroup = modeGroup,
+            CustomMinimumSize = new Vector2(120f, 34f)
+        };
+        _raiseModeButton.AddThemeFontSizeOverride("font_size", 15);
+        _raiseModeButton.Pressed += () => SetBottomMode(false);
+        ApplyButtonStyle(_raiseModeButton, false);
+        modeRow.AddChild(_raiseModeButton);
+        _spellModeButton = new Button
+        {
+            Name = "SpellMode", Text = "SPELLS", ToggleMode = true, ButtonGroup = modeGroup,
+            CustomMinimumSize = new Vector2(120f, 34f)
+        };
+        _spellModeButton.AddThemeFontSizeOverride("font_size", 15);
+        _spellModeButton.Pressed += () => SetBottomMode(true);
+        ApplyButtonStyle(_spellModeButton, false);
+        modeRow.AddChild(_spellModeButton);
+        modeRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
         _spellHome = new HBoxContainer { Name = "SpellHome" };
         _spellHome.AddThemeConstantOverride("separation", 6);
         bottomRows.AddChild(_spellHome);
@@ -408,12 +439,14 @@ public partial class RunHud : Control
         raiseHome.AddThemeConstantOverride("separation", 6);
         bottomRows.AddChild(raiseHome);
         _raiseHome = raiseHome;
+        _raiseModeButton.SetPressedNoSignal(true);
+        _spellHome.Visible = false;
 
-        // The queue label rides at the end of the spell line; the
-        // scene's old raise row goes dark.
+        // The queue label rides in the toggle row; the scene's
+        // old raise row goes dark.
         Node raiseRow = QueueLabelNode.GetParent();
         raiseRow.RemoveChild(QueueLabelNode);
-        _spellHome.AddChild(QueueLabelNode);
+        modeRow.AddChild(QueueLabelNode);
         if (raiseRow is Control raiseRowControl)
         {
             raiseRowControl.Visible = false;
@@ -620,7 +653,7 @@ public partial class RunHud : Control
 
         NecromancerSpellsDefinition spells = necromancer.Definition.Spells;
         _manaLabel = new Label();
-        HBoxContainer row = new() { Name = "SpellRow" };
+        HBoxContainer row = new() { Name = "SpellRow", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddThemeConstantOverride("separation", 6);
         _soulBlastButton = MakeSpellButton($"Soul Blast · {spells.SoulBlast.ManaCost}", () => _runController?.CastSoulBlast());
         _boneWallButton = MakeSpellButton($"Bone Wall · {spells.BoneWall.ManaCost}", () => _runController?.CastBoneWall());
@@ -648,10 +681,48 @@ public partial class RunHud : Control
 
     private Button MakeSpellButton(string text, Action onPressed)
     {
-        Button button = new() { Text = text };
+        Button button = new()
+        {
+            Text = text,
+            CustomMinimumSize = new Vector2(0f, 54f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
         button.Pressed += () => onPressed();
         return button;
     }
+
+    // The bottom bar's toggle: RAISE and SPELLS take turns
+    // owning the one big row.
+    private void SetBottomMode(bool spells)
+    {
+        if (_spellHome is not null)
+        {
+            _spellHome.Visible = spells;
+        }
+
+        if (_raiseHome is not null)
+        {
+            _raiseHome.Visible = !spells;
+        }
+    }
+
+    // Short labels for the raise row: the full names
+    // ("Necromancer Acolyte") stretched the row off the phone's
+    // screen. The menu keeps the full names; the row stays terse.
+    private static string RaiseShortName(string archetypeId, string displayName) => archetypeId switch
+    {
+        "warriorSkeleton" => "Warrior",
+        "archerSkeleton" => "Archer",
+        "spearguard" => "Spearguard",
+        "warHound" => "Hound",
+        "crow" => "Crow",
+        "bear" => "Bear",
+        "banshee" => "Banshee",
+        "boneGolem" => "Golem",
+        "dreadKnight" => "Dread Knight",
+        "acolyte" => "Acolyte",
+        _ => displayName
+    };
 
     private void OnNecromancerChanged() => RefreshSpellButtons();
 
@@ -729,11 +800,12 @@ public partial class RunHud : Control
             Button button = new()
             {
                 Name = $"Raise_{id}",
-                Text = $"{production.RaiseDisplayName(id)}\n{production.RaiseCost(id)}",
-                CustomMinimumSize = new Vector2(104f, 54f),
+                Text = $"{RaiseShortName(id, production.RaiseDisplayName(id))}\n{production.RaiseCost(id)}",
+                CustomMinimumSize = new Vector2(0f, 54f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 MouseFilter = MouseFilterEnum.Stop
             };
-            button.AddThemeFontSizeOverride("font_size", 16);
+            button.AddThemeFontSizeOverride("font_size", 15);
             button.Pressed += () => _runController?.Production?.QueueRaise(id);
             ApplyButtonStyle(button, false);
             _raiseButtons.Add(button);
@@ -744,10 +816,11 @@ public partial class RunHud : Control
         {
             Name = "RaiseMiner",
             Text = $"Miner\n{production.MinerCostOf("skeletalMiner")}",
-            CustomMinimumSize = new Vector2(104f, 54f),
+            CustomMinimumSize = new Vector2(0f, 54f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             MouseFilter = MouseFilterEnum.Stop
         };
-        minerButton.AddThemeFontSizeOverride("font_size", 16);
+        minerButton.AddThemeFontSizeOverride("font_size", 15);
         minerButton.Pressed += () => _runController?.Production?.BuyMiner();
         ApplyButtonStyle(minerButton, false);
         _raiseButtons.Add(minerButton);

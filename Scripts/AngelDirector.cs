@@ -368,12 +368,21 @@ public partial class AngelDirector : Node
             }
 
             Vector2 direction = (anchor.GlobalPosition - lux.GlobalPosition).Normalized();
+            // 60 ft (Rahl's ruling, 2026-12-05 — his beam and
+            // God's both stand at 60), and SEEN, like God's.
+            float beamLength = WorldScale.FeetToPixels(60f * AuraScale);
+            if (lux.GetParent() is not null)
+            {
+                BeamEffect.Spawn(lux.GetParent(), lux.GlobalPosition, direction, beamLength,
+                    WorldScale.FeetToPixels(5f * AuraScale), new Color(1f, 0.85f, 0.5f, 0.75f));
+            }
+
             foreach (FriendlyUnit unit in _friendlies.ActiveUnits.Where(item => !item.IsDead).ToList())
             {
                 Vector2 offset = unit.GlobalPosition - lux.GlobalPosition;
                 float along = offset.Dot(direction);
                 float across = MathF.Abs(offset.Dot(new Vector2(-direction.Y, direction.X)));
-                if (along >= 0f && along <= WorldScale.FeetToPixels(120f * AuraScale) && across <= WorldScale.FeetToPixels(5f * AuraScale) / 2f + 10f)
+                if (along >= 0f && along <= beamLength && across <= WorldScale.FeetToPixels(5f * AuraScale) / 2f + 10f)
                 {
                     ResolveSaveDamage(lux, unit, 7, 10, "speed", 5, potency);
                 }

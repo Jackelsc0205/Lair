@@ -37,6 +37,23 @@ public sealed class Combatant
     public float CurrentActionPoints { get; private set; }
     public int MaximumShield { get; }
     public int ShieldPoints { get; private set; }
+
+    // A multiplier on AP regeneration (the Bear's Maul doubles it).
+    public double RegenMultiplier { get; set; } = 1d;
+
+    // Damage dealt straight to the Shield pool (the Banshee's
+    // Inescapable Wail shreds 3). Returns what was actually shredded.
+    public int DamageShield(int amount)
+    {
+        int dealt = Math.Min(ShieldPoints, Math.Max(0, amount));
+        if (dealt > 0)
+        {
+            ShieldPoints -= dealt;
+            _shieldRefreshElapsed = 0d;
+        }
+
+        return dealt;
+    }
     public int DamageReduction { get; }
     public DiceRoller Dice { get; set; }
 
@@ -55,7 +72,7 @@ public sealed class Combatant
 
         if (MaximumActionPoints > 0f)
         {
-            float regenerated = (float)(MaximumActionPoints / 5d * delta);
+            float regenerated = (float)(MaximumActionPoints / 5d * delta * RegenMultiplier);
             CurrentActionPoints = Math.Min(MaximumActionPoints, CurrentActionPoints + regenerated);
         }
 

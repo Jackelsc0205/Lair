@@ -1,12 +1,19 @@
 {
-  "schemaVersion": 1,
-  "startingMiners": 1,
-  "minerCost": 150,
-  "minerDepositBones": 20,
-  "minerDepositSeconds": 5,
-  "raiseSeconds": {
-    "warriorSkeleton": 5,
-    "archerSkeleton": 5,
-    "spearguardSkeleton": 5
-  }
+ "schemaVersion": 1,
+ "startingMiners": 1,
+ "minerCost": 150,
+ "minerDepositBones": 20,
+ "minerDepositSeconds": 5,
+ "raiseSeconds": {
+  "warriorSkeleton": 5,
+  "archerSkeleton": 5,
+  "spearguardSkeleton": 5,
+  "warHound": 20,
+  "crow": 20,
+  "bear": 20,
+  "banshee": 40,
+  "boneGolem": 40,
+  "dreadKnight": 40,
+  "acolyte": 80
+ }
 }

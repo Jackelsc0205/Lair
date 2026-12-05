@@ -181,6 +181,9 @@ public partial class UpgradesPanel : PanelContainer
 
         switch (_category)
         {
+            case "necromancer" when _group == "His BLIGHTs":
+                BuildNecromancerBlightRows();
+                break;
             case "necromancer":
             case "undead":
                 BuildCatalogEntries();
@@ -206,8 +209,8 @@ public partial class UpgradesPanel : PanelContainer
 
         return category switch
         {
-            "necromancer" => _game.UpgradeCatalog.Upgrades
-                .Where(item => item.Owner == "necromancer").Select(item => item.Tree).Distinct().ToList(),
+            "necromancer" => new List<string> { "His BLIGHTs" }.Concat(_game.UpgradeCatalog.Upgrades
+                .Where(item => item.Owner == "necromancer").Select(item => item.Tree).Distinct()).ToList(),
             "undead" => _game.UpgradeCatalog.Upgrades
                 .Where(item => item.Owner != "necromancer").Select(item => item.Tree).Distinct().ToList(),
             "defenses" => ["Towers"],
@@ -272,6 +275,24 @@ public partial class UpgradesPanel : PanelContainer
 
             string id = upgrade.Id;
             AddRow(upgrade.Name, string.Join(" · ", detail), canBuy, () => _game.BuyUpgrade(id));
+        }
+    }
+
+    // His own BLIGHTs: 2 trait points a step (the book's leveling
+    // rule), and a raise takes hold when he next wakes — the panel
+    // says so on the row.
+    private void BuildNecromancerBlightRows()
+    {
+        foreach (string blight in Blights)
+        {
+            int current = _game!.BlightValueOf("necromancer", blight);
+            int pending = _game!.PendingNecromancerRaises(blight);
+            string detail = pending > 0
+                ? $"Now {current} · {pending} bought — takes hold next run · Cost: 2 trait points"
+                : $"Now {current} · Cost: 2 trait points · takes hold next run";
+            string captured = blight;
+            AddRow($"Raise {Capitalize(blight)}", detail, _game.Economy!.TraitPoints >= 2,
+                () => _game.BuyNecromancerBlightRaise(captured));
         }
     }
 

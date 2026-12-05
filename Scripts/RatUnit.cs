@@ -17,13 +17,22 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
     private Vector2 _pilePoint;
     private BonePickup? _target;
 
-    public int CarriedAmount { get; private set; }
+    public int CarriedAmount { get; internal set; }
 
     // A rat hauls 20 bones per point of Brawn. Bigger piles take more
     // trips: the rat takes a full load and the rest stays on the field
     // for the next rat. (His tree's Carry More buys add to this later.)
     private const int CarryPerBrawn = 20;
-    public int CarryCapacity => CarryPerBrawn * Math.Max(1, _archetype.Blights.GetValue("brawn"));
+
+    // Hauling upgrades, set by the director at spawn from the rat's
+    // tree: Carry More adds flat capacity, Drag More doubles it (at
+    // half speed while overloaded), Dig Up finds extra bones.
+    public int CarryBonus { get; set; }
+    public bool DragMoreOwned { get; set; }
+    public int DigUpBonus { get; set; }
+    public int BaseCapacity => CarryPerBrawn * Math.Max(1, _archetype.Blights.GetValue("brawn")) + CarryBonus;
+    public int CarryCapacity => DragMoreOwned ? BaseCapacity * 2 : BaseCapacity;
+    private float HaulSpeedFactor => DragMoreOwned && CarriedAmount > BaseCapacity ? 0.5f : 1f;
     public int CurrentHealth { get; private set; }
     public Combatant Combat { get; private set; } = null!;
     public float BodyRadius => _archetype?.BodyRadius ?? 0f;
@@ -89,7 +98,7 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
 
         Vector2 offset = goal - GlobalPosition;
         float distance = offset.Length();
-        float step = _archetype.MovementSpeed * (float)delta;
+        float step = _archetype.MovementSpeed * HaulSpeedFactor * (float)delta;
         if (distance <= arriveDistance + ArriveTolerance || distance - arriveDistance <= step)
         {
             GlobalPosition += offset / Math.Max(distance, 0.001f) * Math.Max(distance - arriveDistance, 0f);
@@ -98,7 +107,7 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
             return;
         }
 
-        Velocity = offset / distance * _archetype.MovementSpeed;
+        Velocity = offset / distance * _archetype.MovementSpeed * HaulSpeedFactor;
         MoveAndSlide();
     }
 
@@ -114,7 +123,7 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
         if (_target is not null && GodotObject.IsInstanceValid(_target))
         {
             int taken = Math.Min(CarryCapacity, _target.Amount);
-            CarriedAmount = taken;
+            CarriedAmount = taken + (taken > 0 ? DigUpBonus : 0);
             _director.TakeFromPickup(_target, taken);
             _target = null;
         }

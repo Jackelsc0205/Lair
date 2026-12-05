@@ -100,6 +100,13 @@ public sealed class FriendlyArchetypeDefinition
     [JsonRequired]
     public int BoneCost { get; set; }
 
+    public int SoulCost { get; set; }
+
+    // The raise tier this creature belongs to (lesser, beast, greater,
+    // acolyte) — its Horde tree hangs off the tier. Empty for the rat,
+    // who belongs to no Raise line.
+    public string Tier { get; set; } = string.Empty;
+
     [JsonRequired]
     public int MaximumActionPoints { get; set; }
 
@@ -187,6 +194,14 @@ public sealed class FriendlyWeaponDefinition
 
     [JsonIgnore]
     public float EffectiveRangeFeet => Math.Max(ReachFeet, RangeFeet);
+
+    // A weapon rider from the Weapons tab (e.g. the Dread Knight's
+    // greatsword carries Cleave).
+    public string Rider { get; set; } = string.Empty;
+
+    // "weapon" for an ordinary attack; "scream" for the Banshee's
+    // area wail, which resolves by saves, never by a to-hit roll.
+    public string AttackKind { get; set; } = "weapon";
 
     [JsonRequired]
     public int ActionPointCost { get; set; }

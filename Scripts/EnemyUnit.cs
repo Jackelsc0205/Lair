@@ -29,6 +29,17 @@ public partial class EnemyUnit : CharacterBody2D
     public EnemyMovementState MovementState { get; private set; } = EnemyMovementState.Traversing;
     public EnemyArchetypeDefinition? Archetype => _archetype;
     public int CurrentHealth => _currentHealth;
+
+    // A temporary to-hit penalty (the Crow's Go for the Eyes: -2
+    // until the end of the victim's next turn — six seconds here).
+    public int ToHitPenalty { get; private set; }
+    public double ToHitPenaltySeconds { get; private set; }
+
+    public void ApplyToHitPenalty(int amount, double seconds)
+    {
+        ToHitPenalty = Math.Max(ToHitPenalty, amount);
+        ToHitPenaltySeconds = Math.Max(ToHitPenaltySeconds, seconds);
+    }
     public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
     public int Armor => _archetype?.Armor ?? 0;
     public int SoulDrop => _archetype?.SoulDrop ?? 0;
@@ -108,6 +119,15 @@ public partial class EnemyUnit : CharacterBody2D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (ToHitPenaltySeconds > 0d)
+        {
+            ToHitPenaltySeconds -= delta;
+            if (ToHitPenaltySeconds <= 0d)
+            {
+                ToHitPenalty = 0;
+            }
+        }
+
         if (!_initialized || _archetype is null || MovementState == EnemyMovementState.Dead)
         {
             Velocity = Vector2.Zero;
@@ -255,7 +275,7 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         AttackProfile profile = new(
-            attack.AttackBonus,
+            attack.AttackBonus - ToHitPenalty,
             attack.DamageDice,
             attack.DamageBonus,
             attack.CritDice,

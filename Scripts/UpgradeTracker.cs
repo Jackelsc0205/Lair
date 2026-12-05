@@ -153,6 +153,19 @@ public sealed class UpgradeTracker
         return total;
     }
 
+    public bool HasUnlock(string archetypeId)
+    {
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Effect == "unlockRaise" && upgrade.EffectDetail == archetypeId)
+            {
+                return CountOf(upgrade.Id) > 0;
+            }
+        }
+
+        return false;
+    }
+
     public bool HasSpecial(string owner, string detail)
     {
         foreach (UpgradeDefinition upgrade in _catalog.Upgrades)

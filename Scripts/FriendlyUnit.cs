@@ -40,13 +40,88 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             }
 
             int health = _archetype.HealthBase + _archetype.HealthPerHardiness * EffectiveBlight("hardiness");
-            return health + (_upgrades?.TotalEffect(_archetype.Id, "health") ?? 0);
+            health += EffectTotal("health");
+            if (KnightAura(out _, out int auraHealth))
+            {
+                health += auraHealth;
+            }
+
+            return health;
         }
     }
 
     private UpgradeTracker? _upgrades;
 
     public System.Func<System.Collections.Generic.IReadOnlyList<EnemyUnit>>? EnemySource { get; set; }
+
+    public System.Func<System.Collections.Generic.IReadOnlyList<FriendlyUnit>>? FriendlySource { get; set; }
+
+    // The unit's bought effect total: its own tree, plus its tier's
+    // Horde buys where they apply (Horde Training feeds accuracy,
+    // Horde Endurance feeds health).
+    private int EffectTotal(string kind)
+    {
+        if (_upgrades is null || _archetype is null)
+        {
+            return 0;
+        }
+
+        int total = _upgrades.TotalEffect(_archetype.Id, kind);
+        if (!string.IsNullOrEmpty(_archetype.Tier))
+        {
+            string horde = $"horde:{_archetype.Tier}";
+            if (kind == "accuracy")
+            {
+                total += _upgrades.TotalEffect(horde, "hordeAccuracy");
+            }
+
+            if (kind == "health")
+            {
+                total += _upgrades.TotalEffect(horde, "hordeHealth");
+            }
+        }
+
+        return total;
+    }
+
+    // The Dread Knight's aura, read live: +1 damage, and +1 Hardiness
+    // converted to Health at this unit's own rate. His tree's buys
+    // strengthen it; Dread Lord doubles it.
+    private bool KnightAura(out int damageBonus, out int healthBonus)
+    {
+        damageBonus = 0;
+        healthBonus = 0;
+        if (_upgrades is null || FriendlySource is null || _archetype is null)
+        {
+            return false;
+        }
+
+        float radius = WorldScale.FeetToPixels(30f + _upgrades.TotalEffect("dreadKnight", "auraRadiusFeet"));
+        foreach (FriendlyUnit other in FriendlySource())
+        {
+            if (ReferenceEquals(other, this) || other.IsDead || other.Archetype?.Id != "dreadKnight")
+            {
+                continue;
+            }
+
+            if (other.GlobalPosition.DistanceTo(GlobalPosition) > radius)
+            {
+                continue;
+            }
+
+            damageBonus = 1 + _upgrades.TotalEffect("dreadKnight", "auraDamage");
+            healthBonus = _archetype.HealthPerHardiness + _upgrades.TotalEffect("dreadKnight", "auraHealth");
+            if (_upgrades.HasSpecial("dreadKnight", "dreadLord"))
+            {
+                damageBonus *= 2;
+                healthBonus *= 2;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
 
     // A creature's working BLIGHT: its printed value plus every raise
     // bought for its kind.
@@ -118,6 +193,9 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         _target = target;
     }
 
+    private bool _maulArmed = true;
+    private double _maulTimer;
+
     public void ApplyDamage(int damage)
     {
         if (!_initialized || IsDead || damage <= 0)
@@ -125,7 +203,32 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             return;
         }
 
+        int healthBefore = CurrentHealth;
         CurrentHealth = Math.Max(0, CurrentHealth - damage);
+
+        // The Bear's Maul: crossing below half Health bursts his AP
+        // regeneration for a few seconds. Relentless Maul re-arms it
+        // every time he climbs back above half.
+        if (!IsDead && _archetype?.Id == "bear" && (_upgrades?.HasSpecial("bear", "maul") ?? false))
+        {
+            int half = MaximumHealth / 2;
+            bool relentless = _upgrades?.HasSpecial("bear", "relentlessMaul") ?? false;
+            if (CurrentHealth > half && relentless)
+            {
+                _maulArmed = true;
+            }
+
+            if (healthBefore > half && CurrentHealth <= half && _maulArmed)
+            {
+                Combat.RegenMultiplier = 2d;
+                _maulTimer = 5d + EffectTotal("maulSeconds");
+                if (!relentless)
+                {
+                    _maulArmed = false;
+                }
+            }
+        }
+
         if (CurrentHealth <= 0)
         {
             MovementState = FriendlyMovementState.Dead;
@@ -148,6 +251,15 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_maulTimer > 0d)
+        {
+            _maulTimer -= delta;
+            if (_maulTimer <= 0d && Combat is not null)
+            {
+                Combat.RegenMultiplier = 1d;
+            }
+        }
+
         if (!_initialized || _archetype is null || IsDead)
         {
             Velocity = Vector2.Zero;
@@ -216,7 +328,74 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         VisualRootNode.Rotation = direction.Angle();
     }
 
-    private void TryAttack(EnemyUnit target) => PerformWeaponAttack(target);
+    private void TryAttack(EnemyUnit target)
+    {
+        if (_archetype!.Weapon.AttackKind == "scream")
+        {
+            PerformScream();
+            return;
+        }
+
+        PerformWeaponAttack(target);
+    }
+
+    // The Banshee's Scream: no to-hit roll — every enemy within the
+    // radius saves on Guts (Difficulty 5, Potency T). A failed save
+    // takes the full wail and loses AP; a pass takes half and keeps
+    // its AP. Shield answers first, as it answers every area effect;
+    // Inescapable Wail shreds 3 Shield before that answer.
+    public void PerformScream()
+    {
+        FriendlyWeaponDefinition weapon = _archetype!.Weapon;
+        int apCost = Math.Max(1, (int)weapon.ActionPointCost + EffectTotal("attackApCost"));
+        if (EnemySource is null || !Combat.TrySpendActionPoints(apCost))
+        {
+            return;
+        }
+
+        float radius = WorldScale.FeetToPixels(weapon.RangeFeet + EffectTotal("screamRadiusFeet"));
+        int damage = weapon.DamageBonus + (_upgrades?.BlightRaiseCount(_archetype.Id, weapon.GoverningBlight) ?? 0);
+        int dice = weapon.DamageDice + EffectTotal("damageDice");
+        for (int index = 0; index < dice; index++)
+        {
+            damage += Combat.Dice.Roll(CombatResolver.DieSides);
+        }
+
+        int difficulty = 5 + EffectTotal("screamDifficulty");
+        int potency = Math.Max(1, EffectiveBlight(weapon.GoverningBlight) / 2);
+        int drain = 2 + EffectTotal("screamApDrain");
+        bool shred = _upgrades?.HasSpecial(_archetype.Id, "inescapableWail") ?? false;
+        foreach (EnemyUnit enemy in EnemySource())
+        {
+            if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(GlobalPosition) > radius)
+            {
+                continue;
+            }
+
+            if (shred)
+            {
+                enemy.Combat.DamageShield(3);
+            }
+
+            if (enemy.Combat.ShieldPoints > 0)
+            {
+                enemy.Combat.SpendShield();
+                continue;
+            }
+
+            SaveResult save = CombatResolver.ResolveSave(
+                Combat.Dice, enemy.GetSaveDice("guts"), difficulty, potency);
+            if (save.Passed)
+            {
+                enemy.TakeDamage(damage / 2);
+            }
+            else
+            {
+                enemy.TakeDamage(damage);
+                enemy.Combat.DrainActionPoints(drain);
+            }
+        }
+    }
 
     // The unit's weapon attack with every bought upgrade folded in:
     // raises lift the governing BLIGHT, tree buys add dice, accuracy,
@@ -226,34 +405,72 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
     {
         FriendlyWeaponDefinition weapon = _archetype!.Weapon;
         string governing = weapon.GoverningBlight;
-        int apCost = Math.Max(1, (int)weapon.ActionPointCost + (_upgrades?.TotalEffect(_archetype.Id, "attackApCost") ?? 0));
+        int apCost = Math.Max(1, (int)weapon.ActionPointCost + EffectTotal("attackApCost"));
         if (!ignoreActionPointCost && !Combat.TrySpendActionPoints(apCost))
         {
             return;
         }
 
-        AttackProfile profile = new(
-            EffectiveBlight(governing) + (_upgrades?.TotalEffect(_archetype.Id, "accuracy") ?? 0),
-            weapon.DamageDice + (_upgrades?.TotalEffect(_archetype.Id, "damageDice") ?? 0),
-            weapon.DamageBonus + (_upgrades?.BlightRaiseCount(_archetype.Id, governing) ?? 0),
-            weapon.CritDice + (_upgrades?.TotalEffect(_archetype.Id, "critDice") ?? 0),
-            CombatResolver.DefaultCritThreshold,
-            weapon.DamageType);
-        AttackResult result = Combat.PerformAttack(profile, target.Combat);
-        if (result.DamageDealt <= 0)
+        KnightAura(out int auraDamage, out _);
+        int damageDice = weapon.DamageDice + EffectTotal("damageDice");
+        // Pack Hunter: +1d12 for every other War Hound beside the target.
+        if ((_upgrades?.HasSpecial(_archetype.Id, "packHunter") ?? false) && FriendlySource is not null)
         {
-            return;
-        }
-
-        target.TakeDamage(result.DamageDealt);
-        if (result.Hit && EnemySource is not null && (_upgrades?.HasSpecial(_archetype.Id, "cleave") ?? false))
-        {
-            foreach (EnemyUnit other in EnemySource())
+            foreach (FriendlyUnit other in FriendlySource())
             {
-                if (!other.IsDead && !ReferenceEquals(other, target) &&
+                if (!ReferenceEquals(other, this) && !other.IsDead && other.Archetype?.Id == _archetype.Id &&
                     other.GlobalPosition.DistanceTo(target.GlobalPosition) <= WorldScale.FeetToPixels(5f))
                 {
-                    other.TakeDamage(result.DamageDealt);
+                    damageDice++;
+                }
+            }
+        }
+
+        AttackProfile profile = new(
+            EffectiveBlight(governing) + EffectTotal("accuracy"),
+            damageDice,
+            weapon.DamageBonus + (_upgrades?.BlightRaiseCount(_archetype.Id, governing) ?? 0) + auraDamage,
+            weapon.CritDice + EffectTotal("critDice"),
+            CombatResolver.DefaultCritThreshold,
+            weapon.DamageType);
+
+        // Twin Dart (the Acolyte's capstone): each purchase throws one
+        // more dart on the same swing.
+        int attacks = 1 + EffectTotal("extraAttacks");
+        for (int swing = 0; swing < attacks && !target.IsDead; swing++)
+        {
+            AttackResult result = Combat.PerformAttack(profile, target.Combat);
+            if (result.DamageDealt <= 0)
+            {
+                continue;
+            }
+
+            target.TakeDamage(result.DamageDealt);
+            if (!result.Hit)
+            {
+                continue;
+            }
+
+            if ((_upgrades?.HasSpecial(_archetype.Id, "goForTheEyes") ?? false))
+            {
+                target.ApplyToHitPenalty(2, 6d);
+            }
+
+            // Cleave — the Warrior's capstone, the Dread Knight's
+            // greatsword rider, and the Golem's Avalanche all splash a
+            // landed hit to everything within 5 feet of the target.
+            bool splash = weapon.Rider == "cleave" ||
+                (_upgrades?.HasSpecial(_archetype.Id, "cleave") ?? false) ||
+                (_upgrades?.HasSpecial(_archetype.Id, "avalanche") ?? false);
+            if (splash && EnemySource is not null)
+            {
+                foreach (EnemyUnit other in EnemySource())
+                {
+                    if (!other.IsDead && !ReferenceEquals(other, target) &&
+                        other.GlobalPosition.DistanceTo(target.GlobalPosition) <= WorldScale.FeetToPixels(5f))
+                    {
+                        other.TakeDamage(result.DamageDealt);
+                    }
                 }
             }
         }

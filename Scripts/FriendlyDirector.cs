@@ -169,6 +169,7 @@ public partial class FriendlyDirector : Node
                 Vector2 rallyPoint = FormationPoint(archetype, position.Y);
                 unit.Initialize(archetype, position, rallyPoint, RunControllerNode.Upgrades);
                 unit.EnemySource = () => _livingEnemies;
+                unit.FriendlySource = () => _activeUnits;
                 unit.SetHealthForRevival(Math.Max(1, (int)Math.Round(archetype.MaximumHealth * healthFraction)));
                 unit.Died += OnFriendlyDied;
                 _activeUnits.Add(unit);
@@ -190,6 +191,7 @@ public partial class FriendlyDirector : Node
         Vector2 rallyPoint = FormationPoint(archetype, null);
         unit.Initialize(archetype, spawnPoint + jitter, rallyPoint, RunControllerNode.Upgrades);
         unit.EnemySource = () => _livingEnemies;
+        unit.FriendlySource = () => _activeUnits;
         unit.Died += OnFriendlyDied;
         _activeUnits.Add(unit);
         RunControllerNode.SoulDensity.RegisterUndead();

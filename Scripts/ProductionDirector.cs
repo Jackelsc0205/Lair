@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using Godot;
 using Lair.Data;
@@ -34,8 +35,58 @@ public partial class ProductionDirector : Node
     public IReadOnlyList<string> Queue => _queueView;
     public string? CurrentRaiseId => _queue.Count > 0 ? _queue[0] : null;
     public double CurrentRaiseSeconds => CurrentRaiseId is not null && _definition is not null
-        ? _definition.RaiseSeconds[CurrentRaiseId]
+        ? EffectiveRaiseSeconds(CurrentRaiseId)
         : 0d;
+
+    // A raise is locked until its unlock is bought in his tree (the
+    // Warrior comes with the class itself).
+    public bool IsRaiseUnlocked(string archetypeId) =>
+        archetypeId == "warriorSkeleton" || (RunControllerNode.Upgrades?.HasUnlock(archetypeId) ?? false);
+
+    public int RaiseSoulCost(string archetypeId)
+    {
+        if (FriendlyDirectorNode.Configuration is null)
+        {
+            return 0;
+        }
+
+        foreach (FriendlyArchetypeDefinition archetype in FriendlyDirectorNode.Configuration.Friendlies)
+        {
+            if (archetype.Id == archetypeId)
+            {
+                return archetype.SoulCost;
+            }
+        }
+
+        return 0;
+    }
+
+    private int HordeEffect(string archetypeId, string effect)
+    {
+        UpgradeTracker? upgrades = RunControllerNode.Upgrades;
+        if (upgrades is null || FriendlyDirectorNode.Configuration is null)
+        {
+            return 0;
+        }
+
+        foreach (FriendlyArchetypeDefinition archetype in FriendlyDirectorNode.Configuration.Friendlies)
+        {
+            if (archetype.Id == archetypeId && !string.IsNullOrEmpty(archetype.Tier))
+            {
+                return upgrades.TotalEffect($"horde:{archetype.Tier}", effect);
+            }
+        }
+
+        return 0;
+    }
+
+    // Swift Raising: each Horde buy makes the tier's raises 10% faster.
+    private double EffectiveRaiseSeconds(string archetypeId)
+    {
+        double seconds = _definition!.RaiseSeconds[archetypeId];
+        int swiftBuys = HordeEffect(archetypeId, "hordeRaiseSpeedPercent");
+        return seconds * Math.Max(0.1d, 1d - 0.1d * swiftBuys);
+    }
     public double CurrentRaiseElapsed => _raiseTimer;
     public ProductionDefinition? Definition => _definition;
     public bool IsInitialized => _initialized;
@@ -93,12 +144,18 @@ public partial class ProductionDirector : Node
         }
 
         _raiseTimer += delta;
-        if (_raiseTimer >= _definition.RaiseSeconds[_queue[0]])
+        if (_raiseTimer >= EffectiveRaiseSeconds(_queue[0]))
         {
             string finished = _queue[0];
             _queue.RemoveAt(0);
             _raiseTimer = 0d;
-            FriendlyDirectorNode.SpawnArchetype(finished);
+            // Group Raising: each Horde buy raises one more at a time.
+            int groupSize = 1 + HordeEffect(finished, "hordeGroupRaising");
+            for (int index = 0; index < groupSize; index++)
+            {
+                FriendlyDirectorNode.SpawnArchetype(finished);
+            }
+
             Changed?.Invoke();
         }
     }
@@ -142,12 +199,24 @@ public partial class ProductionDirector : Node
 
     public bool QueueRaise(string archetypeId)
     {
-        if (!CanRaise(archetypeId) || RunControllerNode.Economy is null)
+        if (!CanRaise(archetypeId) || !IsRaiseUnlocked(archetypeId) || RunControllerNode.Economy is null)
         {
             return false;
         }
 
-        if (!RunControllerNode.Economy.TrySpend(RaiseCost(archetypeId), 0))
+        // The Acolyte's field limit: one, plus one per Another Acolyte.
+        if (archetypeId == "acolyte")
+        {
+            int limit = 1 + (RunControllerNode.Upgrades?.TotalEffect("necromancer", "acolyteFieldLimit") ?? 0);
+            int alive = FriendlyDirectorNode.ActiveUnits.Count(unit => unit.Archetype?.Id == "acolyte");
+            int queued = _queue.Count(id => id == "acolyte");
+            if (alive + queued >= limit)
+            {
+                return false;
+            }
+        }
+
+        if (!RunControllerNode.Economy.TrySpend(RaiseCost(archetypeId), RaiseSoulCost(archetypeId)))
         {
             return false;
         }

@@ -124,6 +124,10 @@ public partial class GameRunController : Node
 
         UpgradeCatalog = upgradeResult.Definition!;
         Upgrades = new UpgradeTracker(UpgradeCatalog);
+        if (_enemyDirector is not null)
+        {
+            _enemyDirector.Upgrades = Upgrades;
+        }
 
         _battlefield = GetNodeOrNull<Battlefield>("World/Battlefield");
 
@@ -235,7 +239,7 @@ public partial class GameRunController : Node
 
         if (unit.Archetype is not null)
         {
-            Economy?.CreditSoulsAndExperience(unit.Archetype.SoulDrop, unit.Archetype.XpDrop);
+            Economy?.CreditSoulsAndExperience(unit.SoulDrop, unit.Archetype.XpDrop);
             if (unit.Archetype.BoneDrop > 0)
             {
                 _ratDirector?.DropBones(unit.Archetype.BoneDrop, unit.GlobalPosition);
@@ -246,7 +250,7 @@ public partial class GameRunController : Node
             if ((Upgrades?.HasSpecial("plagueCenser", "plagueHarvest") ?? false) &&
                 (Defense?.CenserAuraContains(unit.GlobalPosition) ?? false))
             {
-                Economy?.CreditSoulsAndExperience(unit.Archetype.SoulDrop / 2, 0);
+                Economy?.CreditSoulsAndExperience(unit.SoulDrop / 2, 0);
                 if (unit.Archetype.BoneDrop / 2 > 0)
                 {
                     _ratDirector?.DropBones(unit.Archetype.BoneDrop / 2, unit.GlobalPosition);
@@ -555,7 +559,10 @@ public partial class GameRunController : Node
         }
 
         int current = BlightValueOf(owner, blight);
-        (int bones, int souls) = Upgrades.BlightRaiseCost(current);
+        bool isAngel = _enemyDirector?.Catalog?.Archetypes.Any(item => item.Id == owner) ?? false;
+        (int bones, int souls) = isAngel
+            ? Upgrades.AngelBlightRaiseCost(current)
+            : Upgrades.BlightRaiseCost(current);
         if (!Economy.TrySpend(bones, souls))
         {
             return false;
@@ -581,8 +588,22 @@ public partial class GameRunController : Node
             return archetype.Blights.GetValue(blight) + (Upgrades?.BlightRaiseCount(owner, blight) ?? 0);
         }
 
+        EnemyArchetypeDefinition? foe = _enemyDirector?.Catalog?.Archetypes
+            .FirstOrDefault(item => item.Id == owner);
+        if (foe is not null)
+        {
+            return foe.Blights.GetValue(blight) + (Upgrades?.BlightRaiseCount(owner, blight) ?? 0);
+        }
+
         return 0;
     }
+
+    // Does this owner carry a printed BLIGHT block (his, a creature's,
+    // an angel's)? The Court and God have none — no raise rows.
+    public bool IsCreatureOwner(string owner) =>
+        owner == "necromancer" ||
+        (_friendlyDirector?.Configuration?.Friendlies.Any(item => item.Id == owner) ?? false) ||
+        (_enemyDirector?.Catalog?.Archetypes.Any(item => item.Id == owner) ?? false);
 
     private int GateSubjectValue(UpgradeDefinition upgrade)
     {

@@ -9,7 +9,8 @@ public sealed record AttackProfile(
     int DamageBonus,
     int CritDice,
     int CritThreshold,
-    string DamageType);
+    string DamageType,
+    bool IgnoreShield = false);
 
 public sealed record DefenseProfile(
     int Armor,
@@ -80,7 +81,7 @@ public static class CombatResolver
             };
         }
 
-        if (defense.ShieldPoints > 0)
+        if (!attack.IgnoreShield && defense.ShieldPoints > 0)
         {
             return new AttackResult
             {

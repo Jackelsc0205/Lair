@@ -50,13 +50,44 @@ public partial class EnemyUnit : CharacterBody2D
     {
         ImmobilizedSeconds = Math.Max(ImmobilizedSeconds, seconds);
     }
-    public int MaximumHealth => _archetype?.MaximumHealth ?? 0;
+    private int _maximumHealth;
+
+    // The block's Health plus what Heaven's upgrades add: Hardiness
+    // raises at his own rate, Reinforced Body on top.
+    public int MaximumHealth => _maximumHealth > 0 ? _maximumHealth : _archetype?.MaximumHealth ?? 0;
     public int Armor => _archetype?.Armor ?? 0;
-    public int SoulDrop => _archetype?.SoulDrop ?? 0;
+    private UpgradeTracker? _upgrades;
+    private int _attackDice;
+    private int _attackBonus;
+    private int _attackCrit;
+    private int _attackApCost;
+    private bool _attackIgnoresShield;
+    private int _siegeDice;
+
+    // Heaven's loop (Rahl's law): every upgrade bought for an angel
+    // raises his soul drop by a fifth — leveling your enemies
+    // scales your income.
+    public int SoulDrop
+    {
+        get
+        {
+            int baseDrop = _archetype?.SoulDrop ?? 0;
+            if (_upgrades is null || _archetype is null)
+            {
+                return baseDrop;
+            }
+
+            int purchases = _upgrades.TotalPurchasesOf(_archetype.Id);
+            return (int)Math.Round(baseDrop * (1d + 0.2d * purchases));
+        }
+    }
     public bool IsDead => MovementState == EnemyMovementState.Dead;
 
     // Saves roll the named BLIGHT off this creature's own block.
-    public int GetSaveDice(string blight) => Archetype?.Blights.GetValue(blight) ?? 0;
+    public int GetSaveDice(string blight) =>
+        (Archetype?.Blights.GetValue(blight) ?? 0) +
+        (_upgrades?.BlightRaiseCount(_archetype?.Id ?? string.Empty, blight) ?? 0) +
+        (_upgrades?.TotalSaveDice(_archetype?.Id ?? string.Empty, blight) ?? 0);
     public Combatant Combat { get; private set; } = null!;
     public ICombatTarget? EngagedTarget { get; private set; }
     public bool IsEngaged => EngagedTarget is not null && IsInstanceValid(EngagedTarget as GodotObject) && !EngagedTarget.IsDead;
@@ -70,7 +101,8 @@ public partial class EnemyUnit : CharacterBody2D
         string routeId,
         Vector2 origin,
         Vector2 destination,
-        Vector2? entryWaypoint = null)
+        Vector2? entryWaypoint = null,
+        UpgradeTracker? upgrades = null)
     {
         ArgumentNullException.ThrowIfNull(archetype);
         if (_initialized)
@@ -79,13 +111,29 @@ public partial class EnemyUnit : CharacterBody2D
         }
 
         _archetype = archetype;
-        _currentHealth = archetype.MaximumHealth;
+        _upgrades = upgrades;
+        string owner = archetype.Id;
+        int RaiseOf(string blight) => upgrades?.BlightRaiseCount(owner, blight) ?? 0;
+        int EffectOf(string effect) => upgrades?.TotalEffect(owner, effect) ?? 0;
+        _maximumHealth = archetype.MaximumHealth +
+            archetype.HealthPerHardiness * RaiseOf("hardiness") + EffectOf("health");
+        _currentHealth = _maximumHealth;
         Combat = new Combatant(
-            archetype.Armor,
-            archetype.MaximumActionPoints,
-            archetype.Shield,
-            archetype.DamageReduction,
+            archetype.Armor + EffectOf("armor"),
+            archetype.MaximumActionPoints + EffectOf("actionPoints"),
+            archetype.Shield + EffectOf("shield"),
+            archetype.DamageReduction + EffectOf("damageReduction"),
             archetype.Resistances);
+        if (archetype.Attack is not null)
+        {
+            string governing = archetype.Id == "ophanim" ? "intellect" : archetype.Attack.ReachFeet > 10f ? "guts" : "brawn";
+            _attackDice = archetype.Attack.DamageDice + EffectOf("damageDice");
+            _attackBonus = archetype.Attack.AttackBonus + RaiseOf(governing) + EffectOf("accuracy");
+            _attackCrit = archetype.Attack.CritDice + EffectOf("critDice");
+            _attackApCost = Math.Max(1, archetype.Attack.ActionPointCost + EffectOf("attackApCost"));
+            _attackIgnoresShield = upgrades?.HasSpecial(owner, "ignoreShield") ?? false;
+            _siegeDice = upgrades?.TotalEffectFor(owner, "special", "siegeDice") ?? 0;
+        }
         SourceId = sourceId;
         RouteId = routeId;
         Position = origin;
@@ -290,18 +338,19 @@ public partial class EnemyUnit : CharacterBody2D
             return;
         }
 
-        if (!Combat.TrySpendActionPoints(attack.ActionPointCost))
+        if (!Combat.TrySpendActionPoints(_attackApCost))
         {
             return;
         }
 
         AttackProfile profile = new(
-            attack.AttackBonus - ToHitPenalty,
-            attack.DamageDice,
+            _attackBonus - ToHitPenalty,
+            _attackDice + (blocker is TowerUnit ? _siegeDice : 0),
             attack.DamageBonus,
-            attack.CritDice,
+            _attackCrit,
             CombatResolver.DefaultCritThreshold,
-            attack.DamageType);
+            attack.DamageType,
+            _attackIgnoresShield);
         AttackResult result = Combat.PerformAttack(profile, blocker.Combat);
         if (result.DamageDealt > 0)
         {

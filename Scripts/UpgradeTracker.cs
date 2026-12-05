@@ -106,6 +106,44 @@ public sealed class UpgradeTracker
             (int)Math.Round(souls[^1] * climb, MidpointRounding.AwayFromZero));
     }
 
+    public (int Bones, int Souls) AngelBlightRaiseCost(int currentValue)
+    {
+        IReadOnlyList<int> souls = _catalog.AngelBlightLadderSouls;
+        if (souls.Count == 0 || currentValue < 0)
+        {
+            return (0, 0);
+        }
+
+        if (currentValue < souls.Count)
+        {
+            return (0, souls[currentValue]);
+        }
+
+        double climb = Math.Pow(2.5d, currentValue - souls.Count + 1);
+        return (0, (int)Math.Round(souls[^1] * climb, MidpointRounding.AwayFromZero));
+    }
+
+    // Every purchase recorded against an owner: its tree entries
+    // plus its BLIGHT raises. Heaven's income loop reads this.
+    public int TotalPurchasesOf(string owner)
+    {
+        int total = 0;
+        foreach (UpgradeDefinition upgrade in _catalog.Upgrades)
+        {
+            if (upgrade.Owner == owner)
+            {
+                total += CountOf(upgrade.Id);
+            }
+        }
+
+        foreach (string blight in new[] { "brawn", "luck", "intellect", "guts", "hardiness", "tact", "speed" })
+        {
+            total += BlightRaiseCount(owner, blight);
+        }
+
+        return total;
+    }
+
     // The gate the NEXT purchase of an entry must clear: a repeatable
     // BLIGHT-gated entry multiplies its base gate with each purchase.
     public int EffectiveGate(UpgradeDefinition upgrade)

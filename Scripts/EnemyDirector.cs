@@ -189,11 +189,28 @@ public partial class EnemyDirector : Node
 
     // A track's current interval: its initial interval, halved
     // every HalvingSeconds since it joined, floored at its minimum.
+    // Swifter Arrival (Rahl's ruling, 2026-12-05 — "more like a
+    // war"): each purchase of that angel's spawn-rate entry cuts
+    // its interval by 15%, applied AFTER the floor — the upgrade
+    // exists to push the war past its natural pace. More angels
+    // on the field is more souls, more bones, more XP: the climb
+    // feeds itself.
     private double TrackInterval(EnemySpawnTrackDefinition track)
     {
         double age = Math.Max(0d, _directorElapsedSeconds - track.StartSeconds);
         double interval = track.InitialIntervalSeconds * Math.Pow(0.5d, age / track.HalvingSeconds);
-        return Math.Max(track.MinimumIntervalSeconds, interval);
+        interval = Math.Max(track.MinimumIntervalSeconds, interval);
+        int arrivals = Upgrades?.TotalEffect(track.ArchetypeId, "spawnRate") ?? 0;
+        return arrivals > 0 ? interval * Math.Pow(0.85d, arrivals) : interval;
+    }
+
+    // The interval a kind of angel currently spawns at — read by
+    // tests (and honest to show anywhere else later).
+    public double CurrentTrackInterval(string archetypeId)
+    {
+        EnemySpawnTrackDefinition[] tracks = SpawnPlan?.Schedule.Tracks ?? [];
+        EnemySpawnTrackDefinition? track = tracks.FirstOrDefault(item => item.ArchetypeId == archetypeId);
+        return track is null ? 0d : TrackInterval(track);
     }
 
     // The war assembles gradually (playtest round 6): early on,

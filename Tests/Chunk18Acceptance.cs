@@ -127,7 +127,10 @@ public partial class Chunk18Acceptance : Node
             WallIntegrityController wall = game.GetNode<WallIntegrityController>("World/WallIntegrityController");
             Require(wall.MaximumIntegrity == 200,
                 $"The Wall must start at 50 x Hardiness 4 = 200; it is {wall.MaximumIntegrity}.");
-            Require(game.BuyUpgrade("carpenter.buildersCraft"), "Builder's Craft is the free baseline.");
+            Require(game.Upgrades!.CountOf("carpenter.buildersCraft") >= 1,
+                "Builder's Craft is his background: owned from the start, with no buy.");
+            Require(!game.BuyUpgrade("carpenter.buildersCraft"),
+                "Builder's Craft cannot be bought — it was never for sale.");
             Require(game.BuyUpgrade("carpenter.deepFoundations"), "Deep Foundations (Guts 3) must sell.");
             Require(game.BuyUpgrade("wall.reinforced"), "Reinforced Wall (Hardiness 4) must sell.");
             wall._Process(0.1d);

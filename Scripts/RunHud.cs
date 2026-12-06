@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 using Lair.Data;
 
@@ -59,8 +60,12 @@ public partial class RunHud : Control
     private DebugPanel? _debugPanel;
     private HBoxContainer? _spellHome;
     private HBoxContainer? _raiseHome;
+    private HBoxContainer? _towerHome;
     private Button? _raiseModeButton;
     private Button? _spellModeButton;
+    private Button? _towerModeButton;
+    private readonly System.Collections.Generic.List<string> _towerIds = [];
+    private readonly System.Collections.Generic.List<Button> _towerButtons = [];
     private VBoxContainer? _menuStack;
     private ProgressBar? _xpBar;
     private Label? _xpLevelLabel;
@@ -109,6 +114,7 @@ public partial class RunHud : Control
         {
             RefreshTimer(false);
             RefreshSpellButtons();
+            RefreshTowerButtons();
             RefreshQueueLabel();
         }
     }
@@ -190,6 +196,7 @@ public partial class RunHud : Control
         BuildRaiseButtons();
         BuildRestartButton();
         BuildSpellRow();
+        BuildTowerRow();
         _upgradesPanel = new UpgradesPanel { Name = "UpgradesPanel" };
         AddChild(_upgradesPanel);
         _debugPanel = new DebugPanel { Name = "DebugPanel" };
@@ -410,8 +417,8 @@ public partial class RunHud : Control
         bottomRows.AddThemeConstantOverride("separation", 6);
         bottomMargin.AddChild(bottomRows);
 
-        // The toggle row: RAISE | SPELLS, and the queue readout,
-        // which stays visible in both modes.
+        // The toggle row: RAISE | SPELLS | TOWERS, and the queue
+        // readout, which stays visible in every mode.
         HBoxContainer modeRow = new() { Name = "ModeRow" };
         modeRow.AddThemeConstantOverride("separation", 6);
         bottomRows.AddChild(modeRow);
@@ -422,7 +429,7 @@ public partial class RunHud : Control
             CustomMinimumSize = new Vector2(120f, 34f)
         };
         _raiseModeButton.AddThemeFontSizeOverride("font_size", 15);
-        _raiseModeButton.Pressed += () => SetBottomMode(false);
+        _raiseModeButton.Pressed += () => SetBottomMode(0);
         ApplyButtonStyle(_raiseModeButton, false);
         modeRow.AddChild(_raiseModeButton);
         _spellModeButton = new Button
@@ -431,9 +438,18 @@ public partial class RunHud : Control
             CustomMinimumSize = new Vector2(120f, 34f)
         };
         _spellModeButton.AddThemeFontSizeOverride("font_size", 15);
-        _spellModeButton.Pressed += () => SetBottomMode(true);
+        _spellModeButton.Pressed += () => SetBottomMode(1);
         ApplyButtonStyle(_spellModeButton, false);
         modeRow.AddChild(_spellModeButton);
+        _towerModeButton = new Button
+        {
+            Name = "TowerMode", Text = "TOWERS", ToggleMode = true, ButtonGroup = modeGroup,
+            CustomMinimumSize = new Vector2(120f, 34f)
+        };
+        _towerModeButton.AddThemeFontSizeOverride("font_size", 15);
+        _towerModeButton.Pressed += () => SetBottomMode(2);
+        ApplyButtonStyle(_towerModeButton, false);
+        modeRow.AddChild(_towerModeButton);
 
         _spellHome = new HBoxContainer { Name = "SpellHome" };
         _spellHome.AddThemeConstantOverride("separation", 6);
@@ -442,8 +458,12 @@ public partial class RunHud : Control
         raiseHome.AddThemeConstantOverride("separation", 6);
         bottomRows.AddChild(raiseHome);
         _raiseHome = raiseHome;
+        _towerHome = new HBoxContainer { Name = "TowerHome" };
+        _towerHome.AddThemeConstantOverride("separation", 6);
+        bottomRows.AddChild(_towerHome);
         _raiseModeButton.SetPressedNoSignal(true);
         _spellHome.Visible = false;
+        _towerHome.Visible = false;
 
         // The queue label rides in the toggle row; the scene's
         // old raise row goes dark. The readout owns the row's
@@ -701,18 +721,122 @@ public partial class RunHud : Control
         return button;
     }
 
-    // The bottom bar's toggle: RAISE and SPELLS take turns
-    // owning the one big row.
-    private void SetBottomMode(bool spells)
+    // The bottom bar's toggle: RAISE, SPELLS and TOWERS take
+    // turns owning the one big row.
+    private void SetBottomMode(int mode)
     {
-        if (_spellHome is not null)
-        {
-            _spellHome.Visible = spells;
-        }
-
         if (_raiseHome is not null)
         {
-            _raiseHome.Visible = !spells;
+            _raiseHome.Visible = mode == 0;
+        }
+
+        if (_spellHome is not null)
+        {
+            _spellHome.Visible = mode == 1;
+        }
+
+        if (_towerHome is not null)
+        {
+            _towerHome.Visible = mode == 2;
+        }
+    }
+
+    // Short faces for the tower row, under the same law as the
+    // raise and spell rows: the full names live in the menu;
+    // the row stays terse, and a locked tower sits dim.
+    private static string TowerShortName(string towerId, string displayName) => towerId switch
+    {
+        "soulDart" => "Soul Dart",
+        "plagueCenser" => "Censer",
+        "frostObelisk" => "Obelisk",
+        "boneCatapult" => "Catapult",
+        "boneBallista" => "Ballista",
+        _ => displayName
+    };
+
+    // The TOWERS row (Rahl's ruling, round 9): building is a
+    // battlefield verb — it does not belong buried in a menu.
+    // One button per tower; pressing one stages it and starts
+    // the placement the Defenses page has always used — tap
+    // the field to set it down, or press, drag onto the field
+    // and release to drop it there. The Ballista mounts on the
+    // Wall: its button simply buys it, as it always has.
+    private void BuildTowerRow()
+    {
+        DefenseDirector? defense = _runController?.Defense;
+        if (defense?.Definition is null || _towerHome is null)
+        {
+            return;
+        }
+
+        foreach (TowerArchetypeDefinition tower in defense.Definition.Towers)
+        {
+            string id = tower.Id;
+            string cost = tower.CostSouls > 0
+                ? $"{tower.CostBones} · {tower.CostSouls}s"
+                : $"{tower.CostBones}";
+            Button button = new()
+            {
+                Name = $"Tower_{id}",
+                Text = $"{TowerShortName(id, tower.DisplayName)}\n{cost}",
+                CustomMinimumSize = new Vector2(0f, 54f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Stop,
+                // The press itself starts the staging, so a
+                // drag can carry the tower out onto the field
+                // and drop it on release.
+                ActionMode = BaseButton.ActionModeEnum.Press
+            };
+            button.AddThemeFontSizeOverride("font_size", 15);
+            button.Pressed += () => OnTowerPressed(id);
+            ApplyButtonStyle(button, false);
+            _towerIds.Add(id);
+            _towerButtons.Add(button);
+            _towerHome.AddChild(button);
+        }
+
+        RefreshTowerButtons();
+    }
+
+    private void OnTowerPressed(string towerId)
+    {
+        DefenseDirector? defense = _runController?.Defense;
+        if (defense is null)
+        {
+            return;
+        }
+
+        if (towerId == "boneBallista")
+        {
+            defense.BuyTower(towerId);
+            return;
+        }
+
+        if (defense.StageTower(towerId))
+        {
+            _runController?.BeginTowerPlacement();
+        }
+    }
+
+    private void RefreshTowerButtons()
+    {
+        DefenseDirector? defense = _runController?.Defense;
+        EconomyTracker? economy = _runController?.Economy;
+        if (defense?.Definition is null || economy is null)
+        {
+            return;
+        }
+
+        bool placing = defense.PendingPlacement is not null;
+        for (int index = 0; index < _towerIds.Count; index++)
+        {
+            string id = _towerIds[index];
+            TowerArchetypeDefinition tower = defense.Definition.Towers.First(item => item.Id == id);
+            bool locked = defense.IsTowerLocked(id);
+            bool maxed = defense.BuiltCount(id) >= tower.MaximumCount;
+            bool unaffordable = economy.Bones < tower.CostBones || economy.Souls < tower.CostSouls;
+            _towerButtons[index].Modulate = locked ? LockedSpellDim : Colors.White;
+            _towerButtons[index].Disabled = locked || maxed || unaffordable || (placing && id != "boneBallista");
         }
     }
 

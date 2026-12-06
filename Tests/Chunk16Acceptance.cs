@@ -97,8 +97,8 @@ public partial class Chunk16Acceptance : Node
             game.GetNode<RatDirector>("World/RatDirector").SetProcess(false);
 
             // --- The catalog: the three Lesser trees and the Mana tree. ---
-            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 563,
-                $"The catalog must carry 358 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
+            Require(game.UpgradeCatalog is not null && game.UpgradeCatalog.Upgrades.Count == 568,
+                $"The catalog must carry 568 entries; it has {game.UpgradeCatalog?.Upgrades.Count}.");
             Require(game.UpgradeCatalog.BlightLadderBones[0] == 50 && game.UpgradeCatalog.BlightLadderBones[2] == 113,
                 "The BLIGHT raise ladder climbs at 1.5x (50, 75, 113...).");
 
@@ -111,8 +111,12 @@ public partial class Chunk16Acceptance : Node
             CollectControls(hud, buttons, labels);
             buttons.First(button => button.Text == "Mana").EmitSignal(BaseButton.SignalName.Pressed);
             labels = [];
-            CollectControls(hud, [], labels);
-            Require(labels.Any(label => label.Text == "Deep Mana"),
+            List<Button> pageButtons = [];
+            CollectControls(hud, pageButtons, labels);
+            // Round 9: the entry row IS the button, so Deep Mana
+            // stands on a button's face, not on a label.
+            Require(pageButtons.Any(button => button.Text == "Deep Mana" ||
+                        button.Text.StartsWith("Deep Mana\n")),
                 "The panel's Necromancer tab must show the Mana tree (Deep Mana).");
             Require(buttons.Any(button => button.Text == "Undead") && buttons.Any(button => button.Text == "Heaven"),
                 "The panel must carry the category tabs.");

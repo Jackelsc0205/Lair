@@ -270,6 +270,16 @@ public partial class DefenseDirector : Node
         Changed?.Invoke();
     }
 
+    // The Wall Archer climb (Peggy's playthrough, 2026-12-06):
+    // at a flat 20 bones forever, Wall Archers were spammable —
+    // she mounted seventy and nothing could get through. Each
+    // Wall Archer now costs 1.5x the one before, on the game's
+    // standard cost climb, counted by the archers standing on
+    // the Wall right now.
+    public int NextWallArcherCostBones =>
+        (int)Math.Round(WallArcherCostBones * Math.Pow(UpgradeTracker.CostClimb, _archers.Count),
+            MidpointRounding.AwayFromZero);
+
     public bool BuyWallArcher()
     {
         if (!_initialized || RunControllerNode.Economy is null)
@@ -277,7 +287,7 @@ public partial class DefenseDirector : Node
             return false;
         }
 
-        if (!RunControllerNode.Economy.TrySpend(WallArcherCostBones, 0))
+        if (!RunControllerNode.Economy.TrySpend(NextWallArcherCostBones, 0))
         {
             return false;
         }
@@ -289,6 +299,36 @@ public partial class DefenseDirector : Node
         archer.EnemySource = () => EnemyDirectorNode.ActiveEnemies;
         _archers.Add(archer);
         Changed?.Invoke();
+        return true;
+    }
+
+    // Deconstruction (Rahl's ruling, 2026-12-06): a placed tower
+    // can be torn down so it can be rebuilt somewhere else,
+    // recovering half of what it cost at base. Careful Salvage
+    // — one shared line in Defenses (Muse temp-stone on the
+    // shape Rahl left open: not a branch on every tower's own
+    // tree) — walks the recovery up by 8% a buy, five buys,
+    // to 90%. The Ballista is deconstructable like any tower:
+    // it was bought with the same bones, and unmounting it
+    // from the Wall is the same salvage work.
+    public int SalvagePercent =>
+        Math.Min(90, 50 + (RunControllerNode.Upgrades?.TotalEffect("salvage", "salvagePercent") ?? 0));
+
+    public (int Bones, int Souls) SalvageQuote(TowerUnit tower) =>
+        (tower.Archetype.CostBones * SalvagePercent / 100,
+         tower.Archetype.CostSouls * SalvagePercent / 100);
+
+    public bool DeconstructTower(TowerUnit tower)
+    {
+        if (!_initialized || RunControllerNode.Economy is null ||
+            tower is null || tower.IsDead || !_towers.Contains(tower))
+        {
+            return false;
+        }
+
+        (int bones, int souls) = SalvageQuote(tower);
+        RunControllerNode.Economy.Refund(bones, souls);
+        tower.Demolish();
         return true;
     }
 

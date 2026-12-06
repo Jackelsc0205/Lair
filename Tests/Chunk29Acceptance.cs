@@ -180,7 +180,8 @@ public partial class Chunk29Acceptance : Node
                 "TOWERS takes the row: the towers show, the raises and spells hide.");
             List<Button> towerButtons = [];
             CollectButtons(towerHome, towerButtons);
-            Require(towerButtons.Count == 5, "Every tower gets a button on the bar.");
+            Require(towerButtons.Count == 6,
+                "Every tower gets a button on the bar — five towers, and the row's sixth button is Deconstruct (playtest-notes batch, 2026-12-06).");
             Require(towerButtons.All(button => button.GetGlobalRect().End.X <= 1281f),
                 "No tower button runs off the right edge of the screen.");
             Button? soulDart = towerButtons.FirstOrDefault(button => button.Name == "Tower_soulDart");

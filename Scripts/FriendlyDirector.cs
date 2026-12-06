@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Lair.Data;
 
@@ -51,6 +52,55 @@ public partial class FriendlyDirector : Node
     public int AuraScale { get; set; } = 1;
     public FriendlyConfigurationDefinition? Configuration => _configuration;
     public IReadOnlyList<FriendlyUnit> ActiveUnits => _activeUnits;
+
+    // Hold lines by unit type (Peggy and Anthony's idea, extended
+    // by Rahl, 2026-12-06): every kind holds at its OWN line, and
+    // the player can move each line up or down the field. A type's
+    // line IS its units' posts. Until the player pins a type's
+    // line, the line stands where the formation has always stood —
+    // the camera's hold line — and fresh raises take it as it
+    // stands. Pinning is a deliberate player act: it re-posts that
+    // type's living units to the new line, and after that the
+    // camera never moves the line again. (The pilgrimage was the
+    // CAMERA moving posts; a post still never moves except at a
+    // raise or by the player's own hand on the line.)
+    private readonly Dictionary<string, float> _pinnedLines = new(StringComparer.Ordinal);
+
+    public event Action? LinesChanged;
+
+    // The kinds that hold a line. The Scavenger Rat holds nothing —
+    // he hauls; his road is the RatDirector's, not the line's.
+    public IEnumerable<FriendlyArchetypeDefinition> HoldLineTypes =>
+        _configuration?.Friendlies.Where(archetype => archetype.Id != "scavengerRat")
+        ?? Enumerable.Empty<FriendlyArchetypeDefinition>();
+
+    public float TypeLineX(string archetypeId) =>
+        _pinnedLines.TryGetValue(archetypeId, out float pinned) ? pinned : BattlefieldNode.HoldLineX;
+
+    public bool IsLinePinned(string archetypeId) => _pinnedLines.ContainsKey(archetypeId);
+
+    public int LivingCountOf(string archetypeId) =>
+        _activeUnits.Count(unit => !unit.IsDead && unit.Archetype?.Id == archetypeId);
+
+    // The player moves a type's line: the line is pinned where
+    // they put it, and every living unit of the type is re-posted
+    // to it — same ground along the line (their Y is their place
+    // in it), new depth. The weapon-depth offsets still apply
+    // within the line, as they do in the formation.
+    public void SetTypeLineX(string archetypeId, float x)
+    {
+        x = Math.Clamp(x, 160f, 2900f);
+        _pinnedLines[archetypeId] = x;
+        foreach (FriendlyUnit unit in _activeUnits)
+        {
+            if (unit.Archetype?.Id == archetypeId && !unit.IsDead)
+            {
+                unit.SetRallyPoint(new Vector2(x - FormationOffset(unit.Archetype), unit.RallyPoint.Y));
+            }
+        }
+
+        LinesChanged?.Invoke();
+    }
 
     // Units raised before the upgrade tracker existed (the
     // starting warriors) get it handed over — see FriendlyUnit.
@@ -271,7 +321,7 @@ public partial class FriendlyDirector : Node
         float y = height.HasValue
             ? Math.Clamp(height.Value, 120f, 632f)
             : 140f + ((_formationCursor++ * 89) % 400);
-        return new Vector2(BattlefieldNode.HoldLineX - FormationOffset(archetype), y);
+        return new Vector2(TypeLineX(archetype.Id) - FormationOffset(archetype), y);
     }
 
     private static float FormationOffset(FriendlyArchetypeDefinition archetype)
@@ -287,24 +337,40 @@ public partial class FriendlyDirector : Node
     private void RetargetUnits()
     {
         _livingEnemies.RemoveAll(enemy => !IsInstanceValid(enemy) || enemy.IsDead);
-        float holdLineX = BattlefieldNode.HoldLineX;
 
-        // A breach — an angel already WEST of the line — is
-        // everyone's problem (PR #38): a skeleton standing idle
+        // A breach — an angel already WEST of a type's line — is
+        // that line's problem (PR #38): a skeleton standing idle
         // re-picks at once rather than waiting out its slow tick.
-        bool breach = false;
+        // With a line per type, the breach line is each unit's
+        // own; the westmost angel on the field answers for all.
+        float westmostEnemyX = float.MaxValue;
         foreach (EnemyUnit enemy in _livingEnemies)
         {
-            if (enemy.GlobalPosition.X < holdLineX)
+            westmostEnemyX = Math.Min(westmostEnemyX, enemy.GlobalPosition.X);
+        }
+
+        // The spread (Peggy's playthrough, 2026-12-06): how many
+        // brothers already stand on each angel. A scan weighs an
+        // angel by its distance AND its crowd, so the line
+        // divvies itself among the angels in front of it instead
+        // of the whole line walking off to clump on one dude
+        // while his friends slip through the gap. Built once per
+        // pass from the targets already held — the slow tick's
+        // cost does not grow.
+        var engagements = new Dictionary<EnemyUnit, int>();
+        foreach (FriendlyUnit unit in _activeUnits)
+        {
+            if (unit.CurrentTarget is { } held)
             {
-                breach = true;
-                break;
+                engagements[held] = engagements.GetValueOrDefault(held) + 1;
             }
         }
 
         foreach (FriendlyUnit unit in _activeUnits)
         {
             unit.AuraScale = AuraScale;
+            float lineX = TypeLineX(unit.Archetype?.Id ?? string.Empty);
+            bool breach = westmostEnemyX < lineX;
             // A post, once given, is KEPT (playtest round 10):
             // this tick used to re-assert every unit's rally X
             // from the camera's CURRENT framing center, so when
@@ -331,12 +397,12 @@ public partial class FriendlyDirector : Node
             bool scanDue = _directorElapsed >= _nextScanAt.GetValueOrDefault(unit, 0d);
             bool targetGone = current is null && _hadTarget.Contains(unit);
             bool leashBroken = current is not null &&
-                current.GlobalPosition.X >= holdLineX &&
+                current.GlobalPosition.X >= lineX &&
                 current.GlobalPosition.DistanceSquaredTo(post) > leash * leash;
             bool idleHands = current is null && breach;
             if (scanDue || targetGone || leashBroken || idleHands)
             {
-                ScanForTarget(unit, post, leash, holdLineX);
+                ScanForTarget(unit, post, leash, lineX, engagements);
                 // A unit standing idle with no target looks
                 // again at a walking pace (twice a second), so
                 // an angel arriving at its post is met promptly;
@@ -361,7 +427,8 @@ public partial class FriendlyDirector : Node
     // One unit's full scan — the PR #38 rules, exactly as they
     // ran when every unit scanned four times a second. The
     // slow tick changes WHEN this runs, never WHAT it picks.
-    private void ScanForTarget(FriendlyUnit unit, Vector2 post, float leash, float holdLineX)
+    private void ScanForTarget(FriendlyUnit unit, Vector2 post, float leash, float lineX,
+        Dictionary<EnemyUnit, int> engagements)
     {
         // Hold-the-line discipline (Rahl's playtest, 2026-12-05):
         // a skeleton answers only for its own stretch of the
@@ -370,7 +437,9 @@ public partial class FriendlyDirector : Node
         // whole horde north and opens the bottom. An angel
         // already WEST of the line is a breach, and anyone may
         // answer a breach. Ranged kinds keep a long leash:
-        // their reach plus a step-out allowance.
+        // their reach plus a step-out allowance. The line a
+        // unit answers for is its own type's line (2026-12-06):
+        // where the player put his kind is where his duty ends.
         //
         // The engagement envelope (Rahl, 2026-12-05): a scan
         // only looks WITHIN the unit's own reach plus a short
@@ -383,15 +452,15 @@ public partial class FriendlyDirector : Node
         float envelope = WorldScale.FeetToPixels(unit.EffectiveRangeFeet) + 420f;
         float envelopeSquared = envelope * envelope;
         EnemyUnit? nearest = null;
-        float nearestDistance = float.MaxValue;
+        float bestScore = float.MaxValue;
         foreach (EnemyUnit enemy in _livingEnemies)
         {
-            if (enemy.GlobalPosition.X > holdLineX + EngageMarginPixels)
+            if (enemy.GlobalPosition.X > lineX + EngageMarginPixels)
             {
                 continue;
             }
 
-            bool breach = enemy.GlobalPosition.X < holdLineX;
+            bool breach = enemy.GlobalPosition.X < lineX;
             if (!breach &&
                 enemy.GlobalPosition.DistanceSquaredTo(post) > leash * leash)
             {
@@ -412,9 +481,24 @@ public partial class FriendlyDirector : Node
                 continue;
             }
 
-            if (distance < nearestDistance)
+            // The spread: an angel already crowded by brothers
+            // weighs heavier — its squared distance grows by
+            // three-fifths per skeleton standing on it (not
+            // counting this unit's own hold) — so a comparable
+            // angel standing open wins the pick, and the line
+            // deals itself out across the front. A breach is
+            // answered by whoever can reach it: no crowd
+            // discount talks a unit out of plugging a hole.
+            int crowd = engagements.GetValueOrDefault(enemy);
+            if (ReferenceEquals(unit.CurrentTarget, enemy))
             {
-                nearestDistance = distance;
+                crowd = Math.Max(0, crowd - 1);
+            }
+
+            float score = breach ? distance : distance * (1f + 0.6f * crowd);
+            if (score < bestScore)
+            {
+                bestScore = score;
                 nearest = enemy;
             }
         }
@@ -455,7 +539,9 @@ public partial class FriendlyDirector : Node
 
         unit.SpellSource = () => RunControllerNode.Necromancer?.Definition.Spells;
         unit.WorldSource = () => RunControllerNode.GetNode("World");
-        unit.HoldLineSource = () => BattlefieldNode.HoldLineX;
+        // His Bone Wall defends the ground his kind holds: his
+        // own type's line, wherever the player has put it.
+        unit.HoldLineSource = () => TypeLineX(unit.Archetype?.Id ?? "acolyte");
         unit.DirectorSource = () => this;
     }
 

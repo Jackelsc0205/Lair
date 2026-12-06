@@ -99,6 +99,21 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         }
     }
 
+    // Deconstruction: the tower is taken down by its own side —
+    // the same end as destruction (the Died path clears it from
+    // the field and the ledger), without a blow being struck.
+    public void Demolish()
+    {
+        if (IsDead)
+        {
+            return;
+        }
+
+        _currentHealth = 0;
+        Died?.Invoke(this);
+        QueueFree();
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         if (IsDead || EnemySource is null)

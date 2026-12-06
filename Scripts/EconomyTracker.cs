@@ -87,6 +87,7 @@ public sealed class EconomyTracker
     {
         Bones += Math.Max(0, bones);
         Souls += Math.Max(0, souls);
+        Changed?.Invoke();
     }
 
     public bool TrySpend(int bones, int souls)

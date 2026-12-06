@@ -67,8 +67,18 @@ public partial class RunHud : Control
     private readonly System.Collections.Generic.List<string> _towerIds = [];
     private readonly System.Collections.Generic.List<Button> _towerButtons = [];
     private VBoxContainer? _menuStack;
+    private ColorRect? _mainMenu;
+    private VBoxContainer? _resetConfirmRow;
     private ProgressBar? _xpBar;
     private Label? _xpLevelLabel;
+    private Label? _apLabel;
+    private PanelContainer? _godPanel;
+    private ProgressBar? _godBar;
+    private Label? _godHealthLabel;
+
+    // An aimed spell burns gold on the row: the hand is
+    // raised, and the next tap on the field is the cast.
+    private static readonly Color TargetingHighlight = new(1.3f, 1.12f, 0.55f, 1f);
 
     // A locked spell reads as locked by sitting dim on the
     // row — the word "locked" never goes on a button face.
@@ -116,6 +126,25 @@ public partial class RunHud : Control
             RefreshSpellButtons();
             RefreshTowerButtons();
             RefreshQueueLabel();
+            RefreshGodBar();
+        }
+    }
+
+    private void RefreshGodBar()
+    {
+        if (_godPanel is null || _godBar is null || _godHealthLabel is null)
+        {
+            return;
+        }
+
+        EnemyUnit? god = _runController?.GodDirector?.God;
+        bool show = god is not null && GodotObject.IsInstanceValid(god) && !god.IsDead;
+        _godPanel.Visible = show;
+        if (show)
+        {
+            _godBar.MaxValue = god!.MaximumHealth;
+            _godBar.Value = god.CurrentHealth;
+            _godHealthLabel.Text = $"{god.CurrentHealth}/{god.MaximumHealth}";
         }
     }
 
@@ -125,6 +154,7 @@ public partial class RunHud : Control
         {
             _runController!.StateChanged -= OnStateChanged;
             _runController.SpeedChanged -= OnSpeedChanged;
+            _runController.TargetingChanged -= RefreshSpellButtons;
         }
 
         if (GodotObject.IsInstanceValid(_wallController))
@@ -146,6 +176,11 @@ public partial class RunHud : Control
         if (_runController?.Necromancer is not null)
         {
             _runController.Necromancer.Changed -= OnNecromancerChanged;
+        }
+
+        if (GodotObject.IsInstanceValid(_runController) && _runController is not null)
+        {
+            _runController.MainMenuChanged -= RefreshMainMenu;
         }
 
         _boundToController = false;
@@ -204,6 +239,7 @@ public partial class RunHud : Control
         PauseButtonNode.Pressed += OnPausePressed;
         _runController.StateChanged += OnStateChanged;
         _runController.SpeedChanged += OnSpeedChanged;
+        _runController.TargetingChanged += RefreshSpellButtons;
         _wallController = GetNodeOrNull<WallIntegrityController>(WallControllerPath);
         if (GodotObject.IsInstanceValid(_wallController) && _wallController!.IsInitialized)
         {
@@ -232,6 +268,9 @@ public partial class RunHud : Control
 
         _upgradesPanel?.Bind(_runController);
         _debugPanel?.Bind(_runController);
+        BuildMainMenu();
+        _runController.MainMenuChanged += RefreshMainMenu;
+        RefreshMainMenu();
 
         RefreshEconomy();
         RefreshSpellButtons();
@@ -329,6 +368,15 @@ public partial class RunHud : Control
             stack.AddChild(label);
         }
 
+        // His AP stands with his resources, always (Rahl's
+        // ruling, playtest round 10): his spells cost AP as
+        // well as Mana, and the only AP readout lived inside
+        // the SPELLS row's Mana line — invisible in every
+        // other mode, on what is meant to be HIS HUD.
+        _apLabel = new Label { Name = "ApLabel", Text = "AP: 0/0" };
+        ApplyLabelStyle(_apLabel, Definition!.Fonts.StatusSize, Definition.Presentation.Text);
+        stack.AddChild(_apLabel);
+
         ResourcesRowNode.Visible = false;
 
         // The Wall and the Scourge get their own line under the
@@ -365,7 +413,7 @@ public partial class RunHud : Control
         _menuStack.OffsetLeft = -168;
         _menuStack.OffsetTop = 66;
         _menuStack.OffsetRight = -8;
-        _menuStack.OffsetBottom = 140;
+        _menuStack.OffsetBottom = 178;
         _menuStack.AddThemeConstantOverride("separation", 6);
         AddChild(_menuStack);
 
@@ -394,6 +442,38 @@ public partial class RunHud : Control
         xpRow.AddChild(_xpBar);
         xpPanel.AddChild(xpRow);
         AddChild(xpPanel);
+
+        // God's health bar, directly under the XP bar (Rahl's
+        // ruling, playtest round 10): while He is on the field
+        // the player must be able to SEE whether they are
+        // denting Him — a bar and the numbers both. It exists
+        // only while He stands: hidden before He comes, hidden
+        // when He falls.
+        _godPanel = new PanelContainer { Name = "GodPanel", Visible = false };
+        _godPanel.AnchorLeft = 0.29f;
+        _godPanel.AnchorRight = 0.63f;
+        _godPanel.OffsetTop = 50;
+        _godPanel.OffsetBottom = 82;
+        _godPanel.AddThemeStyleboxOverride("panel", RunPanelNode.GetThemeStylebox("panel"));
+        HBoxContainer godRow = new() { Name = "GodRow" };
+        godRow.AddThemeConstantOverride("separation", 8);
+        Label godTitle = new() { Text = "GOD" };
+        _godBar = new ProgressBar
+        {
+            Name = "GodBar",
+            MinValue = 0,
+            ShowPercentage = false,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0f, 14f)
+        };
+        _godBar.AddThemeStyleboxOverride("background", ScourgeBarNode.GetThemeStylebox("background"));
+        _godBar.AddThemeStyleboxOverride("fill", ScourgeBarNode.GetThemeStylebox("fill"));
+        _godHealthLabel = new Label { Name = "GodHealth", Text = "" };
+        godRow.AddChild(godTitle);
+        godRow.AddChild(_godBar);
+        godRow.AddChild(_godHealthLabel);
+        _godPanel.AddChild(godRow);
+        AddChild(_godPanel);
 
         // The bottom bar: one row of big buttons under a toggle.
         // RAISE and SPELLS take turns owning the row — eleven
@@ -685,11 +765,16 @@ public partial class RunHud : Control
         _manaLabel = new Label();
         HBoxContainer row = new() { Name = "SpellRow", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddThemeConstantOverride("separation", 6);
-        _soulBlastButton = MakeSpellButton(SpellShortName("soulBlast"), () => _runController?.CastSoulBlast());
-        _boneWallButton = MakeSpellButton(SpellShortName("boneWall"), () => _runController?.CastBoneWall());
-        _undeadExplosionButton = MakeSpellButton(SpellShortName("undeadExplosion"), () => _runController?.CastUndeadExplosion());
-        _graspsButton = MakeSpellButton(SpellShortName("grasps"), () => _runController?.CastGrasps());
-        _surgeButton = MakeSpellButton(SpellShortName("reanimatedSurge"), () => _runController?.CastReanimatedSurge());
+        // His spells are AIMED now (Rahl's ruling, round 10):
+        // a spell button raises the spell — the cast is the
+        // tap on the field that follows — and tapping the
+        // raised spell's button again lowers the hand unspent.
+        // The Luck Surge alone stays instant: it has no target.
+        _soulBlastButton = MakeSpellButton(SpellShortName("soulBlast"), () => OnSpellButtonPressed("soulBlast"));
+        _boneWallButton = MakeSpellButton(SpellShortName("boneWall"), () => OnSpellButtonPressed("boneWall"));
+        _undeadExplosionButton = MakeSpellButton(SpellShortName("undeadExplosion"), () => OnSpellButtonPressed("undeadExplosion"));
+        _graspsButton = MakeSpellButton(SpellShortName("grasps"), () => OnSpellButtonPressed("grasps"));
+        _surgeButton = MakeSpellButton(SpellShortName("reanimatedSurge"), () => OnSpellButtonPressed("reanimatedSurge"));
         _luckSurgeButton = MakeSpellButton(SpellShortName("luckSurge"), () => _runController?.SpendLuckSurge());
         row.AddChild(_soulBlastButton);
         row.AddChild(_boneWallButton);
@@ -721,10 +806,151 @@ public partial class RunHud : Control
         return button;
     }
 
+    // The main menu (Rahl's ruling, playtest round 10): a door
+    // the game opens on — Continue, or Reset Progress behind a
+    // confirm step with the consequence written on it, so a
+    // wipe can never be a fat-finger. One save slot; the menu
+    // never pretends otherwise. It answers while the tree is
+    // paused (it lives on the pause), so its process mode is
+    // Always, like the panels.
+    private void BuildMainMenu()
+    {
+        _mainMenu = new ColorRect
+        {
+            Name = "MainMenu",
+            Color = new Color(0f, 0f, 0f, 0.72f),
+            ProcessMode = ProcessModeEnum.Always,
+            MouseFilter = MouseFilterEnum.Stop,
+            Visible = false
+        };
+        _mainMenu.SetAnchorsPreset(LayoutPreset.FullRect);
+        CenterContainer center = new() { Name = "MainMenuCenter" };
+        center.SetAnchorsPreset(LayoutPreset.FullRect);
+        _mainMenu.AddChild(center);
+        PanelContainer panel = new() { Name = "MainMenuPanel" };
+        panel.AddThemeStyleboxOverride("panel", RunPanelNode.GetThemeStylebox("panel"));
+        center.AddChild(panel);
+        VBoxContainer rows = new() { Name = "MainMenuRows" };
+        rows.AddThemeConstantOverride("separation", 10);
+        panel.AddChild(rows);
+        Label title = new()
+        {
+            Text = "ECHELON: THE LAIR",
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        title.AddThemeFontSizeOverride("font_size", 28);
+        rows.AddChild(title);
+        Button continueButton = new()
+        {
+            Name = "ContinueButton",
+            Text = "CONTINUE",
+            CustomMinimumSize = new Vector2(300f, 52f)
+        };
+        ApplyButtonStyle(continueButton, false);
+        continueButton.Pressed += () => _runController?.ContinueFromMenu();
+        rows.AddChild(continueButton);
+        Button resetButton = new()
+        {
+            Name = "ResetButton",
+            Text = "RESET PROGRESS",
+            CustomMinimumSize = new Vector2(300f, 52f)
+        };
+        ApplyButtonStyle(resetButton, false);
+        resetButton.Pressed += () =>
+        {
+            if (_resetConfirmRow is not null)
+            {
+                _resetConfirmRow.Visible = true;
+            }
+        };
+        rows.AddChild(resetButton);
+        _resetConfirmRow = new VBoxContainer { Name = "ResetConfirmRow", Visible = false };
+        _resetConfirmRow.AddThemeConstantOverride("separation", 8);
+        _resetConfirmRow.AddChild(new Label
+        {
+            Text = "Wipe everything? Every purchase, every soul, your level and trait points — all of it, back to level 0. There is no undo.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(320f, 0f)
+        });
+        HBoxContainer confirmButtons = new() { Name = "ResetConfirmButtons" };
+        confirmButtons.AddThemeConstantOverride("separation", 8);
+        Button confirmButton = new()
+        {
+            Name = "ConfirmResetButton",
+            Text = "YES, WIPE IT",
+            CustomMinimumSize = new Vector2(0f, 48f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        ApplyButtonStyle(confirmButton, false);
+        confirmButton.Pressed += () => _runController?.ResetAllProgress();
+        Button cancelButton = new()
+        {
+            Name = "CancelResetButton",
+            Text = "KEEP IT",
+            CustomMinimumSize = new Vector2(0f, 48f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        ApplyButtonStyle(cancelButton, false);
+        cancelButton.Pressed += () =>
+        {
+            if (_resetConfirmRow is not null)
+            {
+                _resetConfirmRow.Visible = false;
+            }
+        };
+        confirmButtons.AddChild(confirmButton);
+        confirmButtons.AddChild(cancelButton);
+        _resetConfirmRow.AddChild(confirmButtons);
+        rows.AddChild(_resetConfirmRow);
+        AddChild(_mainMenu);
+    }
+
+    private void RefreshMainMenu()
+    {
+        if (_mainMenu is null)
+        {
+            return;
+        }
+
+        _mainMenu.Visible = _runController?.MainMenuOpen ?? false;
+        // Every opening starts at the top of the menu: a confirm
+        // left standing from a previous visit is a trap.
+        if (_resetConfirmRow is not null)
+        {
+            _resetConfirmRow.Visible = false;
+        }
+    }
+
+    private void OnSpellButtonPressed(string spellId)
+    {
+        if (_runController is null)
+        {
+            return;
+        }
+
+        if (_runController.TargetingSpellId == spellId)
+        {
+            _runController.CancelSpellTargeting();
+        }
+        else
+        {
+            _runController.BeginSpellTargeting(spellId);
+        }
+
+        RefreshSpellButtons();
+    }
+
     // The bottom bar's toggle: RAISE, SPELLS and TOWERS take
     // turns owning the one big row.
     private void SetBottomMode(int mode)
     {
+        // Leaving the spells lowers an aimed hand, unspent —
+        // the aim belongs to the row that raised it.
+        if (mode != 1)
+        {
+            _runController?.CancelSpellTargeting();
+        }
+
         if (_raiseHome is not null)
         {
             _raiseHome.Visible = mode == 0;
@@ -886,7 +1112,21 @@ public partial class RunHud : Control
         }
 
         NecromancerSpellsDefinition spells = necromancer.Definition.Spells;
-        _manaLabel.Text = $"MANA: {necromancer.Mana}/{necromancer.MaximumMana} · AP: {necromancer.Caster.CurrentActionPoints:0}/{necromancer.MaximumActionPoints} · LUCK SURGES: {necromancer.LuckSurgesRemaining}";
+        if (_apLabel is not null)
+        {
+            _apLabel.Text = $"AP: {necromancer.Caster.CurrentActionPoints:0}/{necromancer.MaximumActionPoints}";
+        }
+
+        // While a spell is aimed, the Mana line becomes the
+        // aiming instruction: where the cast goes, and how to
+        // put the hand back down. Otherwise it reads as it
+        // always has.
+        string? aiming = _runController!.TargetingSpellId;
+        _manaLabel.Text = aiming is not null
+            ? aiming == "undeadExplosion"
+                ? "AIM: Explosion — tap one of your undead to detonate it · tap the spell again to cancel"
+                : $"AIM: {SpellShortName(aiming)} — tap the field to cast · tap the spell again to cancel"
+            : $"MANA: {necromancer.Mana}/{necromancer.MaximumMana} · AP: {necromancer.Caster.CurrentActionPoints:0}/{necromancer.MaximumActionPoints} · LUCK SURGES: {necromancer.LuckSurgesRemaining}";
         bool running = _runController!.CurrentState == RunState.Running;
         float ap = necromancer.Caster.CurrentActionPoints;
         if (_soulBlastButton is not null)
@@ -928,6 +1168,27 @@ public partial class RunHud : Control
         {
             _luckSurgeButton.Disabled = !running || necromancer.LuckSurgesRemaining <= 0 || !_runController.HasLivingFriendlies;
         }
+
+        // The aimed spell's button stands apart from the row's
+        // arithmetic: lit gold, and NEVER disabled — its tap
+        // is the cancel, and a cancel the game can take away
+        // is a trap on a phone with no Escape key.
+        ApplyAimStyle(_soulBlastButton, "soulBlast", aiming);
+        ApplyAimStyle(_boneWallButton, "boneWall", aiming);
+        ApplyAimStyle(_undeadExplosionButton, "undeadExplosion", aiming);
+        ApplyAimStyle(_graspsButton, "grasps", aiming);
+        ApplyAimStyle(_surgeButton, "reanimatedSurge", aiming);
+    }
+
+    private static void ApplyAimStyle(Button? button, string spellId, string? aiming)
+    {
+        if (button is null || aiming != spellId)
+        {
+            return;
+        }
+
+        button.Modulate = TargetingHighlight;
+        button.Disabled = false;
     }
 
     // The raise controls are BUTTONS (Rahl's ruling, playtest
@@ -1004,6 +1265,20 @@ public partial class RunHud : Control
             ApplyButtonStyle(debugButton, false);
             _menuStack?.AddChild(debugButton);
         }
+
+        // The way back out: the main menu is one tap from the
+        // run's own controls (Rahl's ruling, round 10) — from
+        // there he can Continue back in, or wipe the slate.
+        Button menuButton = new()
+        {
+            Name = "MenuButton",
+            Text = "MENU",
+            CustomMinimumSize = new Vector2(160f, 32f),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        menuButton.Pressed += () => _runController?.OpenMainMenu();
+        ApplyButtonStyle(menuButton, false);
+        _menuStack?.AddChild(menuButton);
 
         RefreshRaiseButtons();
     }

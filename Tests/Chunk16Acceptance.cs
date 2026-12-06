@@ -197,7 +197,7 @@ public partial class Chunk16Acceptance : Node
             EnemyUnit god = enemyDirector.SpawnArchetype("god", "skyDescent")!;
             god.Position = new Vector2(1400f, 376f);
             god.SetPhysicsProcess(false);
-            Require(game.Necromancer.TryCastSoulBlast(enemyDirector.ActiveEnemies), "Soul Blast must cast at the god-sized target.");
+            Require(game.Necromancer.TryCastSoulBlastAt(god.GlobalPosition, enemyDirector.ActiveEnemies), "Soul Blast must cast at the god-sized target.");
             Require(game.Necromancer.Mana == 10,
                 $"Soul Blast must leave 10 of 40 Mana; he has {game.Necromancer.Mana}.");
             Require(game.BuyUpgrade("necro.manaOnKill"),

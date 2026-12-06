@@ -419,12 +419,30 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             : Math.Max(_archetype.ArrivalTolerance, _archetype.Navigation.TargetDesiredDistance + 1f);
         Vector2 offset = goal - GlobalPosition;
         float distance = offset.Length();
+        Vector2 separation = SeparationPush();
         // A hair of tolerance: a unit can land a fraction of a pixel outside
-        // the ring, closer than the physics engine can step.
-        if (distance <= stoppingDistance + 0.05f)
+        // the ring, closer than the physics engine can step. A unit
+        // holding a POST (not a target) also accepts a wider ring —
+        // a post is ground to stand AROUND, not a pixel to share:
+        // three body radii of grace, plus whatever crowding is
+        // pushing on it right now. That is what lets a settled
+        // cluster stop exactly where the separation leaves it,
+        // instead of marching back onto the pile every frame.
+        float arrivalDistance = stoppingDistance + 0.05f +
+            (target is null ? _archetype.BodyRadius * 3f + separation.Length() : 0f);
+        if (distance <= arrivalDistance)
         {
             MovementState = FriendlyMovementState.Holding;
             Velocity = Vector2.Zero;
+            // The settle: a held unit that is standing inside a
+            // brother's space eases out of it, a quarter of the
+            // crowding at a time, until everyone at the post
+            // owns his own ground.
+            if (separation.LengthSquared() > 0.01f)
+            {
+                GlobalPosition += separation * 0.25f;
+            }
+
             if (distance > 0.01f)
             {
                 VisualRootNode.Rotation = offset.Angle();
@@ -468,8 +486,79 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             direction = offset / distance;
         }
 
+        // Soft separation on the march (Rahl's ruling, playtest
+        // round 10): a crowded unit's heading leans away from
+        // its brothers — steering, never a wall. The road to
+        // the goal still dominates the blend, so a skeleton
+        // walks THROUGH his own line exactly as before; he
+        // simply stops trying to share its boots on the way.
+        if (separation.LengthSquared() > 0.01f)
+        {
+            float strength = Math.Min(1f, separation.Length() / (BodyRadius * 2f)) * 0.75f;
+            direction = (direction + separation.Normalized() * strength).Normalized();
+            if (direction.IsZeroApprox())
+            {
+                direction = offset / distance;
+            }
+        }
+
         NavigationAgentNode.Velocity = direction * _archetype.MovementSpeed;
         VisualRootNode.Rotation = direction.Angle();
+    }
+
+    // Personal space (Rahl's ruling, playtest round 10): since
+    // the pass-through, his dead share no physics with each
+    // other at all — they march through one another freely,
+    // which is right — but they also came to REST in dense
+    // piles on identical spots, columns of bodies sharing one
+    // square at the Wall. This is the counterweight, and it is
+    // steering only: for every brother standing closer than
+    // the two bodies' radii, the push is the overlap, away
+    // from him. It never blocks, never collides, and never
+    // touches Heaven's side of the field — angels keep their
+    // own body rules, and towers, the Wall, and Bone Walls
+    // stay as solid as they ever were. The Crow owns no ground
+    // to defend or be pushed from: the wing passes over all
+    // of it, as she always has.
+    private Vector2 SeparationPush()
+    {
+        if (FriendlySource is null || Flying)
+        {
+            return Vector2.Zero;
+        }
+
+        Vector2 push = Vector2.Zero;
+        foreach (FriendlyUnit other in FriendlySource())
+        {
+            if (ReferenceEquals(other, this) || other.IsDead || other.Flying)
+            {
+                continue;
+            }
+
+            float desired = BodyRadius + other.BodyRadius;
+            Vector2 away = GlobalPosition - other.GlobalPosition;
+            float distanceSquared = away.LengthSquared();
+            if (distanceSquared >= desired * desired)
+            {
+                continue;
+            }
+
+            if (distanceSquared < 0.01f)
+            {
+                // Standing in the same square: there is no
+                // "away" to read, so each body takes the
+                // direction its own name deals it — the pile
+                // blooms instead of picking a shared lie.
+                float angle = (GetInstanceId() % 360UL) * (Mathf.Pi / 180f);
+                push += new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * desired;
+                continue;
+            }
+
+            float distance = MathF.Sqrt(distanceSquared);
+            push += away / distance * (desired - distance);
+        }
+
+        return push.LimitLength(BodyRadius * 2f);
     }
 
     private void TryAttack(EnemyUnit target)

@@ -215,9 +215,33 @@ public partial class UpgradesPanel : PanelContainer
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
         ScrollContainer scroll = _scroll;
+        // THE THUMB GUTTER (Rahl's ruling, playtest round 10):
+        // since the row became the button, a page of rows is a
+        // page of buttons — and on a phone, a scroll drag that
+        // starts on a button is the button's, not the scroll's,
+        // so a full page could lock him out of scrolling
+        // entirely. The rows are pushed over to the left: a
+        // plain strip rides the entries' right edge, inside the
+        // scroll, as tall as the page itself. It is not a
+        // button and never answers a press — a drag that starts
+        // on it belongs to the scroll, on every page, always.
+        HBoxContainer contentRow = new()
+        {
+            Name = "EntriesRow",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill
+        };
+        contentRow.AddThemeConstantOverride("separation", 0);
         _entries = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _entries.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(_entries);
+        contentRow.AddChild(_entries);
+        contentRow.AddChild(new Control
+        {
+            Name = "ScrollGutter",
+            CustomMinimumSize = new Vector2(56f, 0f),
+            MouseFilter = MouseFilterEnum.Pass
+        });
+        scroll.AddChild(contentRow);
         root.AddChild(scroll);
     }
 

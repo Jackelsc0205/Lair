@@ -411,6 +411,22 @@ public partial class EnemyUnit : CharacterBody2D
                 continue;
             }
 
+            // The Ballista is part of the Wall, not a target
+            // (Rahl's ruling, playtest round 10): it mounts on
+            // the Wall itself, and an angel that chose it stood
+            // at the gate swinging at the mounting forever —
+            // "engaged," so the Wall-attack rotation never
+            // reached it, and the Wall itself went untouched.
+            // Heaven's quarrel is with the Wall and the horde;
+            // the Ballista is the Wall. (The Wall Archers were
+            // never targets at all — they are not combat
+            // targets; what Rahl saw bunched at their feet was
+            // this focus, on the mounting they stand beside.)
+            if (target is TowerUnit tower && tower.Archetype.Id == "boneBallista")
+            {
+                continue;
+            }
+
             float limit = MathF.Max(AggroRangePixels,
                 _archetype.BodyRadius + target.BodyRadius + reach - 12f);
             float distance = GlobalPosition.DistanceTo(target.GlobalPosition);
@@ -488,6 +504,10 @@ public partial class EnemyUnit : CharacterBody2D
                 {
                     if (node is ICombatTarget bystander && !bystander.IsDead &&
                         !ReferenceEquals(bystander, blocker) &&
+                        // The Ballista is the Wall (see the focus
+                        // scan): a cleave no more chooses it than
+                        // a sword does.
+                        !(bystander is TowerUnit bystanderTower && bystanderTower.Archetype.Id == "boneBallista") &&
                         bystander.GlobalPosition.DistanceTo(blocker.GlobalPosition) <= 35f)
                     {
                         bystander.ApplyDamage(result.DamageDealt / 2);

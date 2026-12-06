@@ -131,6 +131,25 @@ public partial class RatUnit : CharacterBody2D, ICombatTarget
             }
 
             float limit = tower.Archetype.BodyRadius + _archetype.BodyRadius;
+            // A tower the rat is WORKING AT does not push it
+            // away from the work (playtest round 10): when the
+            // goal itself lies inside a tower's ring — bones
+            // that fell at its feet, a Censer's drop-off, or
+            // the Pile itself, which stands on the Wall's own
+            // ground where the Ballista mounts — the push-out
+            // ring (tower radius + the rat's) is WIDER than the
+            // reach the rat must arrive within, so the rat
+            // orbited the ring forever: laden rats parked at
+            // the Ballista's rim never delivered, unladen ones
+            // wedged on gate-side drops and never let go of
+            // their claim, and the whole fleet starved. A goal
+            // BEYOND the tower still meets a solid tower; only
+            // the tower whose ground the goal is on steps aside.
+            if (goal.DistanceTo(tower.GlobalPosition) < limit)
+            {
+                continue;
+            }
+
             Vector2 away = GlobalPosition - tower.GlobalPosition;
             float distance = away.Length();
             if (distance < limit)

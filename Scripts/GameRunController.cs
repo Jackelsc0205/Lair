@@ -71,6 +71,76 @@ public partial class GameRunController : Node
     private bool _persistenceEnabled;
     private double _saveTickSeconds;
 
+    // The main menu (Rahl's ruling, playtest round 10): the game
+    // opens on a door, not mid-war — Continue steps into the run
+    // the save describes, and Reset Progress wipes the slate to
+    // a fresh level 0 behind a confirm the thumb must mean.
+    // There is exactly ONE save slot; the menu keeps it that way.
+    // Like the save file itself, the menu only stands at a real
+    // launch — a test scene hosting the game never sees it.
+    public bool MainMenuOpen { get; private set; }
+
+    public event Action? MainMenuChanged;
+
+    // Lets tests stand the menu up without a real launch (the
+    // same spirit as the save store's path override); null means
+    // the running-scene rule decides.
+    public bool? MainMenuOverride { get; set; }
+
+    private static bool _startFreshAfterReload;
+    private static bool _resetInFlight;
+
+    public void OpenMainMenu()
+    {
+        MainMenuOpen = true;
+        GetTree().Paused = true;
+        MainMenuChanged?.Invoke();
+    }
+
+    public void ContinueFromMenu()
+    {
+        if (!MainMenuOpen)
+        {
+            return;
+        }
+
+        MainMenuOpen = false;
+        MainMenuChanged?.Invoke();
+        // A menu opened over a pause leaves the pause standing:
+        // only a live run resumes on Continue.
+        if (CurrentState == RunState.Running)
+        {
+            GetTree().Paused = false;
+        }
+    }
+
+    // The full wipe: purchases, souls, experience, level, trait
+    // points — everything the save holds — gone, and the save
+    // file itself rewritten fresh and empty, so the next launch
+    // reads a level-0 world. The run then rebuilds from the
+    // empty store by the same reload a restart uses.
+    public void ResetAllProgress()
+    {
+        SessionProgress.Reset();
+        if (_persistenceEnabled || SaveStore.SavePathOverride is not null)
+        {
+            SaveStore.SaveNow();
+        }
+
+        _startFreshAfterReload = true;
+        _resetInFlight = true;
+        MainMenuOpen = false;
+        NormalizeGlobalState();
+        Error error = GetTree().ReloadCurrentScene();
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Could not restart after the reset ({error}).");
+            _startFreshAfterReload = false;
+            _resetInFlight = false;
+            ApplyCurrentStateToEngine();
+        }
+    }
+
     public override void _Ready()
     {
         _persistenceEnabled = GetTree().CurrentScene == this;
@@ -201,6 +271,18 @@ public partial class GameRunController : Node
         ApplyCurrentStateToEngine();
         _inputEnabled = true;
         SetProcessUnhandledInput(true);
+        if (_startFreshAfterReload)
+        {
+            // The reset's reload lands here: the wipe already
+            // happened on the other side of it, the store stands
+            // empty — begin the fresh run without another word.
+            _startFreshAfterReload = false;
+        }
+        else if (MainMenuOverride ?? _persistenceEnabled)
+        {
+            OpenMainMenu();
+        }
+
         GD.Print("LAIR game scene initialized.");
     }
 
@@ -329,6 +411,10 @@ public partial class GameRunController : Node
             return false;
         }
 
+        // One raised hand (see BeginSpellTargeting): staging a
+        // tower lowers an aimed spell, unspent.
+        CancelSpellTargeting();
+
         _placementGhost = new TowerPlacementGhost();
         GetNode("World").AddChild(_placementGhost);
         _placementGhost.Configure(Defense.PendingPlacement, Upgrades, position => Defense.IsPlacementValid(position),
@@ -344,6 +430,28 @@ public partial class GameRunController : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        // An aimed spell answers the next field tap: a press
+        // casts at that point, a right press or Escape lowers
+        // the hand unspent. Taps that land on HUD controls are
+        // handled by the GUI before they ever reach this.
+        if (TargetingSpellId is not null)
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } tap)
+            {
+                HandleTargetingTap(tap.GlobalPosition);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } ||
+                @event is InputEventKey { Keycode: Key.Escape, Pressed: true })
+            {
+                CancelSpellTargeting();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
         if (PlacementActive && Defense is not null)
         {
             if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } && _placementGhost is not null)
@@ -757,7 +865,13 @@ public partial class GameRunController : Node
 
     public override void _ExitTree()
     {
-        if (Economy is not null)
+        // A reset is mid-wipe: the dying run must not snapshot
+        // its economy back into the session it just emptied, or
+        // the fresh world would wake holding the old one's
+        // souls and level.
+        bool resetting = _resetInFlight;
+        _resetInFlight = false;
+        if (Economy is not null && !resetting)
         {
             SessionProgress.SaveEconomy(Economy);
         }
@@ -910,27 +1024,133 @@ public partial class GameRunController : Node
 
     public int FallenCount => _friendlyDirector?.Fallen.Count ?? 0;
 
-    // The player's hands: the HUD's spell buttons call these; each one
-    // gathers the field as it stands and hands it to the Necromancer.
-    public bool CastSoulBlast() =>
+    // The player's hands (Rahl's ruling, playtest round 10):
+    // his spells are AIMED. A spell button raises the spell;
+    // a tap on the field casts it there; a tap on one of his
+    // own dead detonates it, for Undead Explosion. Nothing is
+    // spent until a cast actually lands — entering or leaving
+    // the aim is free. The Luck Surge needs no aim: it is
+    // everyone, everywhere, the moment it is spent.
+    public string? TargetingSpellId { get; private set; }
+
+    public event Action? TargetingChanged;
+
+    // The five spells a tap can aim. The Luck Surge is not
+    // among them — it has no target to choose.
+    private static readonly string[] TargetedSpells =
+        ["soulBlast", "boneWall", "undeadExplosion", "grasps", "reanimatedSurge"];
+
+    // A fingertip is not a crosshair: an Explosion tap counts
+    // as choosing the nearest of his dead within this reach.
+    private const float ExplosionPickRadiusPixels = 48f;
+
+    public bool BeginSpellTargeting(string spellId)
+    {
+        if (Necromancer is null || CurrentState != RunState.Running ||
+            !TargetedSpells.Contains(spellId) || !Necromancer.SpellUnlocked(spellId))
+        {
+            return false;
+        }
+
+        // Aiming a spell and placing a tower are both the
+        // player's one raised hand: raising one lowers the other.
+        if (PlacementActive)
+        {
+            Defense?.CancelStagedTower();
+            EndTowerPlacement();
+        }
+
+        TargetingSpellId = spellId;
+        TargetingChanged?.Invoke();
+        return true;
+    }
+
+    public void CancelSpellTargeting()
+    {
+        if (TargetingSpellId is null)
+        {
+            return;
+        }
+
+        TargetingSpellId = null;
+        TargetingChanged?.Invoke();
+    }
+
+    // The field tap itself. Returns true when the spell was
+    // cast (and the aim spent with it); a tap that finds no
+    // lawful target — empty ground for a blast, bare dirt for
+    // an Explosion — spends nothing and the aim stays raised,
+    // so a fat-fingered tap costs the player nothing at all.
+    public bool HandleTargetingTap(Vector2 position)
+    {
+        if (TargetingSpellId is null || Necromancer is null)
+        {
+            return false;
+        }
+
+        bool cast = TargetingSpellId switch
+        {
+            "soulBlast" => CastSoulBlastAt(position),
+            "boneWall" => CastBoneWallAt(position),
+            "grasps" => CastGraspsAt(position),
+            "reanimatedSurge" => CastReanimatedSurgeAt(position),
+            "undeadExplosion" => CastUndeadExplosionAt(position),
+            _ => false
+        };
+        if (cast)
+        {
+            CancelSpellTargeting();
+        }
+
+        return cast;
+    }
+
+    private bool CastUndeadExplosionAt(Vector2 position)
+    {
+        if (_friendlyDirector is null)
+        {
+            return false;
+        }
+
+        FriendlyUnit? chosen = null;
+        float chosenDistance = float.MaxValue;
+        foreach (FriendlyUnit friendly in _friendlyDirector.ActiveUnits)
+        {
+            if (friendly.IsDead)
+            {
+                continue;
+            }
+
+            float distance = friendly.GlobalPosition.DistanceTo(position);
+            if (distance <= ExplosionPickRadiusPixels && distance < chosenDistance)
+            {
+                chosen = friendly;
+                chosenDistance = distance;
+            }
+        }
+
+        return chosen is not null && CastUndeadExplosionOn(chosen);
+    }
+
+    public bool CastSoulBlastAt(Vector2 center) =>
         Necromancer is not null && _enemyDirector is not null &&
-        Necromancer.TryCastSoulBlast(_enemyDirector.ActiveEnemies);
+        Necromancer.TryCastSoulBlastAt(center, _enemyDirector.ActiveEnemies);
 
-    public bool CastBoneWall() =>
-        Necromancer is not null && _enemyDirector is not null && _battlefield is not null &&
-        Necromancer.TryCastBoneWall(_battlefield.HoldLineX, _enemyDirector.ActiveEnemies);
+    public bool CastBoneWallAt(Vector2 position) =>
+        Necromancer is not null &&
+        Necromancer.TryCastBoneWallAt(position);
 
-    public bool CastUndeadExplosion() =>
+    public bool CastUndeadExplosionOn(FriendlyUnit target) =>
         Necromancer is not null && _enemyDirector is not null && _friendlyDirector is not null &&
-        Necromancer.TryCastUndeadExplosion(_friendlyDirector.ActiveUnits, _enemyDirector.ActiveEnemies);
+        Necromancer.TryCastUndeadExplosionOn(target, _friendlyDirector.ActiveUnits, _enemyDirector.ActiveEnemies);
 
-    public bool CastGrasps() =>
+    public bool CastGraspsAt(Vector2 center) =>
         Necromancer is not null && _enemyDirector is not null &&
-        Necromancer.TryCastGrasps(_enemyDirector.ActiveEnemies);
+        Necromancer.TryCastGraspsAt(center, _enemyDirector.ActiveEnemies);
 
-    public bool CastReanimatedSurge() =>
+    public bool CastReanimatedSurgeAt(Vector2 center) =>
         Necromancer is not null && _friendlyDirector is not null &&
-        Necromancer.TryCastReanimatedSurge(_friendlyDirector);
+        Necromancer.TryCastReanimatedSurgeAt(center, _friendlyDirector);
 
     public bool SpendLuckSurge() =>
         Necromancer is not null && _friendlyDirector is not null &&
@@ -938,6 +1158,7 @@ public partial class GameRunController : Node
 
     public void RestartRun()
     {
+        CancelSpellTargeting();
         Defense?.CancelStagedTower();
         EndTowerPlacement();
 

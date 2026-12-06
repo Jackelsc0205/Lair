@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://chunk40acceptance"]
+
+[ext_resource type="Script" path="res://Tests/Chunk40Acceptance.cs" id="1"]
+
+[node name="Chunk40Acceptance" type="Node"]
+script = ExtResource("1")

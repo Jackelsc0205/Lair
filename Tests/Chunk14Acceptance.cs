@@ -158,15 +158,15 @@ public partial class Chunk14Acceptance : Node
         EnemyUnit first = SpawnAngel(enemyDirector);
         first.Position = new Vector2(500f, 376f);
         dice.Script(6, 6, 6, 6, 6, 1, 1);
-        Require(game.CastSoulBlast(), "Soul Blast refused a legal cast.");
+        Require(game.CastSoulBlastAt(first.GlobalPosition), "Soul Blast refused a legal cast.");
         Require(first.CurrentHealth == 23,
             $"Soul Blast must deal 5d12 (30) + Intellect 7 = 37 on a failed save; the angel is at {first.CurrentHealth}.");
         Require(necromancer.Mana == 15, $"Soul Blast must cost 15 Mana with its reduction bought; he has {necromancer.Mana}.");
         necromancer.Process(2d, enemyDirector.ActiveEnemies);
         dice.Script(6, 6, 6, 6, 6, 1, 1);
-        Require(game.CastSoulBlast(), "The second Soul Blast must cast at exactly 15 Mana.");
+        Require(game.CastSoulBlastAt(first.GlobalPosition), "The second Soul Blast must cast at exactly 15 Mana.");
         Require(necromancer.Mana == 0, "The second cast must empty the pool.");
-        Require(!game.CastSoulBlast(), "Soul Blast must refuse when Mana cannot pay.");
+        Require(!game.CastSoulBlastAt(first.GlobalPosition), "Soul Blast must refuse when Mana cannot pay.");
 
         // --- Luck Surge: every living creature's next attack. ---
         Require(game.SpendLuckSurge(), "The Luck Surge refused with surges in the pool.");
@@ -177,7 +177,7 @@ public partial class Chunk14Acceptance : Node
         // --- Bone Wall: 50 x Intellect health, standing on the road. ---
         necromancer.RestoreMana(30);
         necromancer.Process(2d, enemyDirector.ActiveEnemies);
-        Require(game.CastBoneWall(), "Bone Wall refused a legal cast.");
+        Require(game.CastBoneWallAt(new Vector2(500f, 520f)), "Bone Wall refused a legal cast.");
         Require(necromancer.BoneWalls.Count == 1, "Bone Wall did not raise a wall.");
         BoneWallUnit wall = necromancer.BoneWalls[0];
         Require(wall.MaximumHealth == 350, $"Bone Wall health must be 50 x Intellect 7 = 350; it is {wall.MaximumHealth}.");
@@ -192,20 +192,20 @@ public partial class Chunk14Acceptance : Node
         necromancer.RestoreMana(30);
         necromancer.Process(4d, enemyDirector.ActiveEnemies);
         dice.Script(1, 1);
-        Require(game.CastUndeadExplosion(), "Undead Explosion refused a legal cast.");
+        Require(game.CastUndeadExplosionOn(warrior), "Undead Explosion refused a legal cast.");
         Require(warrior.IsDead, "The detonated warrior must be destroyed.");
         Require(second.CurrentHealth == 40,
             $"The explosion must deal the warrior's 20 Health; the angel is at {second.CurrentHealth}.");
         Require(friendlyDirector.Fallen.Count == 1, "The fallen record must hold the detonated warrior.");
 
         // --- Grasps: uncastable at a 30-Mana pool; real once it grows. ---
-        Require(!necromancer.TryCastGrasps(enemyDirector.ActiveEnemies),
+        Require(!necromancer.TryCastGraspsAt(second.GlobalPosition, enemyDirector.ActiveEnemies),
             "Grasps (40 Mana) must be out of reach of a 30-Mana pool.");
         necromancer.GrowMaximumMana(70);
         necromancer.RestoreMana(100);
         necromancer.Process(4d, enemyDirector.ActiveEnemies);
         dice.Script(1, 1);
-        Require(game.CastGrasps(), "Grasps refused once the pool could pay.");
+        Require(game.CastGraspsAt(second.GlobalPosition), "Grasps refused once the pool could pay.");
         RequireClose(second.Combat.CurrentActionPoints, 9f, "A failed Grasp save must cost the angel 3 AP.");
         dice.Script(6);
         necromancer.Process(1d, enemyDirector.ActiveEnemies);
@@ -220,7 +220,7 @@ public partial class Chunk14Acceptance : Node
 
         // --- Reanimated Surge: the fallen stand back up at 20%. ---
         necromancer.RestoreMana(100);
-        Require(game.CastReanimatedSurge(), "Reanimated Surge refused with a fallen warrior down.");
+        Require(game.CastReanimatedSurgeAt(friendlyDirector.Fallen[0].Position), "Reanimated Surge refused with a fallen warrior down.");
         Require(friendlyDirector.Fallen.Count == 0, "Surge must consume the fallen it raises.");
         FriendlyUnit risen = friendlyDirector.ActiveUnits.First(unit => unit.CurrentHealth == 4);
         Require(risen.MaximumHealth == 20, "The risen warrior must be a Warrior (20 Health at full).");

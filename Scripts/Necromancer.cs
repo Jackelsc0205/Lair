@@ -138,25 +138,31 @@ public sealed class Necromancer
     private bool SpellSpecial(string detail) =>
         _upgrades?.HasSpecial("necromancer", detail) ?? false;
 
-    public bool TryCastSoulBlast(IReadOnlyList<EnemyUnit> enemies)
+    // His spells land where HE says they land (Rahl's ruling,
+    // playtest round 10, 2026-12-05): the player taps the field
+    // and the spell answers there. The Box 09 draft — the game
+    // choosing his targets for him, blasts at whichever angel
+    // stood nearest the Wall, explosions on whichever skeleton
+    // the arithmetic fancied — is dead. The Acolyte keeps his
+    // own judgment; that code is his, in FriendlyUnit, and it
+    // is not this.
+    public bool TryCastSoulBlastAt(Vector2 center, IReadOnlyList<EnemyUnit> enemies)
     {
         SoulBlastDefinition spell = _definition.Spells.SoulBlast;
-        EnemyUnit? target = NearestToWall(enemies);
-        if (target is null || !SpellUnlocked("soulBlast") || !TrySpend(spell, "soulBlast"))
+        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("soulBlast", "spellRadiusFeet")) * ScaleMultiplier);
+        List<EnemyUnit> affected = enemies
+            .Where(enemy => !enemy.IsDead &&
+                enemy.GlobalPosition.DistanceTo(center) <= radius + (enemy.Archetype?.BodyRadius ?? 0f))
+            .ToList();
+        if (affected.Count == 0 || !SpellUnlocked("soulBlast") || !TrySpend(spell, "soulBlast"))
         {
             return false;
         }
 
-        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("soulBlast", "spellRadiusFeet")) * ScaleMultiplier);
         int difficulty = spell.SaveDifficulty + SpellEffect("soulBlast", "spellDifficulty");
         bool rend = SpellSpecial("soulRend");
-        foreach (EnemyUnit enemy in enemies.ToArray())
+        foreach (EnemyUnit enemy in affected)
         {
-            if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(target.GlobalPosition) > radius + (enemy.Archetype?.BodyRadius ?? 0f))
-            {
-                continue;
-            }
-
             ApplySaveDamage(enemy, RollDamage(spell.DamageDice + SpellEffect("soulBlast", "spellDamageDice")) + Intellect,
                 spell.SaveBlight, difficulty, rend);
         }
@@ -164,7 +170,9 @@ public sealed class Necromancer
         return true;
     }
 
-    public bool TryCastBoneWall(float holdLineX, IReadOnlyList<EnemyUnit> enemies)
+    // The Bone Wall stands at the tapped point — not at a
+    // formula's guess east of the hold line.
+    public bool TryCastBoneWallAt(Vector2 position)
     {
         BoneWallSpellDefinition spell = _definition.Spells.BoneWall;
         if (_world is null || !SpellUnlocked("boneWall") || !TrySpend(spell, "boneWall"))
@@ -172,8 +180,6 @@ public sealed class Necromancer
             return false;
         }
 
-        EnemyUnit? target = NearestToWall(enemies);
-        Vector2 position = new(holdLineX + 120f, target?.GlobalPosition.Y ?? 376f);
         BoneWallUnit wall = new();
         int healthPerIntellect = spell.HealthPerIntellect + SpellEffect("boneWall", "spellWallHealthPerIntellect");
         wall.Configure(healthPerIntellect * Intellect, 6 + Hardiness, position);
@@ -183,40 +189,23 @@ public sealed class Necromancer
         return true;
     }
 
-    public bool TryCastUndeadExplosion(IReadOnlyList<FriendlyUnit> friendlies, IReadOnlyList<EnemyUnit> enemies)
+    // The tapped skeleton is the bomb: the player chooses which
+    // of his dead goes out loud, and no head-count of nearby
+    // angels argues with him.
+    public bool TryCastUndeadExplosionOn(FriendlyUnit target, IReadOnlyList<FriendlyUnit> friendlies, IReadOnlyList<EnemyUnit> enemies)
     {
         UndeadExplosionDefinition spell = _definition.Spells.UndeadExplosion;
-        float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet")) * ScaleMultiplier);
-
-        FriendlyUnit? best = null;
-        int bestCount = 0;
-        foreach (FriendlyUnit friendly in friendlies)
-        {
-            if (friendly.IsDead)
-            {
-                continue;
-            }
-
-            int count = enemies.Count(enemy => !enemy.IsDead &&
-                enemy.GlobalPosition.DistanceTo(friendly.GlobalPosition) <= radius + (enemy.Archetype?.BodyRadius ?? 0f));
-            if (count > bestCount || (count == bestCount && count > 0 && best is not null && friendly.CurrentHealth < best.CurrentHealth))
-            {
-                best = friendly;
-                bestCount = count;
-            }
-        }
-
-        if (best is null || bestCount == 0 || !SpellUnlocked("undeadExplosion") || !TrySpend(spell, "undeadExplosion"))
+        if (target.IsDead || !SpellUnlocked("undeadExplosion") || !TrySpend(spell, "undeadExplosion"))
         {
             return false;
         }
 
         float blastRadius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("undeadExplosion", "spellRadiusFeet")) * ScaleMultiplier);
         int difficulty = spell.SaveDifficulty + SpellEffect("undeadExplosion", "spellDifficulty");
-        int damage = best.CurrentHealth + RollDamage(SpellEffect("undeadExplosion", "spellDamageDice"));
-        Vector2 center = best.GlobalPosition;
-        FriendlyUnit exploded = best;
-        best.ApplyDamage(best.CurrentHealth);
+        int damage = target.CurrentHealth + RollDamage(SpellEffect("undeadExplosion", "spellDamageDice"));
+        Vector2 center = target.GlobalPosition;
+        FriendlyUnit exploded = target;
+        target.ApplyDamage(target.CurrentHealth);
         foreach (EnemyUnit enemy in enemies.ToArray())
         {
             if (enemy.IsDead || enemy.GlobalPosition.DistanceTo(center) > blastRadius + (enemy.Archetype?.BodyRadius ?? 0f))
@@ -244,19 +233,13 @@ public sealed class Necromancer
         return true;
     }
 
-    public bool TryCastGrasps(IReadOnlyList<EnemyUnit> enemies)
+    public bool TryCastGraspsAt(Vector2 center, IReadOnlyList<EnemyUnit> enemies)
     {
         GraspsDefinition spell = _definition.Spells.GraspsOfTheAncient;
-        EnemyUnit? target = NearestToWall(enemies);
-        if (target is null)
-        {
-            return false;
-        }
-
         float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("grasps", "spellRadiusFeet")) * ScaleMultiplier);
         List<EnemyUnit> affected = enemies
             .Where(enemy => !enemy.IsDead &&
-                enemy.GlobalPosition.DistanceTo(target.GlobalPosition) <= radius + (enemy.Archetype?.BodyRadius ?? 0f))
+                enemy.GlobalPosition.DistanceTo(center) <= radius + (enemy.Archetype?.BodyRadius ?? 0f))
             .ToList();
         if (affected.Count == 0 || !SpellUnlocked("grasps") || !TrySpend(spell, "grasps"))
         {
@@ -290,38 +273,25 @@ public sealed class Necromancer
         return true;
     }
 
-    public bool TryCastReanimatedSurge(FriendlyDirector friendlyDirector)
+    // The Surge answers at the tapped ground: the fallen
+    // within its radius of THAT point rise — not the densest
+    // cluster the game could find on its own.
+    public bool TryCastReanimatedSurgeAt(Vector2 center, FriendlyDirector friendlyDirector)
     {
         ReanimatedSurgeDefinition spell = _definition.Spells.ReanimatedSurge;
         IReadOnlyList<FriendlyDirector.FallenSkeleton> fallen = friendlyDirector.Fallen;
-        if (fallen.Count == 0)
-        {
-            return false;
-        }
-
         float radius = WorldScale.FeetToPixels((spell.RadiusFeet + SpellEffect("reanimatedSurge", "spellRadiusFeet")) * ScaleMultiplier);
-        FriendlyDirector.FallenSkeleton? center = null;
-        int bestCount = 0;
-        foreach (FriendlyDirector.FallenSkeleton entry in fallen)
-        {
-            int count = fallen.Count(other => other.Position.DistanceTo(entry.Position) <= radius);
-            if (count > bestCount)
-            {
-                center = entry;
-                bestCount = count;
-            }
-        }
-
-        if (center is null || !SpellUnlocked("reanimatedSurge") || !TrySpend(spell, "reanimatedSurge"))
+        List<FriendlyDirector.FallenSkeleton> inReach = fallen
+            .Where(entry => entry.Position.DistanceTo(center) <= radius)
+            .ToList();
+        if (inReach.Count == 0 || !SpellUnlocked("reanimatedSurge") || !TrySpend(spell, "reanimatedSurge"))
         {
             return false;
         }
 
         float fraction = spell.HealthFraction + SpellEffect("reanimatedSurge", "spellSurgePercent") / 100f;
         bool wrath = SpellSpecial("surgeOfWrath");
-        foreach (FriendlyDirector.FallenSkeleton entry in fallen
-            .Where(other => other.Position.DistanceTo(center.Position) <= radius)
-            .ToArray())
+        foreach (FriendlyDirector.FallenSkeleton entry in inReach.ToArray())
         {
             FriendlyUnit risen = friendlyDirector.Resurrect(entry.ArchetypeId, entry.Position, fraction);
             if (wrath)
@@ -470,17 +440,4 @@ public sealed class Necromancer
         _boneWalls.Remove(wall);
     }
 
-    private static EnemyUnit? NearestToWall(IReadOnlyList<EnemyUnit> enemies)
-    {
-        EnemyUnit? nearest = null;
-        foreach (EnemyUnit enemy in enemies)
-        {
-            if (!enemy.IsDead && (nearest is null || enemy.GlobalPosition.X < nearest.GlobalPosition.X))
-            {
-                nearest = enemy;
-            }
-        }
-
-        return nearest;
-    }
 }

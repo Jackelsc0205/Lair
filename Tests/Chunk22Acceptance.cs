@@ -112,7 +112,7 @@ public partial class Chunk22Acceptance : Node
         int orbiters = enemyDirector.ActiveEnemies.Count(unit => unit.Archetype?.Id == "throneArbiter" && unit.OrbitCenter == god);
         Require(orbiters == 10, $"Ten Arbiters must orbit him; there are {orbiters}.");
         Require(game.Necromancer!.Silenced, "While an Arbiter lives, the Necromancer is silenced.");
-        Require(!game.CastSoulBlast(), "No spell may be cast inside the Silence.");
+        Require(!game.CastSoulBlastAt(god.GlobalPosition), "No spell may be cast inside the Silence.");
 
         foreach (EnemyUnit arbiter in enemyDirector.ActiveEnemies.Where(unit => unit.Archetype?.Id == "throneArbiter" && unit.OrbitCenter == god).ToList())
         {
@@ -121,7 +121,7 @@ public partial class Chunk22Acceptance : Node
 
         await Frames(5);
         Require(!game.Necromancer.Silenced, "With the last Arbiter dead, the Silence must lift.");
-        Require(game.CastSoulBlast(), "Freed of the Silence, Soul Blast must cast again.");
+        Require(game.CastSoulBlastAt(god.GlobalPosition), "Freed of the Silence, Soul Blast must cast again.");
 
         // The Flood: 40% and below. He stops; the portals pour.
         god.TakeDamage(1200);

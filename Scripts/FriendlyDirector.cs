@@ -305,7 +305,20 @@ public partial class FriendlyDirector : Node
         foreach (FriendlyUnit unit in _activeUnits)
         {
             unit.AuraScale = AuraScale;
-            unit.SetRallyPoint(new Vector2(holdLineX - FormationOffset(unit.Archetype!), unit.RallyPoint.Y));
+            // A post, once given, is KEPT (playtest round 10):
+            // this tick used to re-assert every unit's rally X
+            // from the camera's CURRENT framing center, so when
+            // Soul Density crossed a scale threshold — a hundred
+            // debug skeletons at a stroke, or a bad minute of
+            // deaths — the whole horde's home teleported hundreds
+            // of pixels and the army trekked across the field to
+            // the new line, then trekked back when the count
+            // crossed down: the pilgrimage Rahl watched, bouncing
+            // between the far line and their targets forever.
+            // The formation still assigns the post at spawn, from
+            // the line as it stands at that moment — fresh raises
+            // take the forward line as the war grows — but no
+            // living unit has its ground moved under it again.
             Vector2 post = unit.RallyPoint;
             float leash = MathF.Max(300f, WorldScale.FeetToPixels(unit.EffectiveRangeFeet) + 120f);
             EnemyUnit? current = unit.CurrentTarget;

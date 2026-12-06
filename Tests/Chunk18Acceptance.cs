@@ -117,7 +117,7 @@ public partial class Chunk18Acceptance : Node
             ScriptedDice dice = new();
             game.Necromancer.Dice = dice;
             dice.Script(2, 2, 2, 2, 2, 2, 1, 1);
-            Require(game.Necromancer.TryCastSoulBlast(enemyDirector.ActiveEnemies), "Soul Blast must cast.");
+            Require(game.Necromancer.TryCastSoulBlastAt(angel.GlobalPosition, enemyDirector.ActiveEnemies), "Soul Blast must cast.");
             Require(angel.CurrentHealth == 42,
                 $"Six bought dice (12) + Intellect 6 = 18 through a failed save; the angel is at {angel.CurrentHealth}.");
             Require(game.Necromancer.Mana == 15,

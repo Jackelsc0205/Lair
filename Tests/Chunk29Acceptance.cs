@@ -167,6 +167,32 @@ public partial class Chunk29Acceptance : Node
                 $"A busy queue readout trims instead of overflowing: it ended at {queueLabel.GetGlobalRect().End.X}.");
             hud.SetProcess(true);
 
+            // --- TOWERS takes the row too (round 9): building
+            // is a battlefield verb, not a menu errand. One
+            // button per tower, short faces, locked ones dim —
+            // and the whole row still fits the screen. ---
+            HBoxContainer towerHome = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/TowerHome");
+            Button towerMode = hud.GetNode<Button>("BottomBar/BottomMargin/BottomRows/ModeRow/TowerMode");
+            Require(!towerHome.Visible, "The bar does not open on TOWERS.");
+            towerMode.EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(towerHome.Visible && !raiseGrid.Visible && !spellHome.Visible,
+                "TOWERS takes the row: the towers show, the raises and spells hide.");
+            List<Button> towerButtons = [];
+            CollectButtons(towerHome, towerButtons);
+            Require(towerButtons.Count == 5, "Every tower gets a button on the bar.");
+            Require(towerButtons.All(button => button.GetGlobalRect().End.X <= 1281f),
+                "No tower button runs off the right edge of the screen.");
+            Button? soulDart = towerButtons.FirstOrDefault(button => button.Name == "Tower_soulDart");
+            Require(soulDart is not null, "The Soul Dart rides the tower row.");
+            Require(soulDart!.Disabled && soulDart.Modulate.A < 0.99f,
+                "A locked tower sits dimmed and dead on the row — its door is on the board.");
+            Require(towerButtons.All(button => !button.Text.Contains("locked")),
+                "Locked is shown by dimming on the tower row too, never spelled out.");
+            raiseMode.EmitSignal(Button.SignalName.Pressed);
+            await Frames(2);
+            Require(raiseGrid.Visible && !towerHome.Visible, "RAISE takes the row back from TOWERS.");
+
             // --- The menu is a stat block you edit. ---
             hud.OpenUpgradesPanel();
             UpgradesPanel panel = hud.GetNode<UpgradesPanel>("UpgradesPanel");

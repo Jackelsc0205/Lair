@@ -29,7 +29,7 @@
    "resistances": [],
    "movementSpeed": 84,
    "bodyRadius": 12,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -84,7 +84,7 @@
    "resistances": [],
    "movementSpeed": 160,
    "bodyRadius": 3,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -139,7 +139,7 @@
    "resistances": [],
    "movementSpeed": 108,
    "bodyRadius": 12,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -195,7 +195,7 @@
    "resistances": [],
    "movementSpeed": 84,
    "bodyRadius": 12,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -250,7 +250,7 @@
    "resistances": [],
    "movementSpeed": 150,
    "bodyRadius": 8,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -307,7 +307,7 @@
    "resistances": [],
    "movementSpeed": 130,
    "bodyRadius": 5,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -364,7 +364,7 @@
    "resistances": [],
    "movementSpeed": 90,
    "bodyRadius": 14,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -421,7 +421,7 @@
    "resistances": [],
    "movementSpeed": 108,
    "bodyRadius": 7,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -479,7 +479,7 @@
    "resistances": [],
    "movementSpeed": 72,
    "bodyRadius": 16,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -536,7 +536,7 @@
    "resistances": [],
    "movementSpeed": 108,
    "bodyRadius": 10,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {
@@ -593,7 +593,7 @@
    "resistances": [],
    "movementSpeed": 90,
    "bodyRadius": 7,
-   "collisionLayer": 1,
+   "collisionLayer": 2,
    "collisionMask": 1,
    "arrivalTolerance": 2,
    "navigation": {

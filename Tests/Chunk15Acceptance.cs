@@ -236,9 +236,13 @@ public partial class Chunk15Acceptance : Node
         defensesTab.EmitSignal(Button.SignalName.Pressed);
         labels.Clear();
         CollectControls(hud, buttons, labels);
-        Require(labels.Any(label => label.Text.StartsWith("Soul Dart", StringComparison.Ordinal)),
+        // Round 9: the row is the button — a row's name stands
+        // on a button's face as often as on a label now.
+        Require(labels.Any(label => label.Text.StartsWith("Soul Dart", StringComparison.Ordinal)) ||
+                buttons.Any(button => button.Text.StartsWith("Soul Dart", StringComparison.Ordinal)),
             "The upgrades panel has no Soul Dart row.");
-        Require(labels.Any(label => label.Text.StartsWith("Wall Archer", StringComparison.Ordinal)),
+        Require(labels.Any(label => label.Text.StartsWith("Wall Archer", StringComparison.Ordinal)) ||
+                buttons.Any(button => button.Text.StartsWith("Wall Archer", StringComparison.Ordinal)),
             "The upgrades panel has no Wall Archer row.");
 
         _finished = true;

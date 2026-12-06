@@ -28,7 +28,7 @@ public static class UpgradeConfigurationLoader
         "damageDice", "accuracy", "health", "armor", "shield", "damageReduction",
         "actionPoints", "critDice", "rangeFeet", "reachFeet", "attackApCost",
         "saveDice", "manaMax", "manaRegen", "manaOnKill", "deathTithe", "special",
-        "unlockRaise", "acolyteFieldLimit", "hordeAccuracy", "hordeHealth",
+        "unlockRaise", "unlockSpell", "acolyteFieldLimit", "hordeAccuracy", "hordeHealth",
         "hordeRaiseSpeedPercent", "hordeGroupRaising", "carryCapacity", "pickupBonus", "ratCap", "ratInterval",
         "screamDifficulty", "screamRadiusFeet", "screamApDrain", "auraRadiusFeet",
         "auraHealth", "auraDamage", "maulSeconds", "extraAttacks", "acolyteManaMax", "shotApCost", "saveDifficulty", "auraApDrain",

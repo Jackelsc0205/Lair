@@ -917,8 +917,25 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         MoveAndSlide();
     }
 
+    // The horde's own physics layer. Every body in the game
+    // used to share layer 1, so a skeleton's body was a wall to
+    // every other skeleton — with a full archer line standing
+    // at the back, the melee fighters behind them could not
+    // get past their own side to reach the front (Rahl's
+    // playtest, round 9). Friendly bodies now live on their
+    // own layer, and a friendly's mask is blind to it: the dead
+    // pass through the dead. Enemies, towers and his Bone
+    // Walls stay on layer 1 and stay solid; Heaven's masks
+    // still read this layer, so an angel's body rules are
+    // exactly what they were.
+    public const uint FriendlyBodyLayer = 2;
+
     private void ConfigureCollision(float radius)
     {
+        // The values themselves live in the friendly data:
+        // layer 2 (the horde's own), mask 1 (Heaven's layer,
+        // the towers, his Bone Walls) — a friendly's mask
+        // simply never names its own kind.
         CollisionLayer = _archetype!.CollisionLayer;
         CollisionMask = _archetype.CollisionMask;
         if (CollisionShapeNode.Shape is not CircleShape2D circle)
@@ -941,6 +958,12 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         NavigationAgentNode.Radius = archetype.BodyRadius;
         NavigationAgentNode.MaxSpeed = archetype.MovementSpeed;
         NavigationAgentNode.AvoidanceEnabled = true;
+        // Avoidance follows the same law as the bodies: a
+        // friendly agent stands on the friendly avoidance layer
+        // and does not steer around its own kind — it still
+        // gives Heaven's agents (layer 1) their room.
+        NavigationAgentNode.AvoidanceLayers = FriendlyBodyLayer;
+        NavigationAgentNode.AvoidanceMask = 1;
     }
 
     private void ConfigurePresentation(FriendlyArchetypeDefinition archetype)

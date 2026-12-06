@@ -17,7 +17,7 @@ namespace Lair;
 // The organization is Rahl's law (playtest round 8, 2026-12-05): the
 // Necromancer's main page is the UNLOCK BOARD — every unlock in the
 // game is bought there, sectioned by what it opens (New Undead, New
-// Towers, New Workers) — and nowhere else; unlocks are bought once
+// Spells, New Towers, New Workers) — and nowhere else; unlocks are bought once
 // and done; trait points are spent only on his tab; the Undead tab
 // is organized by raise line, strongest first, each line's page
 // leading with its Horde and the creatures it raises; and Heaven's
@@ -381,26 +381,28 @@ public partial class UpgradesPanel : PanelContainer
     private static readonly string[] SpellTrees =
         ["Soul Blast", "Bone Wall", "Undead Explosion", "Grasps of the Ancient", "Reanimated Surge"];
 
-    // The Undead tab is organized by raise line, strongest to
-    // weakest, the Acolyte standing on his own between the
-    // Greater line and the Beasts, the Rat last — he was never
-    // raised at all; he simply arrives.
+    // The Undead tab is organized by raise line, WEAKEST to
+    // strongest (Rahl's correction, round 9 — the march reads
+    // the way his power grows): the Lesser line first, the Rat
+    // second (he is utility, not a base unit — he was never
+    // raised at all; he simply arrives), then the Beasts, the
+    // Greater line, and the Acolyte last, the pinnacle.
     private static readonly string[] UndeadGroups =
-        ["Greater Skeletons", "Acolyte", "Skeletal Beasts", "Lesser Skeletons", "Scavenger Rat"];
+        ["Lesser Skeletons", "Scavenger Rat", "Skeletal Beasts", "Greater Skeletons", "Acolyte"];
 
     // Each raise line: the Horde whose upgrades lead the line's
-    // page, and the creatures the line raises, strongest first.
+    // page, and the creatures the line raises, weakest first.
     private static readonly Dictionary<string, (string HordeOwner, string[] Creatures)> RaiseLines = new()
     {
-        ["Greater Skeletons"] = ("horde:greater", ["dreadKnight", "boneGolem", "banshee"]),
-        ["Skeletal Beasts"] = ("horde:beast", ["bear", "crow", "warHound"]),
-        ["Lesser Skeletons"] = ("horde:lesser", ["spearguardSkeleton", "archerSkeleton", "warriorSkeleton"])
+        ["Greater Skeletons"] = ("horde:greater", ["banshee", "boneGolem", "dreadKnight"]),
+        ["Skeletal Beasts"] = ("horde:beast", ["warHound", "crow", "bear"]),
+        ["Lesser Skeletons"] = ("horde:lesser", ["warriorSkeleton", "archerSkeleton", "spearguardSkeleton"])
     };
 
     // An unlock is bought on the Necromancer's board and nowhere
     // else — the entries whose whole job is opening a door.
     private static bool IsUnlockEntry(UpgradeDefinition entry) =>
-        entry.Effect is "unlockRaise" or "unlockTower" or "unlockMiner";
+        entry.Effect is "unlockRaise" or "unlockTower" or "unlockMiner" or "unlockSpell";
 
     // Heaven's owners, weakest to strongest — the same order
     // the debug list marches in. God's Court stands between the
@@ -481,6 +483,25 @@ public partial class UpgradesPanel : PanelContainer
 
     private void AddEntryRow(Control parent, UpgradeDefinition upgrade)
     {
+        // Granted lines are not buy rows: Builder's Craft is
+        // his background, already his before the first run —
+        // it stands on the Carpenter page as a fact, not a
+        // purchase (Rahl's ruling, round 9).
+        if (UpgradeTracker.IsGranted(upgrade.Id))
+        {
+            parent.AddChild(new Label
+            {
+                Text = upgrade.Name,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
+            parent.AddChild(new Label
+            {
+                Text = "Already his — his background grants it. There is nothing to buy.",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
+            return;
+        }
+
         UpgradeTracker tracker = _game!.Upgrades!;
         int owned = tracker.CountOf(upgrade.Id);
         int gate = tracker.EffectiveGate(upgrade);
@@ -506,6 +527,14 @@ public partial class UpgradesPanel : PanelContainer
         // Archer unlocks). The count reads capped — owned 1/1 —
         // and buying refuses on its own: the door is open.
         int shownOwned = upgrade.MaxPurchases >= 999 ? owned : Math.Min(owned, upgrade.MaxPurchases);
+        // A spell learned through its tree (the old way in)
+        // already stands open: its root row on the board reads
+        // owned, and the buy refuses itself (see BuyUpgrade).
+        if (upgrade.Effect == "unlockSpell" && tracker.HasAnyPurchaseInTree(upgrade.Owner, upgrade.Tree))
+        {
+            shownOwned = 1;
+        }
+
         detail.Add(upgrade.MaxPurchases >= 999 ? $"Owned: {owned}" : $"Owned: {shownOwned}/{upgrade.MaxPurchases}");
 
         bool canBuy = _game.BuyUpgradePreview(upgrade, out string reason);
@@ -710,16 +739,20 @@ public partial class UpgradesPanel : PanelContainer
     }
 
     // The board's sections, in the order they are read: what
-    // kind of door each unlock opens. (There is no "New Spells"
-    // section: a spell has no root to buy — it is his the first
-    // time anything in its tree is bought, and its tree lives
-    // under the Spells chip.)
+    // kind of door each unlock opens. The spells stand second
+    // (round 9): each spell's ROOT is bought here — that is
+    // how a spell is learned — and Rahl could not find the
+    // door when the root hid inside the tree, indistinguishable
+    // from its upgrades.
     private static readonly (string Header, string Effect, string[] IdOrder)[] UnlockSections =
     [
         ("New Undead", "unlockRaise",
             ["necro.unlockArcher", "necro.unlockSpearguard", "necro.raiseBeast", "necro.unlockCrow",
              "necro.unlockBear", "necro.raiseGreater", "necro.unlockGolem", "necro.unlockDreadKnight",
              "necro.raiseAcolyte"]),
+        ("New Spells", "unlockSpell",
+            ["spell.soulBlast.root", "spell.boneWall.root", "spell.undeadExplosion.root",
+             "spell.grasps.root", "spell.reanimatedSurge.root"]),
         ("New Towers", "unlockTower",
             ["soulDart.unlock", "plagueCenser.unlock", "frostObelisk.unlock", "boneCatapult.unlock",
              "boneBallista.unlock"]),
@@ -759,7 +792,10 @@ public partial class UpgradesPanel : PanelContainer
     }
 
     // His spells, all five trees on one page, each under its
-    // own name — the Spells chip's page.
+    // own name — the Spells chip's page. Each tree's header
+    // says the spell's state plainly (round 9): Learned, or
+    // Locked with the way to its door — the root is bought on
+    // the board, and it does not render as a buy row here.
     private void BuildSpellPage()
     {
         foreach (string tree in SpellTrees)
@@ -775,6 +811,12 @@ public partial class UpgradesPanel : PanelContainer
             Label label = new() { Text = tree };
             label.AddThemeFontSizeOverride("font_size", 18);
             _entries.AddChild(label);
+            bool learned = _game.Upgrades!.HasAnyPurchaseInTree("necromancer", tree);
+            _entries.AddChild(new Label
+            {
+                Text = learned ? "Learned" : "Locked — learn it on the Necromancer's page",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
             foreach (UpgradeDefinition entry in entries)
             {
                 AddEntryRow(_entries, entry);
@@ -979,26 +1021,31 @@ public partial class UpgradesPanel : PanelContainer
         }
     }
 
+    // THE ROW IS THE BUTTON (Rahl's ruling, round 9): the BUY
+    // button used to sit at the far right of a wide row while
+    // the name sat at the far left, and he had to trace a
+    // finger across the screen to be sure which buy belonged
+    // to which power. Now the whole row is one button carrying
+    // its full text — you tap "Unlock Soul Dart" to unlock
+    // Soul Dart. The text WRAPS (the width law): a wrapping
+    // button's width floor is its longest word, so the two
+    // columns of a creature page share the width instead of
+    // pushing past the panel's edge.
     private void AddRow(Control parent, string name, string detail, bool canBuy, Action onBuy)
     {
-        HBoxContainer row = new();
-        row.AddThemeConstantOverride("separation", 8);
-        VBoxContainer text = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        // Both labels WRAP (the width law): an unwrapped label
-        // demands its whole line as minimum width, and two
-        // columns of those are what pushed the creature pages
-        // past the panel's edge. Wrapped, a label's floor is
-        // its longest word and the columns share the width.
-        text.AddChild(new Label { Text = name, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        text.AddChild(new Label { Text = detail, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        row.AddChild(text);
-        Button buy = new() { Text = "BUY", Disabled = !canBuy };
-        buy.Pressed += () =>
+        Button row = new()
+        {
+            Text = $"{name}\n{detail}",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Alignment = HorizontalAlignment.Left,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            Disabled = !canBuy
+        };
+        row.Pressed += () =>
         {
             onBuy();
             Refresh();
         };
-        row.AddChild(buy);
         parent.AddChild(row);
     }
 

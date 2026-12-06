@@ -90,8 +90,24 @@ public sealed class UpgradeTracker
 
     public event Action? Changed;
 
-    public int CountOf(string upgradeId) =>
-        _counts.TryGetValue(upgradeId, out int count) ? count : 0;
+    // Granted, never bought: the Carpenter's Builder's Craft is
+    // his BACKGROUND — the book gives it for taking the
+    // background at all, the way Raise Lesser Skeleton gives the
+    // Warrior. It was never for sale (Rahl's ruling, playtest
+    // round 9): it counts as owned from the first moment, so the
+    // Carpenter tree it roots simply stands open.
+    private static readonly HashSet<string> GrantedIds = new(StringComparer.Ordinal)
+    {
+        "carpenter.buildersCraft"
+    };
+
+    public static bool IsGranted(string upgradeId) => GrantedIds.Contains(upgradeId);
+
+    public int CountOf(string upgradeId)
+    {
+        int count = _counts.TryGetValue(upgradeId, out int stored) ? stored : 0;
+        return IsGranted(upgradeId) ? Math.Max(count, 1) : count;
+    }
 
     public UpgradeCatalogDefinition Catalog => _catalog;
 

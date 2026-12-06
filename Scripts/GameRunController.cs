@@ -357,6 +357,24 @@ public partial class GameRunController : Node
                 return;
             }
 
+            // A drag that began on the bottom bar's TOWERS row
+            // ends here: the press was the button's, so the drop
+            // is the RELEASE — the tower lands where the finger
+            // lifts. (A plain tap-tap still places on the press
+            // above; by the time its release arrives, the staging
+            // is spent and this branch is dark.)
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } mouseRelease &&
+                _placementGhost is not null)
+            {
+                if (Defense.PlaceStagedTower(mouseRelease.GlobalPosition))
+                {
+                    EndTowerPlacement();
+                }
+
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } ||
                 @event is InputEventKey { Keycode: Key.Escape, Pressed: true })
             {
@@ -450,6 +468,14 @@ public partial class GameRunController : Node
             return false;
         }
 
+        // A spell learned the old way — any buy in its tree —
+        // needs no root: the board must not sell him a door he
+        // already stands through.
+        if (upgrade.Effect == "unlockSpell" && Upgrades.HasAnyPurchaseInTree(upgrade.Owner, upgrade.Tree))
+        {
+            return false;
+        }
+
         if (!string.IsNullOrWhiteSpace(upgrade.RequiresUpgrade) && Upgrades.CountOf(upgrade.RequiresUpgrade) == 0)
         {
             return false;
@@ -512,6 +538,12 @@ public partial class GameRunController : Node
         if (Upgrades.CountOf(upgrade.Id) >= upgrade.MaxPurchases)
         {
             reason = "Maxed.";
+            return false;
+        }
+
+        if (upgrade.Effect == "unlockSpell" && Upgrades.HasAnyPurchaseInTree(upgrade.Owner, upgrade.Tree))
+        {
+            reason = "Learned.";
             return false;
         }
 

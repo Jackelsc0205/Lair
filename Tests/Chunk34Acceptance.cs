@@ -28,10 +28,19 @@ namespace Lair.Tests;
 // bought ONCE; the Necromancer's main page is the unlock
 // board, its unlocks sectioned by what they open; trait
 // points are spent on his tab and nowhere else; the Undead
-// tab marches by raise line — Greater, Acolyte, Beasts,
-// Lesser, Rat — each line's page leading with its Horde and
-// the creatures it raises; and God has no page at all until
-// the Court's Seventh Seat is bought.
+// tab marches by raise line, each line's page leading with
+// its Horde and the creatures it raises; and God has no page
+// at all until the Court's Seventh Seat is bought.
+//
+// Round 9 (same day) sharpened it again: the five spell ROOTS
+// stand on the board under New Spells — that is how a spell
+// is learned, and the Spells page says each spell's state
+// (Learned, or Locked with the way to its door) instead of
+// hiding the root among its upgrades; THE ROW IS THE BUTTON
+// (no more BUY stranded at the far end of a wide row);
+// Builder's Craft is granted by his background, never bought;
+// and the Undead march WEAKEST to strongest — Lesser, Rat,
+// Beasts, Greater, Acolyte.
 public partial class Chunk34Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
@@ -81,14 +90,24 @@ public partial class Chunk34Acceptance : Node
             // --- (a) Unlocks are bought once and done. Rahl's
             // save held FIVE Unlock Archers: the raise unlocks
             // carried no real max. Every unlock-style entry in
-            // the catalog — raise, tower, miner — caps at one. ---
-            List<string> unlockEffects = ["unlockRaise", "unlockTower", "unlockMiner"];
+            // the catalog — raise, tower, miner, and (round 9)
+            // the five spell roots — caps at one. ---
+            List<string> unlockEffects = ["unlockRaise", "unlockTower", "unlockMiner", "unlockSpell"];
             List<Data.UpgradeDefinition> unlocks = game.UpgradeCatalog!.Upgrades
                 .Where(item => unlockEffects.Contains(item.Effect)).ToList();
-            Require(unlocks.Count >= 16, $"The catalog carries its unlocks; read {unlocks.Count}.");
+            Require(unlocks.Count >= 21, $"The catalog carries its unlocks; read {unlocks.Count}.");
             Require(unlocks.All(item => item.MaxPurchases == 1),
                 "Every unlock is buy-once: " + string.Join(", ",
                     unlocks.Where(item => item.MaxPurchases != 1).Select(item => item.Id)));
+            foreach (string rootId in new[]
+            {
+                "spell.soulBlast.root", "spell.boneWall.root", "spell.undeadExplosion.root",
+                "spell.grasps.root", "spell.reanimatedSurge.root"
+            })
+            {
+                Require(unlocks.Any(item => item.Id == rootId),
+                    $"The board carries the spell root: {rootId}.");
+            }
 
             // --- Heaven before the Court: no God. His page does
             // not exist until the Seventh Seat is bought. ---
@@ -107,29 +126,34 @@ public partial class Chunk34Acceptance : Node
                 "God is hidden until the Court stands complete.");
 
             // --- (b) The board: his main page carries every
-            // unlock, sectioned by what it opens. ---
+            // unlock, sectioned by what it opens. (Round 9:
+            // entry names live on the row-buttons themselves,
+            // so the hunt reads labels and buttons together.) ---
             ClickTab(panel, "Necromancer");
             await Frames(2);
-            List<string> boardLabels = PageLabelTexts(panel);
+            List<string> boardTexts = PageTexts(panel);
             foreach (string expected in new[]
             {
-                "New Undead", "New Towers", "New Workers",
-                "Unlock Archer", "Raise Skeletal Beast", "Unlock Soul Dart", "Unlock Skeletal Golem Miner"
+                "New Undead", "New Spells", "New Towers", "New Workers",
+                "Unlock Archer", "Raise Skeletal Beast", "Unlock Soul Dart", "Unlock Skeletal Golem Miner",
+                "Soul Blast", "Reanimated Surge"
             })
             {
-                Require(boardLabels.Contains(expected),
+                Require(boardTexts.Any(text => text == expected || text.StartsWith(expected + "\n")),
                     $"The board lists '{expected}' on the Necromancer's main page.");
             }
 
             // --- (e) The Undead tab marches by raise line,
-            // strongest to weakest, the Rat last. ---
+            // WEAKEST to strongest (round 9): Lesser, Rat,
+            // Beasts, Greater, Acolyte. ---
             ClickTab(panel, "Undead");
             await Frames(2);
             Require(ChipTexts(panel).SequenceEqual(new[]
                 {
-                    "Greater Skeletons", "Acolyte", "Skeletal Beasts", "Lesser Skeletons", "Scavenger Rat"
+                    "Lesser Skeletons", "Scavenger Rat", "Skeletal Beasts", "Greater Skeletons", "Acolyte"
                 }),
-                "The Undead tab is organized by raise line: " + string.Join(", ", ChipTexts(panel)));
+                "The Undead tab is organized by raise line, weakest to strongest: " +
+                string.Join(", ", ChipTexts(panel)));
 
             // A locked creature's page says where its door is.
             ClickChip(panel, "Greater Skeletons");
@@ -156,9 +180,9 @@ public partial class Chunk34Acceptance : Node
             ];
             Dictionary<string, string[]> lineCreatures = new()
             {
-                ["Greater Skeletons"] = ["Dread Knight", "Bone Golem", "Banshee"],
-                ["Skeletal Beasts"] = ["Bear", "Crow", "War Hound"],
-                ["Lesser Skeletons"] = ["Spearguard Skeleton", "Archer Skeleton", "Warrior Skeleton"]
+                ["Greater Skeletons"] = ["Banshee", "Bone Golem", "Dread Knight"],
+                ["Skeletal Beasts"] = ["War Hound", "Crow", "Bear"],
+                ["Lesser Skeletons"] = ["Warrior Skeleton", "Archer Skeleton", "Spearguard Skeleton"]
             };
             foreach ((string tab, int minGroups) in walk)
             {
@@ -199,9 +223,16 @@ public partial class Chunk34Acceptance : Node
                     }
 
                     // The Undead's line pages nest: every creature
-                    // the line raises opens its own page in place.
+                    // the line raises opens its own page in place,
+                    // weakest first (round 9).
                     if (tab == "Undead" && lineCreatures.TryGetValue(group, out string[]? creatures))
                     {
+                        List<string> raisedOrder = PageButtons(panel)
+                            .Select(button => button.Text)
+                            .Where(creatures.Contains).ToList();
+                        Require(raisedOrder.SequenceEqual(creatures),
+                            $"{tab} → {group}: the line raises weakest to strongest: " +
+                            string.Join(", ", raisedOrder));
                         foreach (string creature in creatures)
                         {
                             ClickPageButton(panel, creature);
@@ -230,6 +261,31 @@ public partial class Chunk34Acceptance : Node
             Require(PageLabelTexts(panel).Contains("Soul Blast") &&
                     PageLabelTexts(panel).Contains("Reanimated Surge"),
                 "The Spells page carries all five spell trees.");
+
+            // Round 9: each tree's header says the spell's
+            // state plainly, and the ROOT does not render as a
+            // buy row here — its one home is the board. Nothing
+            // has been bought in any spell tree yet.
+            Require(PageLabelTexts(panel).Count(text => text == "Locked — learn it on the Necromancer's page") == 5,
+                "Every spell stands Locked until its root is bought on the board.");
+            string[] spellTrees =
+                ["Soul Blast", "Bone Wall", "Undead Explosion", "Grasps of the Ancient", "Reanimated Surge"];
+            int spellRows = game.UpgradeCatalog!.Upgrades.Count(item =>
+                item.Owner == "necromancer" && spellTrees.Contains(item.Tree) && item.Effect != "unlockSpell");
+            Require(PageButtons(panel).Count == spellRows,
+                $"The Spells page renders its {spellRows} upgrade rows and no root rows; read {PageButtons(panel).Count}.");
+
+            // Buying the root on the board teaches the spell,
+            // and the page says so.
+            Require(game.BuyUpgrade("spell.soulBlast.root"), "The board sells Soul Blast's root.");
+            Require(game.Necromancer!.SpellUnlocked("soulBlast"),
+                "Buying the root learns Soul Blast.");
+            ClickChip(panel, "Spells");
+            await Frames(2);
+            List<string> spellLabels = PageLabelTexts(panel);
+            Require(spellLabels.Count(text => text == "Learned") == 1 &&
+                    spellLabels.Count(text => text == "Locked — learn it on the Necromancer's page") == 4,
+                "Soul Blast stands Learned; the other four still point at the board.");
 
             // The Archer, unlocked on the board above, opens as
             // his stat block from the Lesser line's page.
@@ -360,8 +416,25 @@ public partial class Chunk34Acceptance : Node
     {
         List<Label> labels = [];
         CollectLabels(EntriesScroll(panel), labels);
-        return PageButtons(panel).Count >= 1 &&
-            labels.Any(label => !string.IsNullOrWhiteSpace(label.Text));
+        List<Button> buttons = PageButtons(panel);
+        // Round 9: an entry row's text lives on its button
+        // now, so a page of pure rows (his Mana page) carries
+        // its text there — content is text anywhere, on a page
+        // that still has at least one tappable row.
+        bool anyText = labels.Any(label => !string.IsNullOrWhiteSpace(label.Text)) ||
+            buttons.Any(button => !string.IsNullOrWhiteSpace(button.Text));
+        return buttons.Count >= 1 && anyText;
+    }
+
+    // Everything a page shows: its labels AND its buttons.
+    // (Round 9 made the entry row itself a button, so a page's
+    // entry text lives on buttons now; a hunt that reads only
+    // labels would read nothing.)
+    private static List<string> PageTexts(UpgradesPanel panel)
+    {
+        List<string> texts = PageLabelTexts(panel);
+        texts.AddRange(PageButtons(panel).Select(button => button.Text));
+        return texts;
     }
 
     // Rahl's trait-point law (round 8): his tab is the only
@@ -369,7 +442,7 @@ public partial class Chunk34Acceptance : Node
     // carry a single row priced in trait points.
     private static void RequireNoTraitPointRows(UpgradesPanel panel, string context)
     {
-        foreach (string text in PageLabelTexts(panel))
+        foreach (string text in PageTexts(panel))
         {
             Require(!text.Contains("trait point", StringComparison.OrdinalIgnoreCase),
                 $"{context}: a row priced in trait points sits outside the Necromancer's tab: '{text}'.");

@@ -163,6 +163,10 @@ public partial class EnemyUnit : CharacterBody2D
         Destination = destination;
         _entryWaypoint = entryWaypoint;
         CollisionLayer = archetype.CollisionLayer;
+        // Heaven's body rules are unchanged by the horde's
+        // pass-through (round 9): the enemy data's mask (3)
+        // still names the horde's layer alongside Heaven's own —
+        // a skeleton is as solid to an angel as he ever was.
         CollisionMask = archetype.CollisionMask;
         ConfigureCollision(archetype.BodyRadius);
         ConfigureNavigation(archetype);
@@ -747,6 +751,9 @@ public partial class EnemyUnit : CharacterBody2D
         NavigationAgentNode.Radius = archetype.BodyRadius;
         NavigationAgentNode.MaxSpeed = archetype.MovementSpeed;
         NavigationAgentNode.AvoidanceEnabled = true;
+        // Angels keep avoiding what they always avoided: each
+        // other (layer 1) and the horde (the friendly layer).
+        NavigationAgentNode.AvoidanceMask = 1 | FriendlyUnit.FriendlyBodyLayer;
     }
 
     private void ConfigurePresentation(EnemyArchetypeDefinition archetype)

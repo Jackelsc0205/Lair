@@ -21,6 +21,14 @@ public sealed class EnemySpawnScheduleDefinition
 // InitialIntervalSeconds at first, and the interval halves every
 // HalvingSeconds until it reaches MinimumIntervalSeconds. Kinds
 // accumulate — nothing ever replaces anything.
+//
+// The batch (playtest batch 2, 2026-12-06): a spawn tick sends a
+// GROUP, not a lone angel. The group starts at one and grows by
+// one per BatchGrowthSeconds of the track's own age, up to
+// MaximumBatchSize — five for most kinds, twelve for the Rams,
+// who are meant to arrive in the tens. The interval itself does
+// not change: the timer was set right; the war grows WIDER, not
+// just faster.
 public sealed class EnemySpawnTrackDefinition
 {
     public string ArchetypeId { get; set; } = string.Empty;
@@ -29,6 +37,8 @@ public sealed class EnemySpawnTrackDefinition
     public float InitialIntervalSeconds { get; set; }
     public float MinimumIntervalSeconds { get; set; }
     public float HalvingSeconds { get; set; }
+    public int MaximumBatchSize { get; set; } = 1;
+    public float BatchGrowthSeconds { get; set; }
 }
 
 public sealed class EnemySpawnScheduleEntryDefinition

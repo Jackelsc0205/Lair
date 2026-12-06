@@ -108,16 +108,16 @@ public partial class Chunk44Acceptance : Node
 
             await Frames(3);
 
-            // --- The field as it has always stood: every kind
-            // on the camera's line, at its formation depth. ---
+            // --- The field as it stands now: every kind on
+            // the camera's line, ON the line — no stand-off. ---
             FriendlyUnit warrior = friendlies.SpawnArchetype("warriorSkeleton");
             FriendlyUnit warriorTwo = friendlies.SpawnArchetype("warriorSkeleton");
             FriendlyUnit archer = friendlies.SpawnArchetype("archerSkeleton");
             float cameraLine = battlefield.HoldLineX;
             Require(Math.Abs(warrior.RallyPoint.X - cameraLine) < 1f,
                 $"An unpinned Warrior's post must stand on the camera line ({cameraLine}); it is {warrior.RallyPoint}.");
-            Require(Math.Abs(archer.RallyPoint.X - (cameraLine - 210f)) < 1f,
-                $"An unpinned Archer's post must stand at his formation depth behind the line; it is {archer.RallyPoint}.");
+            Require(Math.Abs(archer.RallyPoint.X - cameraLine) < 1f,
+                $"An unpinned Archer's post must stand ON the line like everyone's (batch 2: the stand-off is gone); it is {archer.RallyPoint}.");
             float archerPostX = archer.RallyPoint.X;
 
             // --- Into LINES mode through the HUD's own button,
@@ -181,8 +181,8 @@ public partial class Chunk44Acceptance : Node
             Require(Math.Abs(freshWarrior.RallyPoint.X - movedLine) < 1f,
                 $"A fresh Warrior must take the pinned line ({movedLine}); his post is {freshWarrior.RallyPoint}.");
             FriendlyUnit freshArcher = friendlies.SpawnArchetype("archerSkeleton");
-            Require(Math.Abs(freshArcher.RallyPoint.X - (battleLine - 210f)) < 1f,
-                $"A fresh Archer must take the camera line as it stands ({battleLine - 210f}); his post is {freshArcher.RallyPoint}.");
+            Require(Math.Abs(freshArcher.RallyPoint.X - battleLine) < 1f,
+                $"A fresh Archer must take the camera line as it stands ({battleLine}); his post is {freshArcher.RallyPoint}.");
 
             // --- Leaving the mode puts the overlay down. ---
             Button raiseMode = FindByName<Button>(hud, "RaiseMode")

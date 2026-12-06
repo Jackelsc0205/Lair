@@ -175,14 +175,41 @@ public partial class EnemyDirector : Node
             _trackCountdowns[index] -= delta;
             while (_trackCountdowns[index] <= 0d && _activeEnemies.Count < maxActive)
             {
-                if (!TrySpawnEntry(new EnemySpawnScheduleEntryDefinition
-                    { ArchetypeId = track.ArchetypeId, SourceId = track.SourceId }, drift: true))
+                // A tick sends the track's whole batch (batch 2):
+                // the group arrives together, each angel with its
+                // own entry scatter, and the field's cap takes
+                // only what fits.
+                int batch = TrackBatchSize(track);
+                bool spawnedAny = false;
+                for (int member = 0; member < batch && _activeEnemies.Count < maxActive; member++)
+                {
+                    if (!TrySpawnEntry(new EnemySpawnScheduleEntryDefinition
+                        { ArchetypeId = track.ArchetypeId, SourceId = track.SourceId }, drift: true))
+                    {
+                        break;
+                    }
+
+                    spawnedAny = true;
+                }
+
+                if (!spawnedAny)
                 {
                     _trackCountdowns[index] = 0d;
                     break;
                 }
 
                 _trackCountdowns[index] += TrackInterval(track);
+            }
+
+            // A tick the cap cut short leaves no debt behind: the
+            // countdown never sits below zero between frames, so
+            // a cleared field (or a long hitch) never answers with
+            // a flood of owed batches. Real frames always drain
+            // the loop to a positive remainder anyway — this only
+            // forgives what the cap itself refused.
+            if (_trackCountdowns[index] < 0d)
+            {
+                _trackCountdowns[index] = 0d;
             }
         }
     }
@@ -211,6 +238,32 @@ public partial class EnemyDirector : Node
         EnemySpawnTrackDefinition[] tracks = SpawnPlan?.Schedule.Tracks ?? [];
         EnemySpawnTrackDefinition? track = tracks.FirstOrDefault(item => item.ArchetypeId == archetypeId);
         return track is null ? 0d : TrackInterval(track);
+    }
+
+    // A track's current batch: one angel when the kind is young
+    // on the field, growing by one per BatchGrowthSeconds of the
+    // track's own age, capped at its MaximumBatchSize. The batch
+    // rides the kind's own clock — kinds still join as the war
+    // ages, and each kind's pressure widens on its own schedule.
+    private int TrackBatchSize(EnemySpawnTrackDefinition track)
+    {
+        if (track.MaximumBatchSize <= 1 || track.BatchGrowthSeconds <= 0f)
+        {
+            return 1;
+        }
+
+        double age = Math.Max(0d, _directorElapsedSeconds - track.StartSeconds);
+        int batch = 1 + (int)Math.Floor(age / track.BatchGrowthSeconds);
+        return Math.Min(track.MaximumBatchSize, batch);
+    }
+
+    // The batch a kind of angel currently arrives in — read by
+    // tests, like the interval above.
+    public int CurrentTrackBatchSize(string archetypeId)
+    {
+        EnemySpawnTrackDefinition[] tracks = SpawnPlan?.Schedule.Tracks ?? [];
+        EnemySpawnTrackDefinition? track = tracks.FirstOrDefault(item => item.ArchetypeId == archetypeId);
+        return track is null ? 0 : TrackBatchSize(track);
     }
 
     // The war assembles gradually (playtest round 6): early on,

@@ -228,6 +228,23 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         RallyPoint = rallyPoint;
     }
 
+    // A forced re-post (playtest batch 2): the player moved this
+    // unit's line, and the unit must actually STAND on the new
+    // ground — the wide settled-cluster grace that normally lets
+    // a held unit stop around its post does not apply until the
+    // unit has reached the new post and the flag clears. A small
+    // nudge of the line used to move nobody: everyone was already
+    // "close enough." Now a moved line is an order, not a hint.
+    private bool _mustRepost;
+
+    public bool MustRepost => _mustRepost;
+
+    public void ForceRepost(Vector2 rallyPoint)
+    {
+        RallyPoint = rallyPoint;
+        _mustRepost = true;
+    }
+
     public void SetTarget(EnemyUnit? target)
     {
         _target = target;
@@ -428,10 +445,22 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         // pushing on it right now. That is what lets a settled
         // cluster stop exactly where the separation leaves it,
         // instead of marching back onto the pile every frame.
+        // A unit under a forced re-post gets no such grace — one
+        // body radius only — until it stands on its new ground:
+        // the player's line move must MOVE him (playtest batch 2).
         float arrivalDistance = stoppingDistance + 0.05f +
-            (target is null ? _archetype.BodyRadius * 3f + separation.Length() : 0f);
+            (target is null
+                ? _mustRepost
+                    ? _archetype.BodyRadius
+                    : _archetype.BodyRadius * 3f + separation.Length()
+                : 0f);
         if (distance <= arrivalDistance)
         {
+            if (target is null)
+            {
+                _mustRepost = false;
+            }
+
             MovementState = FriendlyMovementState.Holding;
             Velocity = Vector2.Zero;
             // The settle: a held unit that is standing inside a

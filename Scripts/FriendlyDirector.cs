@@ -85,8 +85,11 @@ public partial class FriendlyDirector : Node
     // The player moves a type's line: the line is pinned where
     // they put it, and every living unit of the type is re-posted
     // to it — same ground along the line (their Y is their place
-    // in it), new depth. The weapon-depth offsets still apply
-    // within the line, as they do in the formation.
+    // in it), new depth. The re-post is FORCED (playtest batch 2):
+    // a one-tick nudge used to leave units standing where they
+    // were, inside the settled cluster's "close enough" grace —
+    // a moved line now walks its units to the new ground, all
+    // the way.
     public void SetTypeLineX(string archetypeId, float x)
     {
         x = Math.Clamp(x, 160f, 2900f);
@@ -95,7 +98,7 @@ public partial class FriendlyDirector : Node
         {
             if (unit.Archetype?.Id == archetypeId && !unit.IsDead)
             {
-                unit.SetRallyPoint(new Vector2(x - FormationOffset(unit.Archetype), unit.RallyPoint.Y));
+                unit.ForceRepost(new Vector2(x, unit.RallyPoint.Y));
             }
         }
 
@@ -312,26 +315,19 @@ public partial class FriendlyDirector : Node
 
     // Where a skeleton takes the line (Rahl's ruling from playtest,
     // 2026-12-04): the hold line is a LINE, running south to north —
-    // skeletons spread along it instead of crowding one point — and
-    // each kind holds at its own depth: swords on the line, spears a
-    // step behind (their reach covers the gap), bows well behind both,
-    // so angels meet the front first.
+    // skeletons spread along it instead of crowding one point.
+    // Every kind posts right AT its own line (playtest batch 2,
+    // 2026-12-06): the old built-in stand-off — spears a step
+    // behind, bows far behind — argued with the player's movable
+    // lines, two rules doing one job. With the line in the
+    // player's hand, depth is the player's choice: he moves the
+    // line, the kind stands on it.
     private Vector2 FormationPoint(FriendlyArchetypeDefinition archetype, float? height)
     {
         float y = height.HasValue
             ? Math.Clamp(height.Value, 120f, 632f)
             : 140f + ((_formationCursor++ * 89) % 400);
-        return new Vector2(TypeLineX(archetype.Id) - FormationOffset(archetype), y);
-    }
-
-    private static float FormationOffset(FriendlyArchetypeDefinition archetype)
-    {
-        if (archetype.Weapon.RangeFeet >= 50f)
-        {
-            return 210f;
-        }
-
-        return archetype.Weapon.ReachFeet >= 10f ? 35f : 0f;
+        return new Vector2(TypeLineX(archetype.Id), y);
     }
 
     private void RetargetUnits()

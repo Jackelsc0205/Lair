@@ -28,10 +28,28 @@ public partial class RatDirector : Node
 
     private FriendlyArchetypeDefinition? _ratArchetype;
     private double _spawnCountdown = FirstRatDelaySeconds;
+    private double _elapsedSeconds;
     private bool _initialized;
 
     public double SpawnIntervalSeconds { get; set; } = 30d;
     public int MaximumRats { get; set; } = 6;
+
+    // The rats keep pace with the war (playtest batch 2,
+    // 2026-12-06): as Heaven's density grows, the field fills
+    // with loot faster than a fixed trickle of rats can haul it.
+    // The arrival interval shrinks with the run's age — the
+    // scale slides from full pace at the opening to 40% at
+    // thirty minutes — floored at five seconds (or the
+    // configured interval itself, when a test sets a faster
+    // one). Well-Worn Trails still subtracts its five seconds
+    // a purchase on top, exactly as bought.
+    public double EffectiveArrivalInterval(double elapsedSeconds)
+    {
+        int trails = RunControllerNode.Upgrades?.TotalEffect(RatArchetypeId, "ratInterval") ?? 0;
+        double scale = Math.Clamp(1d - 0.6d * (elapsedSeconds / 1800d), 0.4d, 1d);
+        double floor = Math.Min(5d, SpawnIntervalSeconds);
+        return Math.Max(floor, SpawnIntervalSeconds * scale - 5d * trails);
+    }
     public IReadOnlyList<RatUnit> ActiveRats => _ratsView;
 
     // Towers are solid to rats too (Rahl's ruling, 2026-12-04): a
@@ -78,13 +96,13 @@ public partial class RatDirector : Node
             return;
         }
 
+        _elapsedSeconds += delta;
         _spawnCountdown -= delta;
         // More Rats can be bought (Rahl's ruling, playtest round
         // 6): the cap and the pace are purchases in the Rat's own
         // tree, not just its strength.
         int cap = MaximumRats + (RunControllerNode.Upgrades?.TotalEffect(RatArchetypeId, "ratCap") ?? 0);
-        double interval = Math.Max(1d, SpawnIntervalSeconds -
-            5d * (RunControllerNode.Upgrades?.TotalEffect(RatArchetypeId, "ratInterval") ?? 0));
+        double interval = EffectiveArrivalInterval(_elapsedSeconds);
         if (_spawnCountdown <= 0d && _rats.Count < cap)
         {
             SpawnRat();

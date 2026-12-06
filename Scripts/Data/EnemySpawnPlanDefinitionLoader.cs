@@ -114,6 +114,12 @@ public static class EnemySpawnPlanDefinitionLoader
                 ValidatePositive(track.InitialIntervalSeconds, sourcePath, $"{trackPath}.initialIntervalSeconds", errors);
                 ValidatePositive(track.MinimumIntervalSeconds, sourcePath, $"{trackPath}.minimumIntervalSeconds", errors);
                 ValidatePositive(track.HalvingSeconds, sourcePath, $"{trackPath}.halvingSeconds", errors);
+                ValidateNonNegative(track.BatchGrowthSeconds, sourcePath, $"{trackPath}.batchGrowthSeconds", errors);
+                if (track.MaximumBatchSize < 1)
+                {
+                    AddError(errors, sourcePath, $"{trackPath}.maximumBatchSize", "must be at least 1.");
+                }
+
                 if (track.MinimumIntervalSeconds > track.InitialIntervalSeconds)
                 {
                     AddError(errors, sourcePath, $"{trackPath}.minimumIntervalSeconds", "must not exceed the initial interval.");

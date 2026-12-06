@@ -87,6 +87,18 @@ public partial class RunHud : Control
     // The debug spawner, reachable by tests and removable with the
     // panel itself.
     public DebugPanel? DebugPanel => _debugPanel;
+
+    // The debug tools ride in TEST builds, however they were
+    // exported. Gating on OS.IsDebugBuild() alone silently ate
+    // the DEBUG button in build #13: the PC test build is
+    // packaged as a release export, so the gate read false and
+    // the stack stood with UPGRADES and MENU only — Rahl's
+    // "you replaced my debug menu with the main menu." The
+    // test-build presets carry the "lair_test_build" feature
+    // tag, which survives either export flavor; a store build
+    // will use its own untagged preset and never see the button.
+    internal static bool DebugToolsEnabled =>
+        OS.IsDebugBuild() || OS.HasFeature("lair_test_build");
     private string _lastQueueText = string.Empty;
     private GameRunController? _runController;
     private WallIntegrityController? _wallController;
@@ -1249,10 +1261,10 @@ public partial class RunHud : Control
         ApplyButtonStyle(upgradesButton, false);
         _menuStack?.AddChild(upgradesButton);
 
-        // The debug spawner's button only exists in debug builds —
-        // a release build never shows it (Rahl's ruling: it is a
+        // The debug spawner's button only exists in test builds —
+        // a store build never shows it (Rahl's ruling: it is a
         // testing tool, removable after testing).
-        if (OS.IsDebugBuild())
+        if (DebugToolsEnabled)
         {
             Button debugButton = new()
             {

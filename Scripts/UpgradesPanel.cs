@@ -459,7 +459,7 @@ public partial class UpgradesPanel : PanelContainer
     }
 
     private static readonly string[] DefenseOwners =
-        ["soulDart", "plagueCenser", "frostObelisk", "boneCatapult", "boneBallista", "wall", "wallArchers"];
+        ["soulDart", "plagueCenser", "frostObelisk", "boneCatapult", "boneBallista", "wall", "wallArchers", "salvage"];
 
     private static bool OwnerInCategory(string owner, string category) => category switch
     {
@@ -1018,8 +1018,8 @@ public partial class UpgradesPanel : PanelContainer
             }
         }
 
-        bool canArcher = _game.Economy!.Bones >= DefenseDirector.WallArcherCostBones;
-        AddRow(_entries, "Wall Archer", $"Cost: {DefenseDirector.WallArcherCostBones} bones · Mounted: {defense.ArcherCount}",
+        bool canArcher = _game.Economy!.Bones >= defense.NextWallArcherCostBones;
+        AddRow(_entries, "Wall Archer", $"Cost: {defense.NextWallArcherCostBones} bones · Mounted: {defense.ArcherCount}",
             canArcher, () => defense.BuyWallArcher());
     }
 

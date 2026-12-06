@@ -414,6 +414,7 @@ public partial class GameRunController : Node
         // One raised hand (see BeginSpellTargeting): staging a
         // tower lowers an aimed spell, unspent.
         CancelSpellTargeting();
+        SetDeconstructMode(false);
 
         _placementGhost = new TowerPlacementGhost();
         GetNode("World").AddChild(_placementGhost);
@@ -447,6 +448,24 @@ public partial class GameRunController : Node
                 @event is InputEventKey { Keycode: Key.Escape, Pressed: true })
             {
                 CancelSpellTargeting();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
+        if (DeconstructMode)
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } deconTap)
+            {
+                HandleDeconstructTap(deconTap.GlobalPosition);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } ||
+                @event is InputEventKey { Keycode: Key.Escape, Pressed: true })
+            {
+                SetDeconstructMode(false);
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -488,6 +507,74 @@ public partial class GameRunController : Node
             {
                 Defense.CancelStagedTower();
                 EndTowerPlacement();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
+        if (LinesMode && _friendlyDirector is not null)
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } lineTap)
+            {
+                string? grabbed = null;
+                float best = LineGrabPixels;
+                foreach (FriendlyArchetypeDefinition type in _friendlyDirector.HoldLineTypes)
+                {
+                    if (_friendlyDirector.LivingCountOf(type.Id) == 0 &&
+                        !_friendlyDirector.IsLinePinned(type.Id))
+                    {
+                        continue;
+                    }
+
+                    float distance = Math.Abs(lineTap.GlobalPosition.X - _friendlyDirector.TypeLineX(type.Id));
+                    if (distance < best)
+                    {
+                        best = distance;
+                        grabbed = type.Id;
+                    }
+                }
+
+                if (grabbed is not null)
+                {
+                    SelectLineType(grabbed);
+                    _lineDragType = grabbed;
+                    _friendlyDirector.SetTypeLineX(grabbed, lineTap.GlobalPosition.X);
+                    HoldLinesChanged?.Invoke();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                foreach (FriendlyUnit unit in _friendlyDirector.ActiveUnits)
+                {
+                    if (!unit.IsDead && unit.Archetype is not null &&
+                        unit.GlobalPosition.DistanceTo(lineTap.GlobalPosition) <= unit.BodyRadius + 14f)
+                    {
+                        SelectLineType(unit.Archetype.Id);
+                        GetViewport().SetInputAsHandled();
+                        return;
+                    }
+                }
+            }
+
+            if (@event is InputEventMouseMotion motion && _lineDragType is not null)
+            {
+                _friendlyDirector.SetTypeLineX(_lineDragType, motion.GlobalPosition.X);
+                HoldLinesChanged?.Invoke();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } && _lineDragType is not null)
+            {
+                _lineDragType = null;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if ((@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } ||
+                 @event is InputEventKey { Keycode: Key.Escape, Pressed: true }) && _lineDragType is not null)
+            {
+                _lineDragType = null;
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -1024,6 +1111,8 @@ public partial class GameRunController : Node
 
     public int FallenCount => _friendlyDirector?.Fallen.Count ?? 0;
 
+    public FriendlyDirector? Friendlies => _friendlyDirector;
+
     // The player's hands (Rahl's ruling, playtest round 10):
     // his spells are AIMED. A spell button raises the spell;
     // a tap on the field casts it there; a tap on one of his
@@ -1059,6 +1148,8 @@ public partial class GameRunController : Node
             Defense?.CancelStagedTower();
             EndTowerPlacement();
         }
+
+        SetDeconstructMode(false);
 
         TargetingSpellId = spellId;
         TargetingChanged?.Invoke();
@@ -1155,6 +1246,157 @@ public partial class GameRunController : Node
     public bool SpendLuckSurge() =>
         Necromancer is not null && _friendlyDirector is not null &&
         Necromancer.TrySpendLuckSurge(_friendlyDirector.ActiveUnits);
+
+    // Hold lines (2026-12-06): the LINES mode of the bottom bar.
+    // The lines themselves live in the FriendlyDirector — a
+    // type's line is its units' posts — and this is the player's
+    // hand on them: which type is selected, the drag on the
+    // field, and the overlay that draws the lines while the
+    // mode stands. Entering the mode lowers every other raised
+    // hand, as aiming and placing do.
+    public bool LinesMode { get; private set; }
+    public string? SelectedLineType { get; private set; }
+    public event Action? HoldLinesChanged;
+
+    private HoldLineOverlay? _lineOverlay;
+    private string? _lineDragType;
+
+    // A fingertip is not a crosshair, for lines either: a press
+    // this close to a line takes hold of it.
+    private const float LineGrabPixels = 34f;
+
+    public void SetLinesMode(bool active)
+    {
+        if (LinesMode == active)
+        {
+            return;
+        }
+
+        LinesMode = active;
+        _lineDragType = null;
+        if (active)
+        {
+            CancelSpellTargeting();
+            SetDeconstructMode(false);
+            if (SelectedLineType is null)
+            {
+                SelectedLineType = "warriorSkeleton";
+            }
+
+            if (_friendlyDirector is not null)
+            {
+                _lineOverlay = new HoldLineOverlay();
+                GetNode("World").AddChild(_lineOverlay);
+                _lineOverlay.Configure(_friendlyDirector, () => SelectedLineType);
+            }
+        }
+        else
+        {
+            _lineOverlay?.QueueFree();
+            _lineOverlay = null;
+        }
+
+        HoldLinesChanged?.Invoke();
+    }
+
+    public void SelectLineType(string archetypeId)
+    {
+        if (SelectedLineType == archetypeId)
+        {
+            return;
+        }
+
+        SelectedLineType = archetypeId;
+        HoldLinesChanged?.Invoke();
+    }
+
+    public void NudgeSelectedLine(float deltaX)
+    {
+        if (_friendlyDirector is null || SelectedLineType is null)
+        {
+            return;
+        }
+
+        _friendlyDirector.SetTypeLineX(SelectedLineType,
+            _friendlyDirector.TypeLineX(SelectedLineType) + deltaX);
+        HoldLinesChanged?.Invoke();
+    }
+
+    // Deconstruction (2026-12-06): the TOWERS row's other verb.
+    // The mode stands; a tap arms one tower and the HUD shows
+    // its exact salvage before anything is spent; the confirm
+    // is a second, deliberate press. A tap on empty ground
+    // lowers the arm and keeps the mode; right-click or Escape
+    // puts the whole hand down.
+    public bool DeconstructMode { get; private set; }
+    public TowerUnit? DeconstructTarget { get; private set; }
+    public event Action? DeconstructChanged;
+
+    public void SetDeconstructMode(bool active)
+    {
+        if (DeconstructMode == active && (active || DeconstructTarget is null))
+        {
+            return;
+        }
+
+        DeconstructMode = active;
+        if (!active)
+        {
+            DeconstructTarget = null;
+        }
+
+        if (active)
+        {
+            CancelSpellTargeting();
+        }
+
+        DeconstructChanged?.Invoke();
+    }
+
+    public bool HandleDeconstructTap(Vector2 position)
+    {
+        if (!DeconstructMode || Defense is null)
+        {
+            return false;
+        }
+
+        TowerUnit? hit = null;
+        float best = float.MaxValue;
+        foreach (TowerUnit tower in Defense.Towers)
+        {
+            if (tower.IsDead)
+            {
+                continue;
+            }
+
+            float distance = tower.GlobalPosition.DistanceTo(position);
+            if (distance <= tower.BodyRadius + 12f && distance < best)
+            {
+                best = distance;
+                hit = tower;
+            }
+        }
+
+        DeconstructTarget = hit;
+        DeconstructChanged?.Invoke();
+        return true;
+    }
+
+    public bool ConfirmDeconstruct()
+    {
+        if (Defense is null || DeconstructTarget is null ||
+            !GodotObject.IsInstanceValid(DeconstructTarget) || DeconstructTarget.IsDead)
+        {
+            DeconstructTarget = null;
+            DeconstructChanged?.Invoke();
+            return false;
+        }
+
+        bool done = Defense.DeconstructTower(DeconstructTarget);
+        DeconstructTarget = null;
+        DeconstructChanged?.Invoke();
+        return done;
+    }
 
     public void RestartRun()
     {

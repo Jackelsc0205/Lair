@@ -61,9 +61,17 @@ public partial class RunHud : Control
     private HBoxContainer? _spellHome;
     private HBoxContainer? _raiseHome;
     private HBoxContainer? _towerHome;
+    private HBoxContainer? _lineHome;
     private Button? _raiseModeButton;
     private Button? _spellModeButton;
     private Button? _towerModeButton;
+    private Button? _lineModeButton;
+    private Label? _lineTypeLabel;
+    private Button? _linePrevButton;
+    private Button? _lineNextButton;
+    private Button? _lineBackButton;
+    private Button? _lineForwardButton;
+    private Button? _deconstructButton;
     private readonly System.Collections.Generic.List<string> _towerIds = [];
     private readonly System.Collections.Generic.List<Button> _towerButtons = [];
     private VBoxContainer? _menuStack;
@@ -139,6 +147,8 @@ public partial class RunHud : Control
             RefreshTowerButtons();
             RefreshQueueLabel();
             RefreshGodBar();
+            RefreshLineRow();
+            RefreshDeconstructButton();
         }
     }
 
@@ -542,6 +552,15 @@ public partial class RunHud : Control
         _towerModeButton.Pressed += () => SetBottomMode(2);
         ApplyButtonStyle(_towerModeButton, false);
         modeRow.AddChild(_towerModeButton);
+        _lineModeButton = new Button
+        {
+            Name = "LineMode", Text = "LINES", ToggleMode = true, ButtonGroup = modeGroup,
+            CustomMinimumSize = new Vector2(120f, 34f)
+        };
+        _lineModeButton.AddThemeFontSizeOverride("font_size", 15);
+        _lineModeButton.Pressed += () => SetBottomMode(3);
+        ApplyButtonStyle(_lineModeButton, false);
+        modeRow.AddChild(_lineModeButton);
 
         _spellHome = new HBoxContainer { Name = "SpellHome" };
         _spellHome.AddThemeConstantOverride("separation", 6);
@@ -553,9 +572,14 @@ public partial class RunHud : Control
         _towerHome = new HBoxContainer { Name = "TowerHome" };
         _towerHome.AddThemeConstantOverride("separation", 6);
         bottomRows.AddChild(_towerHome);
+        _lineHome = new HBoxContainer { Name = "LineHome" };
+        _lineHome.AddThemeConstantOverride("separation", 6);
+        bottomRows.AddChild(_lineHome);
+        BuildLineRow();
         _raiseModeButton.SetPressedNoSignal(true);
         _spellHome.Visible = false;
         _towerHome.Visible = false;
+        _lineHome.Visible = false;
 
         // The queue label rides in the toggle row; the scene's
         // old raise row goes dark. The readout owns the row's
@@ -952,8 +976,8 @@ public partial class RunHud : Control
         RefreshSpellButtons();
     }
 
-    // The bottom bar's toggle: RAISE, SPELLS and TOWERS take
-    // turns owning the one big row.
+    // The bottom bar's toggle: RAISE, SPELLS, TOWERS and LINES
+    // take turns owning the one big row.
     private void SetBottomMode(int mode)
     {
         // Leaving the spells lowers an aimed hand, unspent —
@@ -961,6 +985,12 @@ public partial class RunHud : Control
         if (mode != 1)
         {
             _runController?.CancelSpellTargeting();
+        }
+
+        // Leaving the towers lowers the salvage hand too.
+        if (mode != 2)
+        {
+            _runController?.SetDeconstructMode(false);
         }
 
         if (_raiseHome is not null)
@@ -977,6 +1007,138 @@ public partial class RunHud : Control
         {
             _towerHome.Visible = mode == 2;
         }
+
+        if (_lineHome is not null)
+        {
+            _lineHome.Visible = mode == 3;
+        }
+
+        _runController?.SetLinesMode(mode == 3);
+        RefreshLineRow();
+    }
+
+    // The LINES row (2026-12-06): one kind at a time, named in
+    // the middle; walk the kinds with the arrows at the left,
+    // walk the selected kind's LINE with the big buttons at the
+    // right — BACK toward the Wall, FORWARD toward the angels.
+    // The line can also be dragged on the field itself; these
+    // buttons are the same hand, for thumbs that prefer them.
+    private void BuildLineRow()
+    {
+        if (_lineHome is null)
+        {
+            return;
+        }
+
+        _linePrevButton = new Button
+        {
+            Name = "LinePrevType", Text = "◀",
+            CustomMinimumSize = new Vector2(64f, 54f),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        _linePrevButton.AddThemeFontSizeOverride("font_size", 17);
+        _linePrevButton.Pressed += () => CycleLineType(-1);
+        ApplyButtonStyle(_linePrevButton, false);
+        _lineHome.AddChild(_linePrevButton);
+
+        _lineTypeLabel = new Label
+        {
+            Name = "LineTypeLabel",
+            Text = "—",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _lineTypeLabel.AddThemeFontSizeOverride("font_size", 16);
+        _lineHome.AddChild(_lineTypeLabel);
+
+        _lineNextButton = new Button
+        {
+            Name = "LineNextType", Text = "▶",
+            CustomMinimumSize = new Vector2(64f, 54f),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        _lineNextButton.AddThemeFontSizeOverride("font_size", 17);
+        _lineNextButton.Pressed += () => CycleLineType(1);
+        ApplyButtonStyle(_lineNextButton, false);
+        _lineHome.AddChild(_lineNextButton);
+
+        _lineBackButton = new Button
+        {
+            Name = "LineBack", Text = "◀ BACK",
+            CustomMinimumSize = new Vector2(130f, 54f),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        _lineBackButton.AddThemeFontSizeOverride("font_size", 15);
+        _lineBackButton.Pressed += () => _runController?.NudgeSelectedLine(-60f);
+        ApplyButtonStyle(_lineBackButton, false);
+        _lineHome.AddChild(_lineBackButton);
+
+        _lineForwardButton = new Button
+        {
+            Name = "LineForward", Text = "FORWARD ▶",
+            CustomMinimumSize = new Vector2(150f, 54f),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        _lineForwardButton.AddThemeFontSizeOverride("font_size", 15);
+        _lineForwardButton.Pressed += () => _runController?.NudgeSelectedLine(60f);
+        ApplyButtonStyle(_lineForwardButton, false);
+        _lineHome.AddChild(_lineForwardButton);
+    }
+
+    private void CycleLineType(int direction)
+    {
+        FriendlyDirector? friendlies = _runController?.Friendlies;
+        if (friendlies is null || _runController is null)
+        {
+            return;
+        }
+
+        System.Collections.Generic.List<FriendlyArchetypeDefinition> types = friendlies.HoldLineTypes.ToList();
+        if (types.Count == 0)
+        {
+            return;
+        }
+
+        int index = types.FindIndex(type => type.Id == _runController.SelectedLineType);
+        index = (index + direction + types.Count) % types.Count;
+        _runController.SelectLineType(types[index].Id);
+        RefreshLineRow();
+    }
+
+    private void RefreshLineRow()
+    {
+        if (_lineTypeLabel is null)
+        {
+            return;
+        }
+
+        FriendlyDirector? friendlies = _runController?.Friendlies;
+        string? selected = _runController?.SelectedLineType;
+        if (friendlies is null || selected is null)
+        {
+            _lineTypeLabel.Text = "—";
+            return;
+        }
+
+        FriendlyArchetypeDefinition? type =
+            friendlies.HoldLineTypes.FirstOrDefault(item => item.Id == selected);
+        if (type is null)
+        {
+            _lineTypeLabel.Text = "—";
+            return;
+        }
+
+        int living = friendlies.LivingCountOf(selected);
+        string pinned = friendlies.IsLinePinned(selected) ? " · set" : string.Empty;
+        _lineTypeLabel.Text =
+            $"{RaiseShortName(type.Id, type.DisplayName)} — {living} holding{pinned}";
+        bool any = friendlies.HoldLineTypes.Any();
+        if (_linePrevButton is not null) _linePrevButton.Disabled = !any;
+        if (_lineNextButton is not null) _lineNextButton.Disabled = !any;
+        if (_lineBackButton is not null) _lineBackButton.Disabled = !any;
+        if (_lineForwardButton is not null) _lineForwardButton.Disabled = !any;
     }
 
     // Short faces for the tower row, under the same law as the
@@ -1033,7 +1195,77 @@ public partial class RunHud : Control
             _towerHome.AddChild(button);
         }
 
+        // The row's other verb (2026-12-06): taking a tower
+        // DOWN. One press raises the salvage hand; a tap on a
+        // tower arms it and this button speaks its exact
+        // refund; the confirming press is this button again,
+        // with the price on its face. Nothing is demolished by
+        // a stray tap.
+        _deconstructButton = new Button
+        {
+            Name = "DeconstructMode",
+            Text = "Deconstruct",
+            CustomMinimumSize = new Vector2(190f, 54f),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        _deconstructButton.AddThemeFontSizeOverride("font_size", 15);
+        _deconstructButton.Pressed += OnDeconstructPressed;
+        ApplyButtonStyle(_deconstructButton, false);
+        _towerHome.AddChild(_deconstructButton);
+
         RefreshTowerButtons();
+        RefreshDeconstructButton();
+    }
+
+    private void OnDeconstructPressed()
+    {
+        if (_runController is null)
+        {
+            return;
+        }
+
+        if (!_runController.DeconstructMode)
+        {
+            _runController.SetDeconstructMode(true);
+        }
+        else if (_runController.DeconstructTarget is not null)
+        {
+            _runController.ConfirmDeconstruct();
+        }
+        else
+        {
+            _runController.SetDeconstructMode(false);
+        }
+
+        RefreshDeconstructButton();
+    }
+
+    private void RefreshDeconstructButton()
+    {
+        if (_deconstructButton is null)
+        {
+            return;
+        }
+
+        if (_runController is null || !_runController.DeconstructMode)
+        {
+            _deconstructButton.Text = "Deconstruct";
+            _deconstructButton.Modulate = Colors.White;
+            return;
+        }
+
+        _deconstructButton.Modulate = TargetingHighlight;
+        TowerUnit? target = _runController.DeconstructTarget;
+        if (target is null || !GodotObject.IsInstanceValid(target) || _runController.Defense is null)
+        {
+            _deconstructButton.Text = "Tap a tower…";
+            return;
+        }
+
+        (int bones, int souls) = _runController.Defense.SalvageQuote(target);
+        string soulsText = souls > 0 ? $" · +{souls}s" : string.Empty;
+        _deconstructButton.Text =
+            $"Salvage {TowerShortName(target.Archetype.Id, target.Archetype.DisplayName)}?\n+{bones} bones{soulsText} — confirm";
     }
 
     private void OnTowerPressed(string towerId)
@@ -1066,6 +1298,7 @@ public partial class RunHud : Control
         }
 
         bool placing = defense.PendingPlacement is not null;
+        bool salvaging = _runController?.DeconstructMode ?? false;
         for (int index = 0; index < _towerIds.Count; index++)
         {
             string id = _towerIds[index];
@@ -1074,7 +1307,8 @@ public partial class RunHud : Control
             bool maxed = defense.BuiltCount(id) >= tower.MaximumCount;
             bool unaffordable = economy.Bones < tower.CostBones || economy.Souls < tower.CostSouls;
             _towerButtons[index].Modulate = locked ? LockedSpellDim : Colors.White;
-            _towerButtons[index].Disabled = locked || maxed || unaffordable || (placing && id != "boneBallista");
+            _towerButtons[index].Disabled = locked || maxed || unaffordable || salvaging ||
+                (placing && id != "boneBallista");
         }
     }
 
@@ -1102,6 +1336,7 @@ public partial class RunHud : Control
     {
         "warriorSkeleton" => "Warrior",
         "archerSkeleton" => "Archer",
+        "spearguardSkeleton" => "Spearguard",
         "spearguard" => "Spearguard",
         "warHound" => "Hound",
         "crow" => "Crow",

@@ -25,6 +25,15 @@ public sealed class UpgradeCatalogDefinition
     public List<int> AngelBlightLadderSouls { get; set; } = [];
 }
 
+// One more gate on an entry: a BLIGHT name, its base value, and
+// whose block it reads (his, where the class law gates on him).
+public sealed class UpgradeGateDefinition
+{
+    public string Blight { get; set; } = string.Empty;
+    public int Value { get; set; }
+    public bool OnNecromancer { get; set; }
+}
+
 public sealed class UpgradeDefinition
 {
     public string Id { get; set; } = string.Empty;
@@ -38,6 +47,14 @@ public sealed class UpgradeDefinition
     public string GateBlight { get; set; } = string.Empty;
     public int GateValue { get; set; }
     public bool GateOnNecromancer { get; set; }
+
+    // Further gates the SAME purchase must also clear (playtest
+    // batch 3, 2026-12-06): the old single Intellect gate could not
+    // pace the unlocks — Intellect is the one stat every build
+    // raises first, and raises persist between runs, so the door
+    // stood open forever once he had it. The big unlocks now ask
+    // for several of his BLIGHTs at once, themed to what they open.
+    public List<UpgradeGateDefinition> AdditionalGates { get; set; } = [];
     public string RequiresUpgrade { get; set; } = string.Empty;
 
     public int CostBones { get; set; }

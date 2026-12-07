@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Lair.Data;
@@ -676,8 +677,7 @@ public partial class GameRunController : Node
             return false;
         }
 
-        int gate = Upgrades.EffectiveGate(upgrade);
-        if (gate > 0 && GateSubjectValue(upgrade) < gate)
+        if (!GatesMet(upgrade, out _))
         {
             return false;
         }
@@ -748,10 +748,9 @@ public partial class GameRunController : Node
             return false;
         }
 
-        int gate = Upgrades.EffectiveGate(upgrade);
-        if (gate > 0 && GateSubjectValue(upgrade) < gate)
+        if (!GatesMet(upgrade, out string gateReason))
         {
-            reason = $"Needs {upgrade.GateBlight} {gate}.";
+            reason = gateReason;
             return false;
         }
 
@@ -940,14 +939,33 @@ public partial class GameRunController : Node
         (_friendlyDirector?.Configuration?.Friendlies.Any(item => item.Id == owner) ?? false) ||
         (_enemyDirector?.Catalog?.Archetypes.Any(item => item.Id == owner) ?? false);
 
-    private int GateSubjectValue(UpgradeDefinition upgrade)
+    private int GateSubjectValue(string owner, string blight, bool onNecromancer)
     {
-        if (upgrade.GateOnNecromancer || upgrade.Owner == "necromancer")
+        if (onNecromancer || owner == "necromancer")
         {
-            return Necromancer?.Blights.GetValue(upgrade.GateBlight) ?? 0;
+            return Necromancer?.Blights.GetValue(blight) ?? 0;
         }
 
-        return BlightValueOf(upgrade.Owner, upgrade.GateBlight);
+        return BlightValueOf(owner, blight);
+    }
+
+    // Every gate an entry carries must stand clear before it sells —
+    // its own gate and, since batch 3, every additional BLIGHT the
+    // big unlocks ask for at once. The unmet list names them all, so
+    // the panel can say honestly what stands between him and a door.
+    private bool GatesMet(UpgradeDefinition upgrade, out string unmetReason)
+    {
+        List<string> unmet = [];
+        foreach ((string blight, int value, bool onNecromancer) in Upgrades!.EffectiveGates(upgrade))
+        {
+            if (GateSubjectValue(upgrade.Owner, blight, onNecromancer) < value)
+            {
+                unmet.Add($"{blight} {value}");
+            }
+        }
+
+        unmetReason = unmet.Count == 0 ? string.Empty : $"Needs {string.Join(" · ", unmet)}.";
+        return unmet.Count == 0;
     }
 
     public override void _ExitTree()

@@ -528,12 +528,16 @@ public partial class UpgradesPanel : PanelContainer
 
         UpgradeTracker tracker = _game!.Upgrades!;
         int owned = tracker.CountOf(upgrade.Id);
-        int gate = tracker.EffectiveGate(upgrade);
         (int bones, int souls, int traitPoints) = tracker.NextCost(upgrade);
         List<string> detail = [];
-        if (gate > 0)
+        List<(string Blight, int Value, bool OnNecromancer)> gates = tracker.EffectiveGates(upgrade);
+        if (gates.Count > 0)
         {
-            detail.Add($"Gate: {Capitalize(upgrade.GateBlight)} {gate}");
+            // Every gate the entry carries, named with its BLIGHT —
+            // since batch 3 the big unlocks ask for several at once,
+            // and the row must show them all, not just the first.
+            detail.Add("Gate: " + string.Join(" · ",
+                gates.Select(gate => $"{Capitalize(gate.Blight)} {gate.Value}")));
         }
 
         if (!string.IsNullOrWhiteSpace(upgrade.RequiresUpgrade))
@@ -1070,7 +1074,29 @@ public partial class UpgradesPanel : PanelContainer
             onBuy();
             Refresh();
         };
-        parent.AddChild(row);
+
+        // SCROLL SPACE (Rahl's brother-in-law, playtest batch 3):
+        // the row used to run the full width of the list, so a
+        // finger that meant to SCROLL landed on a button and could
+        // not drag — a page of buy rows was a page he could not
+        // move through. The row now takes three fifths of the
+        // width and a plain, press-proof strip takes the rest:
+        // a drag that starts there belongs to the scroll, the way
+        // the thumb gutter guards the entries' right edge. (The
+        // strip passes input through untouched — it is space,
+        // not a control that answers.)
+        HBoxContainer slot = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        slot.AddThemeConstantOverride("separation", 0);
+        row.SizeFlagsStretchRatio = 3f;
+        slot.AddChild(row);
+        slot.AddChild(new Control
+        {
+            Name = "RowScrollSpace",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 2f,
+            MouseFilter = MouseFilterEnum.Pass
+        });
+        parent.AddChild(slot);
     }
 
     private static string Capitalize(string text) =>

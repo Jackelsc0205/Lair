@@ -99,7 +99,13 @@ public partial class Chunk13Acceptance : Node
             $"The raised Warrior did not join the horde; it holds {friendlyDirector.ActiveCount}.");
 
         // The Archer is locked until his tree unlocks her (Box 11b).
-        economy.CreditSoulsAndExperience(0, 1000);
+        // Batch 3: her unlock also asks Guts 3 of him — grow it
+        // through the raise path first (4,500 XP: level 3, 9 trait
+        // points; 6 for the raises, 1 each for the two unlocks).
+        economy.CreditSoulsAndExperience(0, 4500);
+        Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 1 must sell.");
+        Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 2 must sell.");
+        Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 3 must sell.");
         Require(game.BuyUpgrade("necro.unlockArcher"), "Unlock Archer must sell.");
         Require(game.BuyUpgrade("necro.unlockSpearguard"), "Unlock Spearguard must sell.");
         Require(production.QueueRaise("archerSkeleton"), "Queueing an Archer raise failed.");

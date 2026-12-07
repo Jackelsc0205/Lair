@@ -62,15 +62,22 @@ public partial class Chunk18Acceptance : Node
         try
         {
             GameRunController game = await InstantiateGame();
-            game.Economy!.CreditSoulsAndExperience(0, 20000);
-            Require(game.Economy.Level == 7 && game.Economy.TraitPoints == 21,
-                $"20,000 XP must reach level 7 with 21 trait points; level {game.Economy.Level}, points {game.Economy.TraitPoints}.");
+            // Batch 3: the Censer's unlock also asks Tact 4 of him,
+            // so the raise phase grows Tact too — 50,000 XP funds
+            // it all (level 12, 36 trait points; raises cost 20).
+            game.Economy!.CreditSoulsAndExperience(0, 50000);
+            Require(game.Economy.Level == 12 && game.Economy.TraitPoints == 36,
+                $"50,000 XP must reach level 12 with 36 trait points; level {game.Economy.Level}, points {game.Economy.TraitPoints}.");
             Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 1 must sell.");
             Require(game.BuyNecromancerBlightRaise("intellect"), "Intellect raise 2 must sell.");
             Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 1 must sell.");
             Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 2 must sell.");
             Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 3 must sell.");
             Require(game.BuyNecromancerBlightRaise("hardiness"), "Hardiness raise must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 3 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 4 must sell.");
 
             _phase = 1;
             game.RestartRun();
@@ -86,8 +93,8 @@ public partial class Chunk18Acceptance : Node
         try
         {
             GameRunController game = await InstantiateGame();
-            Require(game.Necromancer!.Intellect == 6 && game.Necromancer.Guts == 3 && game.Necromancer.Hardiness == 4,
-                $"The raises must hold (I6 G3 H4); they are I{game.Necromancer.Intellect} G{game.Necromancer.Guts} H{game.Necromancer.Hardiness}.");
+            Require(game.Necromancer!.Intellect == 6 && game.Necromancer.Guts == 3 && game.Necromancer.Hardiness == 4 && game.Necromancer.Tact == 4,
+                $"The raises must hold (I6 G3 H4 T4); they are I{game.Necromancer.Intellect} G{game.Necromancer.Guts} H{game.Necromancer.Hardiness} T{game.Necromancer.Tact}.");
             EconomyTracker economy = game.Economy!;
             DefenseDirector defense = game.Defense!;
             economy.CreditCollectedBones(100000);

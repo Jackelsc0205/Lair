@@ -166,6 +166,11 @@ public partial class Chunk34Acceptance : Node
             // --- Buying the Archer's unlock: once, and only
             // once. The second buy must refuse. ---
             game.Economy!.DebugGrant(0, 0, 100000);
+            // Batch 3: the Archer's unlock also asks Guts 3 of him —
+            // grow it through the raise path before the board buy.
+            Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 3 must sell.");
             Require(game.BuyUpgrade("necro.unlockArcher"), "The board's Unlock Archer buys.");
             Require(!game.BuyUpgrade("necro.unlockArcher"),
                 "Unlock Archer refuses a second buy — bought once, it is done.");

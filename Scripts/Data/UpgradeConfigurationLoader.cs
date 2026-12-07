@@ -120,6 +120,19 @@ public static class UpgradeConfigurationLoader
                 AddError(errors, sourcePath, $"{prefix}.gateValue/maxPurchases", "gate must be nonnegative and max purchases at least 1.");
             }
 
+            foreach (UpgradeGateDefinition extraGate in upgrade.AdditionalGates)
+            {
+                if (!BlightsDefinition.IsKnownBlight(extraGate.Blight ?? string.Empty))
+                {
+                    AddError(errors, sourcePath, $"{prefix}.additionalGates", $"additional gate names unknown BLIGHT '{extraGate.Blight}'.");
+                }
+
+                if (extraGate.Value < 0)
+                {
+                    AddError(errors, sourcePath, $"{prefix}.additionalGates", "additional gate values must be nonnegative.");
+                }
+            }
+
             if (upgrade.CostBones < 0 || upgrade.CostSouls < 0 || upgrade.CostTraitPoints < 0)
             {
                 AddError(errors, sourcePath, $"{prefix}.cost", "costs must be nonnegative.");

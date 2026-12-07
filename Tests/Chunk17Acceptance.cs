@@ -91,7 +91,11 @@ public partial class Chunk17Acceptance : Node
             economy.CreditSoulsAndExperience(0, 10000);
             Require(economy.Level == 5 && economy.TraitPoints == 15,
                 $"10,000 XP must reach level 5 with 15 trait points; level {economy.Level}, points {economy.TraitPoints}.");
-            Require(game.BuyUpgrade("necro.unlockArcher"), "Unlock Archer (Intellect 2) must sell.");
+            // Batch 3: the Archer's unlock also asks Guts 3 of him.
+            Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("guts"), "Guts raise 3 must sell.");
+            Require(game.BuyUpgrade("necro.unlockArcher"), "Unlock Archer (Intellect 2, Guts 3) must sell.");
             Require(production.QueueRaise("archerSkeleton"), "The unlocked Archer must queue.");
             production._Process(6d);
             production._Process(6d);
@@ -162,10 +166,17 @@ public partial class Chunk17Acceptance : Node
             GameRunController game = await InstantiateGame();
             Require(game.Necromancer!.Intellect == 5,
                 $"The bought Intellect raise must hold on the new run (5); it is {game.Necromancer.Intellect}.");
-            Require(game.Economy!.TraitPoints == 12,
-                $"Twelve trait points must remain (15 - 1 unlock - 2 raise); there are {game.Economy.TraitPoints}.");
+            Require(game.Economy!.TraitPoints == 6,
+                $"Six trait points must remain (15 - 6 Guts raises - 1 unlock - 2 Intellect raise); there are {game.Economy.TraitPoints}.");
+            // Batch 3: the Beast line also asks Speed 5 of him —
+            // fund and grow it here (10,000 more XP: two more
+            // levels, six more trait points).
+            game.Economy.CreditSoulsAndExperience(0, 10000);
+            Require(game.BuyNecromancerBlightRaise("speed"), "Speed raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("speed"), "Speed raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("speed"), "Speed raise 3 must sell.");
             Require(game.BuyUpgrade("necro.raiseBeast"),
-                "Raise Skeletal Beast (Intellect 5) must sell now.");
+                "Raise Skeletal Beast (Intellect 5, Speed 5) must sell now.");
 
             ProductionDirector production = game.GetNode<ProductionDirector>("World/ProductionDirector");
             FriendlyDirector friendlyDirector = game.GetNode<FriendlyDirector>("World/FriendlyDirector");

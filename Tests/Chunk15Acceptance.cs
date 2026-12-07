@@ -77,11 +77,23 @@ public partial class Chunk15Acceptance : Node
         {
             // His Intellect must reach 6 for the tower unlocks; raises
             // hold next run, so buy two and restart into the build phase.
+            // Batch 3: the tower unlocks also ask Guts (5-6) and Tact 4
+            // of him — grow those here too. 32,500 XP: level 10, 30
+            // trait points; the raises cost 24, the five unlocks 5.
             EconomyTracker xpEconomy = game.Economy
                 ?? throw new InvalidOperationException("Economy did not initialize.");
-            xpEconomy.CreditSoulsAndExperience(0, 10000);
+            xpEconomy.CreditSoulsAndExperience(0, 32500);
             Require(game.BuyNecromancerBlightRaise("intellect"), "The first Intellect raise must sell.");
             Require(game.BuyNecromancerBlightRaise("intellect"), "The second Intellect raise must sell.");
+            for (int step = 0; step < 6; step++)
+            {
+                Require(game.BuyNecromancerBlightRaise("guts"), $"Guts raise {step + 1} must sell.");
+            }
+
+            for (int step = 0; step < 4; step++)
+            {
+                Require(game.BuyNecromancerBlightRaise("tact"), $"Tact raise {step + 1} must sell.");
+            }
             _phase = 1;
             game.RestartRun();
             return;

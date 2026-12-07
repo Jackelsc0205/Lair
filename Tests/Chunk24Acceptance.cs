@@ -89,7 +89,14 @@ public partial class Chunk24Acceptance : Node
 
             // The Censer's aura: 15 feet at Skirmish, 45 at War.
             game.Economy!.CreditCollectedBones(2000);
-            game.Economy.CreditSoulsAndExperience(5000, 2000);
+            // Batch 3: the Censer's unlock also asks Tact 4 of him —
+            // 4,500 XP (level 3, 9 trait points) funds the raises
+            // and the unlock exactly.
+            game.Economy.CreditSoulsAndExperience(5000, 4500);
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 3 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 4 must sell.");
             Require(game.BuyUpgrade("plagueCenser.unlock"), "The Censer unlock must sell.");
             Require(game.Defense!.BuyTower("plagueCenser"), "The Censer must buy.");
             TowerUnit censer = game.Defense.Towers.First(tower => tower.Archetype.Id == "plagueCenser");

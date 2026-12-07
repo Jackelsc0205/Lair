@@ -198,6 +198,35 @@ public sealed class UpgradeTracker
             : upgrade.GateValue;
     }
 
+    // EVERY gate the NEXT purchase must clear: the entry's own gate
+    // plus each of its additional gates (batch 3 — the big unlocks
+    // ask for several BLIGHTs at once). The sequential purchases law
+    // applies to each gate alike: a repeatable entry's gates all
+    // multiply with each purchase already owned.
+    public List<(string Blight, int Value, bool OnNecromancer)> EffectiveGates(UpgradeDefinition upgrade)
+    {
+        List<(string Blight, int Value, bool OnNecromancer)> gates = [];
+        if (!string.IsNullOrWhiteSpace(upgrade.GateBlight) && upgrade.GateValue > 0)
+        {
+            gates.Add((upgrade.GateBlight, EffectiveGate(upgrade), upgrade.GateOnNecromancer));
+        }
+
+        foreach (UpgradeGateDefinition extra in upgrade.AdditionalGates)
+        {
+            if (string.IsNullOrWhiteSpace(extra.Blight) || extra.Value <= 0)
+            {
+                continue;
+            }
+
+            int value = upgrade.IsRepeatable
+                ? extra.Value * (CountOf(upgrade.Id) + 1)
+                : extra.Value;
+            gates.Add((extra.Blight, value, extra.OnNecromancer));
+        }
+
+        return gates;
+    }
+
     // The cost of the NEXT purchase: resource costs climb at the
     // climb per purchase already owned; trait point costs stay flat.
     public (int Bones, int Souls, int TraitPoints) NextCost(UpgradeDefinition upgrade)

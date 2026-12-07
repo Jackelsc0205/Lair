@@ -59,7 +59,12 @@ public partial class Chunk20Acceptance : Node
             }
 
             economy.CreditCollectedBones(100000);
-            economy.CreditSoulsAndExperience(100000, 1000);
+            economy.CreditSoulsAndExperience(100000, 10000);
+            // Batch 3: the Censer's unlock also asks Tact 4 of him.
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 1 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 2 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 3 must sell.");
+            Require(game.BuyNecromancerBlightRaise("tact"), "Tact raise 4 must sell.");
             Require(game.BuyUpgrade("soulDart.unlock"), "The Soul Dart unlock must sell.");
             Require(game.BuyUpgrade("plagueCenser.unlock"), "The Censer unlock must sell.");
 

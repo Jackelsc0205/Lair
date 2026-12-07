@@ -130,12 +130,13 @@ public partial class DefenseDirector : Node
     }
 
     // Plague Harvest reads this: was the spot inside a standing
-    // Censer's aura (bought radius included)?
+    // Censer's aura (bought radius included)? A Censer still
+    // under construction breathes nothing yet (batch 4).
     public bool CenserAuraContains(Vector2 position)
     {
         foreach (TowerUnit tower in _towers)
         {
-            if (tower.Archetype.Id == "plagueCenser" && !tower.IsDead &&
+            if (tower.Archetype.Id == "plagueCenser" && !tower.IsDead && !tower.UnderConstruction &&
                 tower.GlobalPosition.DistanceTo(position) <= WorldScale.FeetToPixels(tower.EffectiveAuraRadiusFeet) + 12f)
             {
                 return true;

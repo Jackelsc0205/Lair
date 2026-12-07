@@ -62,10 +62,15 @@ public partial class RunHud : Control
     private HBoxContainer? _raiseHome;
     private HBoxContainer? _towerHome;
     private HBoxContainer? _lineHome;
+    private HBoxContainer? _mineHome;
     private Button? _raiseModeButton;
     private Button? _spellModeButton;
     private Button? _towerModeButton;
     private Button? _lineModeButton;
+    private Button? _mineModeButton;
+    private readonly System.Collections.Generic.List<string> _minerIds = [];
+    private readonly System.Collections.Generic.List<Button> _minerButtons = [];
+    private Button? _ratButton;
     private Label? _lineTypeLabel;
     private Button? _linePrevButton;
     private Button? _lineNextButton;
@@ -145,6 +150,7 @@ public partial class RunHud : Control
             RefreshTimer(false);
             RefreshSpellButtons();
             RefreshTowerButtons();
+            RefreshMineButtons();
             RefreshQueueLabel();
             RefreshGodBar();
             RefreshLineRow();
@@ -254,6 +260,7 @@ public partial class RunHud : Control
         BuildRestartButton();
         BuildSpellRow();
         BuildTowerRow();
+        BuildMineRow();
         _upgradesPanel = new UpgradesPanel { Name = "UpgradesPanel" };
         AddChild(_upgradesPanel);
         _debugPanel = new DebugPanel { Name = "DebugPanel" };
@@ -561,6 +568,15 @@ public partial class RunHud : Control
         _lineModeButton.Pressed += () => SetBottomMode(3);
         ApplyButtonStyle(_lineModeButton, false);
         modeRow.AddChild(_lineModeButton);
+        _mineModeButton = new Button
+        {
+            Name = "MineMode", Text = "MINE", ToggleMode = true, ButtonGroup = modeGroup,
+            CustomMinimumSize = new Vector2(120f, 34f)
+        };
+        _mineModeButton.AddThemeFontSizeOverride("font_size", 15);
+        _mineModeButton.Pressed += () => SetBottomMode(4);
+        ApplyButtonStyle(_mineModeButton, false);
+        modeRow.AddChild(_mineModeButton);
 
         _spellHome = new HBoxContainer { Name = "SpellHome" };
         _spellHome.AddThemeConstantOverride("separation", 6);
@@ -576,10 +592,14 @@ public partial class RunHud : Control
         _lineHome.AddThemeConstantOverride("separation", 6);
         bottomRows.AddChild(_lineHome);
         BuildLineRow();
+        _mineHome = new HBoxContainer { Name = "MineHome" };
+        _mineHome.AddThemeConstantOverride("separation", 6);
+        bottomRows.AddChild(_mineHome);
         _raiseModeButton.SetPressedNoSignal(true);
         _spellHome.Visible = false;
         _towerHome.Visible = false;
         _lineHome.Visible = false;
+        _mineHome.Visible = false;
 
         // The queue label rides in the toggle row; the scene's
         // old raise row goes dark. The readout owns the row's
@@ -1013,8 +1033,14 @@ public partial class RunHud : Control
             _lineHome.Visible = mode == 3;
         }
 
+        if (_mineHome is not null)
+        {
+            _mineHome.Visible = mode == 4;
+        }
+
         _runController?.SetLinesMode(mode == 3);
         RefreshLineRow();
+        RefreshMineButtons();
     }
 
     // The LINES row (2026-12-06): one kind at a time, named in
@@ -1312,6 +1338,98 @@ public partial class RunHud : Control
         }
     }
 
+    private static string MinerShortName(string tierId, string displayName) => tierId switch
+    {
+        "skeletalMiner" => "Miner",
+        "golemMiner" => "Golem Miner",
+        "mageMiner" => "Mage Miner",
+        _ => displayName
+    };
+
+    // The MINE row (playtest batch 4, 2026-12-06): the economy's
+    // buying gets its own mode, next to LINES — the three miner
+    // tiers and a RAT button (Peggy: "we need a rat button").
+    // Hiring used to hide in the panel's Mine pages and a stray
+    // button on the RAISE row; both are gone. The panel keeps
+    // the workers' trees — the growing — and the bar does the
+    // buying, the same split as raises and towers. A locked
+    // tier sits dim, as a locked tower does; its door stays on
+    // the Necromancer's board, where it always was.
+    private void BuildMineRow()
+    {
+        ProductionDirector? production = _runController?.Production;
+        if (production?.Definition is null || _mineHome is null)
+        {
+            return;
+        }
+
+        foreach (MinerTierDefinition tier in production.Definition.MinerTiers)
+        {
+            string id = tier.Id;
+            Button button = new()
+            {
+                Name = $"Mine_{id}",
+                Text = $"{MinerShortName(id, tier.DisplayName)}\n{production.MinerCostOf(id)}",
+                CustomMinimumSize = new Vector2(0f, 54f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Stop
+            };
+            button.AddThemeFontSizeOverride("font_size", 15);
+            button.Pressed += () => _runController?.Production?.BuyMiner(id);
+            ApplyButtonStyle(button, false);
+            _minerIds.Add(id);
+            _minerButtons.Add(button);
+            _mineHome.AddChild(button);
+        }
+
+        _ratButton = new Button
+        {
+            Name = "MineRat",
+            Text = "Rats",
+            CustomMinimumSize = new Vector2(0f, 54f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        _ratButton.AddThemeFontSizeOverride("font_size", 15);
+        _ratButton.Pressed += () => _runController?.BuyUpgrade("rat.moreRats");
+        ApplyButtonStyle(_ratButton, false);
+        _mineHome.AddChild(_ratButton);
+
+        RefreshMineButtons();
+    }
+
+    private void RefreshMineButtons()
+    {
+        ProductionDirector? production = _runController?.Production;
+        EconomyTracker? economy = _runController?.Economy;
+        if (production?.Definition is null || economy is null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < _minerIds.Count; index++)
+        {
+            string id = _minerIds[index];
+            int cost = production.MinerCostOf(id);
+            bool locked = production.IsMinerLocked(id);
+            _minerButtons[index].Text =
+                $"{MinerShortName(id, production.Definition.MinerTiers.First(tier => tier.Id == id).DisplayName)}\n{cost}";
+            _minerButtons[index].Modulate = locked ? LockedSpellDim : Colors.White;
+            _minerButtons[index].Disabled = locked || economy.Bones < cost;
+        }
+
+        if (_ratButton is not null && _runController?.UpgradeCatalog is not null && _runController.Upgrades is not null)
+        {
+            UpgradeDefinition moreRats = _runController.UpgradeCatalog.Upgrades
+                .First(item => item.Id == "rat.moreRats");
+            (int ratCost, _, _) = _runController.Upgrades.NextCost(moreRats);
+            bool maxed = _runController.Upgrades.CountOf(moreRats.Id) >= moreRats.MaxPurchases;
+            _ratButton.Text = $"Rats\n{ratCost}";
+            _ratButton.Modulate = maxed ? LockedSpellDim : Colors.White;
+            _ratButton.Disabled = !_runController.BuyUpgradePreview(moreRats, out _);
+        }
+    }
+
     // Short labels for the spell row, under the same law as
     // the raise row: the full names with their costs — and
     // worse, "· locked" spelled out — stretched the row off
@@ -1471,19 +1589,10 @@ public partial class RunHud : Control
             _raiseHome.AddChild(button);
         }
 
-        Button minerButton = new()
-        {
-            Name = "RaiseMiner",
-            Text = $"Miner\n{production.MinerCostOf("skeletalMiner")}",
-            CustomMinimumSize = new Vector2(0f, 54f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            MouseFilter = MouseFilterEnum.Stop
-        };
-        minerButton.AddThemeFontSizeOverride("font_size", 15);
-        minerButton.Pressed += () => _runController?.Production?.BuyMiner();
-        ApplyButtonStyle(minerButton, false);
-        _raiseButtons.Add(minerButton);
-        _raiseHome.AddChild(minerButton);
+        // No miner button rides the RAISE row anymore (playtest
+        // batch 4): hiring miners — and buying rats — lives in
+        // the MINE mode now, with the rest of the economy's
+        // buying. This row raises the dead, nothing else.
 
         Button upgradesButton = new()
         {
@@ -1545,11 +1654,6 @@ public partial class RunHud : Control
             bool locked = !production.IsRaiseUnlocked(id);
             bool unaffordable = economy.Bones < production.RaiseCost(id) || economy.Souls < production.RaiseSoulCost(id);
             _raiseButtons[index].Disabled = locked || unaffordable;
-        }
-
-        if (_raiseButtons.Count > _raiseIds.Count)
-        {
-            _raiseButtons[_raiseIds.Count].Disabled = economy.Bones < production.MinerCostOf("skeletalMiner");
         }
     }
 

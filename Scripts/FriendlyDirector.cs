@@ -322,12 +322,70 @@ public partial class FriendlyDirector : Node
     // lines, two rules doing one job. With the line in the
     // player's hand, depth is the player's choice: he moves the
     // line, the kind stands on it.
+    // The field runs 96 to 656; a post stands with the same
+    // margin at both ends — 140 to 612. (Playtest batch 4,
+    // 2026-12-06: the window used to close at 539, so the
+    // bottom fifth of the field never held a post at all, and
+    // an angel walking the south edge met no one — Peggy's
+    // "inch across the bottom." Arrivals were never the
+    // problem; Heaven lands the full height honestly. The
+    // squeeze was ours.)
+    private const float PostTopY = 140f;
+    private const float PostBottomY = 612f;
+
     private Vector2 FormationPoint(FriendlyArchetypeDefinition archetype, float? height)
     {
         float y = height.HasValue
             ? Math.Clamp(height.Value, 120f, 632f)
-            : 140f + ((_formationCursor++ * 89) % 400);
+            : CoveragePoint(archetype.Id) ?? PostTopY + ((_formationCursor++ * 89) % 473);
         return new Vector2(TypeLineX(archetype.Id), y);
+    }
+
+    // Coverage (playtest batch 4): a fresh raise of a kind with
+    // brothers already standing fills the LARGEST vertical hole
+    // in that kind's living posts — the line stretches to cover
+    // the field instead of stacking where the cursor happens to
+    // be. The first of a kind still takes the cursor's slot.
+    private float? CoveragePoint(string archetypeId)
+    {
+        List<float> posts = [];
+        foreach (FriendlyUnit unit in _activeUnits)
+        {
+            if (unit.Archetype?.Id == archetypeId && !unit.IsDead)
+            {
+                posts.Add(unit.RallyPoint.Y);
+            }
+        }
+
+        if (posts.Count == 0)
+        {
+            return null;
+        }
+
+        posts.Sort();
+        float gapStart = PostTopY;
+        float bestStart = PostTopY;
+        float bestGap = -1f;
+        foreach (float post in posts)
+        {
+            float gap = post - gapStart;
+            if (gap > bestGap)
+            {
+                bestGap = gap;
+                bestStart = gapStart;
+            }
+
+            gapStart = MathF.Max(gapStart, post);
+        }
+
+        float tail = PostBottomY - gapStart;
+        if (tail > bestGap)
+        {
+            bestGap = tail;
+            bestStart = gapStart;
+        }
+
+        return bestStart + bestGap / 2f;
     }
 
     private void RetargetUnits()

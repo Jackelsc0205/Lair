@@ -74,7 +74,9 @@ public partial class Chunk27Acceptance : Node
                 "The raise dropdown must be gone.");
             HBoxContainer grid = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/RaiseGrid");
             Button[] raiseButtons = grid.GetChildren().OfType<Button>().ToArray();
-            Require(raiseButtons.Length >= 11, "Every kind of dead — and the Miner — gets its own raise button.");
+            Require(raiseButtons.Length == 10 && raiseButtons.All(button => button.Name != "RaiseMiner"),
+                "Every kind of dead gets its own raise button — and the Miner is not one of them anymore: " +
+                "he is hired on the MINE row now (playtest batch 4).");
             Require(raiseButtons.Any(button => button.Name.ToString().Contains("warriorSkeleton")),
                 "The Warrior's raise button is missing.");
             await Frames(2);

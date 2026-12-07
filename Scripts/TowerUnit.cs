@@ -37,6 +37,23 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
     private int _maximumHealth;
     private double _healAccumulator;
 
+    // Construction (playtest batch 4, 2026-12-06): a placed
+    // tower is CRAFTED, not conjured — twenty seconds of work
+    // before it stands ready, and the Carpenter's Swift
+    // Construction walks that down, never below five. While
+    // the timer runs the tower is present and solid (the
+    // Ballista excepted — it has no body at all) and can be
+    // hurt and deconstructed, but it does not fire and its
+    // aura does not breathe.
+    public const double BaseConstructionSeconds = 20d;
+    public const double MinimumConstructionSeconds = 5d;
+
+    private double _constructionRemaining;
+
+    public double ConstructionDuration { get; private set; }
+    public double ConstructionRemaining => _constructionRemaining;
+    public bool UnderConstruction => _constructionRemaining > 0d;
+
     public int CurrentHealth => _currentHealth;
 
     public int GetSaveDice(string blight) => Archetype?.Blights.GetValue(blight) ?? 0;
@@ -72,15 +89,51 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         int armor = archetype.ArmorClass + Carpenter("constructSturdy") / 50 + Carpenter("constructArmor");
         int damageReduction = Carpenter("constructDt");
         Combat = new Combatant(armor, archetype.MaximumActionPoints, 0, damageReduction, []);
-        CollisionLayer = 1;
-        CollisionMask = 1;
         AddToGroup("friendly_units");
 
-        CollisionShape2D shape = new()
+        if (archetype.Id == "boneBallista")
         {
-            Shape = new CircleShape2D { Radius = archetype.BodyRadius }
-        };
-        AddChild(shape);
+            // The Ballista is part of the Wall (Rahl's ruling,
+            // playtest batch 4): it mounts where his army is
+            // raised, and a solid body there dammed the spawn
+            // point — his skeletons clumped behind their own
+            // Ballista and could not pass. It keeps no physics
+            // body at all now: units walk through the mounting
+            // as they walk past the Wall, and it is still hurt
+            // through the tower damage path like any tower.
+            CollisionLayer = 0;
+            CollisionMask = 0;
+        }
+        else
+        {
+            CollisionLayer = 1;
+            CollisionMask = 1;
+            CollisionShape2D shape = new()
+            {
+                Shape = new CircleShape2D { Radius = archetype.BodyRadius }
+            };
+            AddChild(shape);
+        }
+
+        ConstructionDuration = Math.Max(MinimumConstructionSeconds,
+            BaseConstructionSeconds - Carpenter("buildTimeReduction"));
+        _constructionRemaining = ConstructionDuration;
+        Modulate = new Color(1f, 1f, 1f, 0.55f);
+        QueueRedraw();
+    }
+
+    // The work finishes at once — the timer's other end, used
+    // where a tower must stand ready without the wait (the
+    // acceptance suites drive a standing tower's fire by hand).
+    public void CompleteConstruction()
+    {
+        if (!UnderConstruction)
+        {
+            return;
+        }
+
+        _constructionRemaining = 0d;
+        Modulate = Colors.White;
         QueueRedraw();
     }
 
@@ -116,7 +169,30 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
 
     public override void _PhysicsProcess(double delta)
     {
-        if (IsDead || EnemySource is null)
+        if (IsDead)
+        {
+            return;
+        }
+
+        // The build comes first: while the crew works, the
+        // tower neither fires nor breathes an aura — it only
+        // gets closer to standing.
+        if (UnderConstruction)
+        {
+            _constructionRemaining -= delta;
+            if (_constructionRemaining <= 0d)
+            {
+                CompleteConstruction();
+            }
+            else
+            {
+                QueueRedraw();
+            }
+
+            return;
+        }
+
+        if (EnemySource is null)
         {
             return;
         }
@@ -456,8 +532,9 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
     {
         // The auras are slightly visible (Rahl's ruling, 2026-12-04):
         // a faint wash you can read the coverage from, Censer green,
-        // Obelisk ice.
-        if (Archetype?.Kind == "aura")
+        // Obelisk ice. A tower still under construction breathes
+        // nothing — no wash is drawn for a crew at work.
+        if (Archetype?.Kind == "aura" && !UnderConstruction)
         {
             float auraPixels = WorldScale.FeetToPixels(EffectiveAuraRadiusFeet);
             Color auraColor = Archetype.Id == "plagueCenser"
@@ -478,5 +555,22 @@ public partial class TowerUnit : StaticBody2D, ICombatTarget
         float radius = BodyRadius;
         DrawRect(new Rect2(-radius, -radius, radius * 2f, radius * 2f), color);
         DrawRect(new Rect2(-radius, -radius, radius * 2f, radius * 2f), new Color(0.25f, 0.22f, 0.20f), filled: false, width: 2f);
+
+        if (UnderConstruction)
+        {
+            // The scaffold: crossed timbers over the frame, and
+            // a bone-white bar above it filling as the work
+            // completes — the countdown, readable at a glance.
+            Color scaffold = new(0.92f, 0.88f, 0.78f);
+            DrawLine(new Vector2(-radius, -radius), new Vector2(radius, radius), scaffold, 2f);
+            DrawLine(new Vector2(-radius, radius), new Vector2(radius, -radius), scaffold, 2f);
+            float barWidth = radius * 2f;
+            float barY = -radius - 12f;
+            float done = ConstructionDuration > 0d
+                ? 1f - (float)(_constructionRemaining / ConstructionDuration)
+                : 1f;
+            DrawRect(new Rect2(-radius, barY, barWidth, 5f), new Color(0.15f, 0.13f, 0.12f, 0.85f));
+            DrawRect(new Rect2(-radius, barY, barWidth * Math.Clamp(done, 0f, 1f), 5f), scaffold);
+        }
     }
 }

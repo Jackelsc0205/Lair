@@ -307,8 +307,8 @@
    "resistances": [],
    "movementSpeed": 130,
    "bodyRadius": 5,
-   "collisionLayer": 2,
-   "collisionMask": 1,
+   "collisionLayer": 4,
+   "collisionMask": 4,
    "arrivalTolerance": 2,
    "navigation": {
     "pathDesiredDistance": 2,

@@ -103,7 +103,11 @@ public partial class Chunk29Acceptance : Node
             // the row used to run off the phone's right edge). ---
             HBoxContainer raiseGrid = hud.GetNode<HBoxContainer>("BottomBar/BottomMargin/BottomRows/RaiseGrid");
             Button[] raiseButtons = raiseGrid.GetChildren().OfType<Button>().ToArray();
-            Require(raiseButtons.Length >= 11, "Every kind of dead — and the Miner — gets a raise button.");
+            // Playtest batch 4: the Miner no longer rides this
+            // row — hiring lives in the MINE mode now. The row
+            // raises the ten kinds of dead, and only the dead.
+            Require(raiseButtons.Length == 10 && raiseButtons.All(button => button.Name != "RaiseMiner"),
+                $"Every kind of dead gets a raise button, and no Miner rides the row; read {raiseButtons.Length}.");
             await Frames(2);
             Require(raiseButtons.All(button => button.GetGlobalRect().Size.X >= 100f && button.GetGlobalRect().Size.Y >= 50f),
                 "Raise buttons are big squares, easy to click.");

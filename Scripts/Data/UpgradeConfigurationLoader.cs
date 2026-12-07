@@ -39,7 +39,8 @@ public static class UpgradeConfigurationLoader
         "courtSeats", "godTier", "difficulty", "spawnRate",
         "cycleApCost", "wallSpikes", "constructHealth", "constructSturdy",
         "unlockMiner", "depositBonus", "depositIntervalReduction", "minerCostReduction",
-        "constructDamage", "constructArmor", "constructDt", "wallRate", "salvagePercent"
+        "constructDamage", "constructArmor", "constructDt", "wallRate", "salvagePercent",
+        "buildTimeReduction"
     };
 
     private static readonly JsonSerializerOptions SerializerOptions = new()

@@ -1053,7 +1053,10 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         // The values themselves live in the friendly data:
         // layer 2 (the horde's own), mask 1 (Heaven's layer,
         // the towers, his Bone Walls) — a friendly's mask
-        // simply never names its own kind.
+        // simply never names its own kind. The Crow is the one
+        // exception (playtest batch 4): her data names the air
+        // layer, 4 and 4 — she is solid only to fellow flyers
+        // and passes over everything on the ground.
         CollisionLayer = _archetype!.CollisionLayer;
         CollisionMask = _archetype.CollisionMask;
         if (CollisionShapeNode.Shape is not CircleShape2D circle)
@@ -1076,10 +1079,23 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
         NavigationAgentNode.Radius = archetype.BodyRadius;
         NavigationAgentNode.MaxSpeed = archetype.MovementSpeed;
         NavigationAgentNode.AvoidanceEnabled = true;
+        if (Flying)
+        {
+            // The Crow keeps the air's road (playtest batch 4):
+            // she stands on the air avoidance layer and steers
+            // only around her fellow flyers — the ground war
+            // below is not hers to weave through.
+            NavigationAgentNode.AvoidanceLayers = EnemyUnit.AirAvoidanceLayer;
+            NavigationAgentNode.AvoidanceMask = EnemyUnit.AirAvoidanceLayer;
+            return;
+        }
+
         // Avoidance follows the same law as the bodies: a
         // friendly agent stands on the friendly avoidance layer
         // and does not steer around its own kind — it still
-        // gives Heaven's agents (layer 1) their room.
+        // gives Heaven's grounded agents (layer 1) their room.
+        // The air layer is not in the mask: what flies over the
+        // line is not the line's to steer around.
         NavigationAgentNode.AvoidanceLayers = FriendlyBodyLayer;
         NavigationAgentNode.AvoidanceMask = 1;
     }

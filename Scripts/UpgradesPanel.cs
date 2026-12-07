@@ -328,9 +328,6 @@ public partial class UpgradesPanel : PanelContainer
             case "defenses":
                 BuildCatalogEntries();
                 break;
-            case "mine" when _group == "Miners":
-                BuildMineEntries();
-                break;
             case "mine":
                 BuildCatalogEntries();
                 break;
@@ -365,8 +362,13 @@ public partial class UpgradesPanel : PanelContainer
             "undead" => new List<string>(UndeadGroups),
             "defenses" => new List<string> { "Build" }.Concat(_game.UpgradeCatalog.Upgrades
                 .Where(item => OwnerInCategory(item.Owner, "defenses")).Select(item => item.Tree).Distinct()).ToList(),
-            "mine" => new List<string> { "Miners" }.Concat(_game.UpgradeCatalog.Upgrades
-                .Where(item => item.Owner == "workers").Select(item => item.Tree).Distinct()).ToList(),
+            // Hiring miners is not a panel page anymore
+            // (playtest batch 4): the MINE mode on the bottom
+            // bar does the buying. The Mine tab keeps the
+            // workers' own trees — their unlocks' kin and every
+            // upgrade line.
+            "mine" => _game.UpgradeCatalog.Upgrades
+                .Where(item => item.Owner == "workers").Select(item => item.Tree).Distinct().ToList(),
             "heaven" => HeavenGroups(),
             _ => []
         };
@@ -987,66 +989,25 @@ public partial class UpgradesPanel : PanelContainer
             return;
         }
 
-        foreach (TowerArchetypeDefinition tower in defense.Definition.Towers)
+        // Towers are no longer bought here (Rahl's ruling,
+        // playtest batch 4): the panel's tower rows let him buy
+        // AND place from the tree, and the placing half never
+        // worked properly. Buying and placing towers happens
+        // only in the bottom bar's TOWERS mode now. The towers'
+        // own pages keep their upgrade trees, as ever — this
+        // page keeps the one purchase that has no bar home:
+        // the Wall Archers who mount the Wall itself.
+        Label towersNote = new()
         {
-            int built = defense.BuiltCount(tower.Id);
-            string cost = tower.CostSouls > 0
-                ? $"{tower.CostBones} bones, {tower.CostSouls} souls"
-                : $"{tower.CostBones} bones";
-            bool locked = defense.IsTowerLocked(tower.Id);
-            bool canBuy = !locked && built < tower.MaximumCount &&
-                _game.Economy!.Bones >= tower.CostBones && _game.Economy.Souls >= tower.CostSouls;
-            string detail = locked
-                ? "Locked — unlock it on the Necromancer's page"
-                : $"Cost: {cost} · Built: {built}/{tower.MaximumCount}";
-            string id = tower.Id;
-            if (tower.Id == "boneBallista")
-            {
-                // The Ballista mounts on the Wall: bought and done.
-                AddRow(_entries, tower.DisplayName, detail, canBuy, () => defense.BuyTower(id));
-            }
-            else
-            {
-                // Everything else is placed by hand: buy it, then
-                // click where it stands.
-                string placeDetail = locked ? detail : $"Cost: {cost} · Built: {built} · you place it";
-                AddRow(_entries, tower.DisplayName, placeDetail, canBuy && defense.PendingPlacement is null,
-                    () =>
-                    {
-                        if (defense.StageTower(id))
-                        {
-                            Close();
-                            _game.BeginTowerPlacement();
-                        }
-                    });
-            }
-        }
+            Text = "Towers are built from the TOWERS row on the bottom bar.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        towersNote.AddThemeFontSizeOverride("font_size", 15);
+        _entries.AddChild(towersNote);
 
         bool canArcher = _game.Economy!.Bones >= defense.NextWallArcherCostBones;
         AddRow(_entries, "Wall Archer", $"Cost: {defense.NextWallArcherCostBones} bones · Mounted: {defense.ArcherCount}",
             canArcher, () => defense.BuyWallArcher());
-    }
-
-    private void BuildMineEntries()
-    {
-        ProductionDirector production = _game!.Production!;
-        if (production.Definition is null)
-        {
-            return;
-        }
-
-        foreach (MinerTierDefinition tier in production.Definition.MinerTiers)
-        {
-            string id = tier.Id;
-            bool locked = production.IsMinerLocked(id);
-            int cost = production.MinerCostOf(id);
-            int count = production.MinerCountOf(id);
-            string detail = locked
-                ? "Locked — unlock it on the Necromancer's page"
-                : $"Cost: {cost} bones · Working: {count} · each deposits {tier.DepositBones} bones every {tier.DepositSeconds:0} seconds";
-            AddRow(_entries, tier.DisplayName, detail, !locked && _game.Economy!.Bones >= cost,
-                () => production.BuyMiner(id));
-        }
     }
 
     // THE ROW IS THE BUTTON (Rahl's ruling, round 9): the BUY

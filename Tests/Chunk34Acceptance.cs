@@ -181,7 +181,7 @@ public partial class Chunk34Acceptance : Node
             // row outside the Necromancer's tab. ---
             (string Tab, int MinGroups)[] walk =
             [
-                ("Necromancer", 5), ("Undead", 5), ("Defenses", 8), ("The Mine", 4), ("Heaven", 12)
+                ("Necromancer", 5), ("Undead", 5), ("Defenses", 8), ("The Mine", 3), ("Heaven", 12)
             ];
             Dictionary<string, string[]> lineCreatures = new()
             {

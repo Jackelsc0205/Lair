@@ -6,6 +6,13 @@ namespace Lair;
 
 public partial class EnemyUnit : CharacterBody2D
 {
+    // The air layer (playtest batch 4, 2026-12-06): physics
+    // layer 4 and avoidance layer 4 alike. Flyers live there —
+    // Heaven's winged in their data, the Crow in hers — solid
+    // only to each other, passing over the ground war.
+    public const uint AirBodyLayer = 4;
+    public const uint AirAvoidanceLayer = 4;
+
     [Export] private Node2D VisualRootNode = null!;
     [Export] private Polygon2D BodyFillNode = null!;
     [Export] private Line2D BodyOutlineNode = null!;
@@ -164,9 +171,13 @@ public partial class EnemyUnit : CharacterBody2D
         _entryWaypoint = entryWaypoint;
         CollisionLayer = archetype.CollisionLayer;
         // Heaven's body rules are unchanged by the horde's
-        // pass-through (round 9): the enemy data's mask (3)
+        // pass-through (round 9): a ground angel's data mask (3)
         // still names the horde's layer alongside Heaven's own —
-        // a skeleton is as solid to an angel as he ever was.
+        // a skeleton is as solid to a grounded angel as he ever
+        // was. A FLYER's data names the air layer instead (4,
+        // mask 4): flight is a real plane now (playtest batch 4,
+        // 2026-12-06) — the winged pass over ground bodies, and
+        // only other flyers are solid to them.
         CollisionMask = archetype.CollisionMask;
         ConfigureCollision(archetype.BodyRadius);
         ConfigureNavigation(archetype);
@@ -771,9 +782,23 @@ public partial class EnemyUnit : CharacterBody2D
         NavigationAgentNode.Radius = archetype.BodyRadius;
         NavigationAgentNode.MaxSpeed = archetype.MovementSpeed;
         NavigationAgentNode.AvoidanceEnabled = true;
-        // Angels keep avoiding what they always avoided: each
-        // other (layer 1) and the horde (the friendly layer).
-        NavigationAgentNode.AvoidanceMask = 1 | FriendlyUnit.FriendlyBodyLayer;
+        if (archetype.Flying)
+        {
+            // The air is its own road (playtest batch 4): a flyer
+            // steers only around other flyers — Heaven's winged
+            // and the Crow share avoidance layer 4 — and never
+            // around the ground war passing beneath it.
+            NavigationAgentNode.AvoidanceLayers = AirAvoidanceLayer;
+            NavigationAgentNode.AvoidanceMask = AirAvoidanceLayer;
+        }
+        else
+        {
+            // Grounded angels keep avoiding what they always
+            // avoided: each other (layer 1) and the horde (the
+            // friendly layer). The air layer is not in the mask:
+            // what flies over them is not theirs to steer around.
+            NavigationAgentNode.AvoidanceMask = 1 | FriendlyUnit.FriendlyBodyLayer;
+        }
     }
 
     private void ConfigurePresentation(EnemyArchetypeDefinition archetype)

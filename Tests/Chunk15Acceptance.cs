@@ -136,6 +136,10 @@ public partial class Chunk15Acceptance : Node
         TowerUnit soulDart = defense.Towers.First(tower => tower.Archetype.Id == "soulDart");
         Require(soulDart.MaximumHealth == 400 && soulDart.Combat.Armor == 10,
             $"The Soul Dart must stand on its block (400 Health, AC 10); it has {soulDart.MaximumHealth} and AC {soulDart.Combat.Armor}.");
+        // Batch 4: a placed tower is crafted over twenty
+        // seconds before it can fire — the suite finishes the
+        // build by hand, then drives the standing tower.
+        soulDart.CompleteConstruction();
 
         ScriptedDice dartDice = new();
         soulDart.Combat.Dice = dartDice;
@@ -152,6 +156,7 @@ public partial class Chunk15Acceptance : Node
         // --- Plague Censer: a failed save poisons — three ticks in all. ---
         Require(defense.BuyTower("plagueCenser"), "Buying the Plague Censer failed.");
         TowerUnit censer = defense.Towers.Single(tower => tower.Archetype.Id == "plagueCenser");
+        censer.CompleteConstruction();
         censer.SetPhysicsProcess(false);
         ScriptedDice censerDice = new();
         censer.Combat.Dice = censerDice;
@@ -179,6 +184,7 @@ public partial class Chunk15Acceptance : Node
         // --- Frost Obelisk: a failed save costs damage and AP. ---
         Require(defense.BuyTower("frostObelisk"), "Buying the Frost Obelisk failed.");
         TowerUnit obelisk = defense.Towers.Single(tower => tower.Archetype.Id == "frostObelisk");
+        obelisk.CompleteConstruction();
         obelisk.SetPhysicsProcess(false);
         ScriptedDice obeliskDice = new();
         obelisk.Combat.Dice = obeliskDice;
@@ -196,6 +202,7 @@ public partial class Chunk15Acceptance : Node
         Require(!defense.BuyTower("boneBallista"), "A second Ballista was sold past its maximum of one.");
         Require(defense.BuyTower("boneCatapult"), "Buying the Bone Catapult failed.");
         TowerUnit catapult = defense.Towers.Single(tower => tower.Archetype.Id == "boneCatapult");
+        catapult.CompleteConstruction();
         catapult.SetPhysicsProcess(false);
         ScriptedDice catapultDice = new();
         catapult.Combat.Dice = catapultDice;
@@ -242,19 +249,32 @@ public partial class Chunk15Acceptance : Node
         Require(buttons.Any(button => button.Name.ToString() == "Raise_warriorSkeleton"),
             "The HUD raise controls must be buttons, one per kind of dead.");
         hud.OpenUpgradesPanel();
+        UpgradesPanel panel = hud.GetNode<UpgradesPanel>("UpgradesPanel");
         buttons.Clear();
-        CollectControls(hud, buttons, labels);
+        labels.Clear();
+        CollectControls(panel, buttons, labels);
         Button defensesTab = buttons.First(button => button.Text == "Defenses");
         defensesTab.EmitSignal(Button.SignalName.Pressed);
+        buttons.Clear();
         labels.Clear();
-        CollectControls(hud, buttons, labels);
-        // Round 9: the row is the button — a row's name stands
-        // on a button's face as often as on a label now.
-        Require(labels.Any(label => label.Text.StartsWith("Soul Dart", StringComparison.Ordinal)) ||
-                buttons.Any(button => button.Text.StartsWith("Soul Dart", StringComparison.Ordinal)),
-            "The upgrades panel has no Soul Dart row.");
-        Require(labels.Any(label => label.Text.StartsWith("Wall Archer", StringComparison.Ordinal)) ||
-                buttons.Any(button => button.Text.StartsWith("Wall Archer", StringComparison.Ordinal)),
+        CollectControls(panel, buttons, labels);
+        // Playtest batch 4: towers are NOT bought in the panel
+        // anymore — buying and placing live on the bottom bar's
+        // TOWERS row alone, and the panel's old buy-and-place
+        // rows are gone. The Build page says where towers are
+        // built now, and keeps the Wall Archer row — the one
+        // purchase with no home on the bar. (The towers' tree
+        // chips still stand on the tab; a chip is a page, not a
+        // buy row, and carries no cost line.)
+        Require(labels.Any(label => label.Text.Contains("Towers are built from the TOWERS row", StringComparison.Ordinal)),
+            "The Defenses page must say where towers are built now.");
+        foreach (string towerName in new[] { "Soul Dart", "Plague Censer", "Frost Obelisk", "Bone Catapult", "Bone Ballista" })
+        {
+            Require(!buttons.Any(button => button.Text.StartsWith(towerName + "\n", StringComparison.Ordinal)),
+                $"The panel still sells the {towerName} — tower buying belongs to the bottom bar.");
+        }
+
+        Require(buttons.Any(button => button.Text.StartsWith("Wall Archer", StringComparison.Ordinal)),
             "The upgrades panel has no Wall Archer row.");
 
         _finished = true;

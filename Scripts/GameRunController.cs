@@ -311,7 +311,20 @@ public partial class GameRunController : Node
 
         if (Settings is not null && CurrentState == RunState.Running && double.IsFinite(delta) && delta > 0d)
         {
-            ElapsedRunTimeSeconds += delta;
+            // The menu holds the war's clock (playtest batch 5):
+            // this controller runs Always while the World stands
+            // Paused behind the main menu, so without the hold the
+            // run clock — and God's arrival, keyed to it — ran on
+            // behind the door while every director slept: leave
+            // the menu open twenty minutes and He arrived at a war
+            // that had not begun. The spawn tracks never ran
+            // behind the menu (they live in the Paused World) and
+            // need no hold; only the clock and its trigger wait
+            // for Continue.
+            if (!MainMenuOpen)
+            {
+                ElapsedRunTimeSeconds += delta;
+            }
             Necromancer?.Process(delta, _enemyDirector?.ActiveEnemies ?? []);
             // Mana Regeneration (his Mana tree): each purchase returns
             // 1 Mana every five seconds.
@@ -349,7 +362,7 @@ public partial class GameRunController : Node
                     }
                 }
             }
-            if (!GodHasArrived && ElapsedRunTimeSeconds >= RunDurationSeconds)
+            if (!MainMenuOpen && !GodHasArrived && ElapsedRunTimeSeconds >= RunDurationSeconds)
             {
                 if (_enemyDirector is null ||
                     _enemyDirector.SpawnArchetype(Settings.GodArchetypeId, "skyDescent") is not null)

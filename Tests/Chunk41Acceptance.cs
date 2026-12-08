@@ -20,9 +20,12 @@ namespace Lair.Tests;
 // hundreds of pixels (640 to 1408 at Battle scale), and the
 // army trekked to the new line, then trekked back when the
 // count crossed down. The fix: a post, once given, is kept.
-// The formation still assigns it at spawn from the line as it
-// then stands — fresh raises take the forward line as the war
-// grows — but no living unit's ground moves under it again.
+// (Playtest batch 5, 2026-12-07, carried the law one step
+// further: the LINE is frozen too. Fresh raises no longer
+// take the camera's forward line as the war grows — the
+// default line is taken once, as the run begins, and a raise
+// posts on that same ground at any scale. This suite's
+// fresh-raise assert now reads in the new law.)
 public partial class Chunk41Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
@@ -128,11 +131,13 @@ public partial class Chunk41Acceptance : Node
             Require(warrior.RallyPoint.DistanceTo(post) < 1f,
                 $"The crossing must not move a living unit's post: his post was {post}, it is now {warrior.RallyPoint} (the line stands at {battleLine}).");
 
-            // Fresh raises take the line as it now stands — the
-            // formation's assignment at spawn is unchanged.
+            // Fresh raises post on the FROZEN line (batch 5):
+            // the camera crossed, the line did not — a raise
+            // stands with its brothers on the ground the run
+            // began on, not on the forward line.
             FriendlyUnit fresh = friendlies.ActiveUnits[^1];
-            Require(Math.Abs(fresh.RallyPoint.X - battleLine) < 1f,
-                $"A fresh raise must take the current line ({battleLine}); its post is {fresh.RallyPoint}.");
+            Require(Math.Abs(fresh.RallyPoint.X - skirmishLine) < 1f,
+                $"A fresh raise must take the frozen line ({skirmishLine}), not the camera's ({battleLine}); its post is {fresh.RallyPoint}.");
 
             // Cull the crowd back down (the count crossing back
             // must not move his post either) so the hunt below
@@ -187,7 +192,8 @@ public partial class Chunk41Acceptance : Node
 
             // --- Produced units keep their spawn-time posts
             // too: a raise completed through production stands
-            // on the line as it stands when it completes. ---
+            // on the FROZEN line (batch 5) — the ground the run
+            // began on, though the camera has long crossed. ---
             ProductionDirector production = game.GetNode<ProductionDirector>("World/ProductionDirector");
             game.Economy!.CreditCollectedBones(500);
             int producedBefore = friendlies.ActiveUnits.Count;
@@ -195,8 +201,8 @@ public partial class Chunk41Acceptance : Node
             production._Process(10d);
             Require(friendlies.ActiveUnits.Count == producedBefore + 1, "The produced Warrior must join the horde.");
             FriendlyUnit produced = friendlies.ActiveUnits[^1];
-            Require(Math.Abs(produced.RallyPoint.X - battlefield.HoldLineX) < 1f,
-                $"A produced unit's post must stand on the line as it stands at its raise ({battlefield.HoldLineX}); it is {produced.RallyPoint}.");
+            Require(Math.Abs(produced.RallyPoint.X - skirmishLine) < 1f,
+                $"A produced unit's post must stand on the frozen line ({skirmishLine}), not the camera's ({battlefield.HoldLineX}); it is {produced.RallyPoint}.");
             Vector2 producedPost = produced.RallyPoint;
             await PhysicsFrames(120);
             Require(produced.RallyPoint.DistanceTo(producedPost) < 1f,

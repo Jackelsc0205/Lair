@@ -1027,12 +1027,46 @@ public partial class FriendlyUnit : CharacterBody2D, ICombatTarget
             float travel = Math.Max(0f, distance - _currentStoppingDistance);
             Velocity = travel <= 0.01f ? Vector2.Zero : remaining / distance * (travel / physicsDelta);
         }
+        else if (physicsDelta > 0f && TryWaypointLanding(safeVelocity, physicsDelta, out Vector2 landingVelocity))
+        {
+            Velocity = landingVelocity;
+        }
         else
         {
             Velocity = safeVelocity;
         }
 
         MoveAndSlide();
+    }
+
+    // The waypoint landing (playtest batch 5, build #18's Faster
+    // trap): a raise spawns in the gate pocket, and half the
+    // pocket stands WEST of the field's west edge — outside the
+    // navigation mesh. The path in begins at the mesh's entry
+    // point, a hair from where the unit stands, and the agent
+    // only advances its path once the unit comes within the
+    // path's desired distance (2px) of that point. At the Faster
+    // speed a single step carries a Warrior 5.6px — clean over
+    // the 4px capture window, every step, forever: the unit
+    // bounced across the entry point at full speed and never
+    // left the gate (roughly one spawn in four, the ones whose
+    // entry offset lined up vertical). Slowing the game shrank
+    // the step until it landed inside the window, which is why
+    // Normal never showed it. The fix is the final approach's
+    // own rule, one waypoint earlier: a step that would cross
+    // the next path point lands ON it instead, at any speed.
+    private bool TryWaypointLanding(Vector2 safeVelocity, float physicsDelta, out Vector2 velocity)
+    {
+        velocity = Vector2.Zero;
+        Vector2 toWaypoint = NavigationAgentNode.GetNextPathPosition() - GlobalPosition;
+        float waypointDistance = toWaypoint.Length();
+        if (waypointDistance <= 0.01f || waypointDistance > safeVelocity.Length() * physicsDelta)
+        {
+            return false;
+        }
+
+        velocity = toWaypoint / waypointDistance * (waypointDistance / physicsDelta);
+        return true;
     }
 
     // The horde's own physics layer. Every body in the game

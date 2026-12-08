@@ -56,15 +56,25 @@ public partial class FriendlyDirector : Node
     // Hold lines by unit type (Peggy and Anthony's idea, extended
     // by Rahl, 2026-12-06): every kind holds at its OWN line, and
     // the player can move each line up or down the field. A type's
-    // line IS its units' posts. Until the player pins a type's
-    // line, the line stands where the formation has always stood —
-    // the camera's hold line — and fresh raises take it as it
-    // stands. Pinning is a deliberate player act: it re-posts that
-    // type's living units to the new line, and after that the
-    // camera never moves the line again. (The pilgrimage was the
-    // CAMERA moving posts; a post still never moves except at a
-    // raise or by the player's own hand on the line.)
+    // line IS its units' posts. Pinning is a deliberate player
+    // act: it re-posts that type's living units to the new line.
+    // (The pilgrimage was the CAMERA moving posts; a post still
+    // never moves except at a raise or by the player's own hand
+    // on the line.)
+    //
+    // The default line is FROZEN ground (playtest batch 5, Rahl's
+    // ruling, 2026-12-07): until the player pins a type's line,
+    // the line stands where the camera's hold line stood as the
+    // run began — taken ONCE, at the first asking, and never
+    // re-derived from the camera again. Build #18 still read the
+    // camera live, so when Soul Density pulled the view back the
+    // un-pinned lines walked east on their own while the veterans
+    // standing on them stayed put — fresh raises marched to a
+    // forward line their brothers had never been ordered to, and
+    // the formation split in two. A line is world ground: it
+    // moves when the player moves it, and at no other time.
     private readonly Dictionary<string, float> _pinnedLines = new(StringComparer.Ordinal);
+    private float? _defaultLineX;
 
     public event Action? LinesChanged;
 
@@ -75,7 +85,9 @@ public partial class FriendlyDirector : Node
         ?? Enumerable.Empty<FriendlyArchetypeDefinition>();
 
     public float TypeLineX(string archetypeId) =>
-        _pinnedLines.TryGetValue(archetypeId, out float pinned) ? pinned : BattlefieldNode.HoldLineX;
+        _pinnedLines.TryGetValue(archetypeId, out float pinned)
+            ? pinned
+            : (_defaultLineX ??= BattlefieldNode.HoldLineX);
 
     public bool IsLinePinned(string archetypeId) => _pinnedLines.ContainsKey(archetypeId);
 

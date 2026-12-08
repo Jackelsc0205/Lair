@@ -79,8 +79,21 @@ public partial class ProductionDirector : Node
             return 0;
         }
 
+        // The climb (playtest batch 5): at a flat price forever,
+        // miners could be hired until the Pile printed money —
+        // each deposit is bones the rats never have to haul.
+        // Another worker of a tier now costs half again the one
+        // before him, on the game's standard 1.5x climb, counted
+        // by the workers of that tier already standing (the
+        // starting Miner is his tier's first, at the base price,
+        // so the second Skeletal Miner already climbs). The
+        // tiers climb separately: a deep Golem bench says
+        // nothing about the Mage's price. The Lower Cost dial
+        // still comes off the climbed price, as it always has.
+        double climb = Math.Pow(UpgradeTracker.CostClimb, MinerCountOf(tierId));
+        int climbed = (int)Math.Round(tier.Cost * climb, MidpointRounding.AwayFromZero);
         int reduction = RunControllerNode.Upgrades?.TotalEffectFor("workers", "minerCostReduction", tierId) ?? 0;
-        return Math.Max(0, tier.Cost - reduction);
+        return Math.Max(0, climbed - reduction);
     }
 
     private double DepositInterval(string tierId)

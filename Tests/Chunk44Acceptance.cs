@@ -13,8 +13,12 @@ namespace Lair.Tests;
 // units walk to their new ground and hold it, and the CAMERA
 // still never moves a post — a pinned line stays where the
 // player put it across a scale change, and a fresh raise of
-// an unpinned kind takes the camera line as it stands, while
-// a fresh raise of a pinned kind takes the player's line.
+// a pinned kind takes the player's line. (Playtest batch 5,
+// 2026-12-07: an UNPINNED kind's fresh raise no longer takes
+// the camera line as it stands — the default line is frozen
+// where the run began, so a raise after the pull-back posts
+// with its brothers. The fresh-Archer assert below reads in
+// the new law.)
 public partial class Chunk44Acceptance : Node
 {
     private const string GameScenePath = "res://Scenes/Game.tscn";
@@ -176,13 +180,14 @@ public partial class Chunk44Acceptance : Node
 
             // --- Fresh raises: the pinned kind takes the
             // player's line; the unpinned kind takes the
-            // camera's line as it now stands. ---
+            // FROZEN line (batch 5) — the ground the run began
+            // on, not the camera's line as it now stands. ---
             FriendlyUnit freshWarrior = friendlies.SpawnArchetype("warriorSkeleton");
             Require(Math.Abs(freshWarrior.RallyPoint.X - movedLine) < 1f,
                 $"A fresh Warrior must take the pinned line ({movedLine}); his post is {freshWarrior.RallyPoint}.");
             FriendlyUnit freshArcher = friendlies.SpawnArchetype("archerSkeleton");
-            Require(Math.Abs(freshArcher.RallyPoint.X - battleLine) < 1f,
-                $"A fresh Archer must take the camera line as it stands ({battleLine}); his post is {freshArcher.RallyPoint}.");
+            Require(Math.Abs(freshArcher.RallyPoint.X - cameraLine) < 1f,
+                $"A fresh Archer must take the frozen line ({cameraLine}), not the camera's ({battleLine}); his post is {freshArcher.RallyPoint}.");
 
             // --- Leaving the mode puts the overlay down. ---
             Button raiseMode = FindByName<Button>(hud, "RaiseMode")
